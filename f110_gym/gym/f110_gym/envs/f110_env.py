@@ -103,18 +103,25 @@ class F110Env(gym.Env):
         # ===== added by me =====
         # Example action space: [steering_angle, speed], both continuous values
         self.action_space = spaces.Box(
-            low=np.array([-1.0, 0.0]),  # steering from -1 rad to +1 rad, throttle from 0 to 1
-            high=np.array([1.0, 1.0]),
+            low=np.array([-0.4189, 0.0]),  # Real F110 steering limits, throttle from 0 to 1
+            high=np.array([0.4189, 1.0]),
             dtype=np.float32
         )
 
-        # Example observation space (only lidar scan, adjust if needed)
+        # Enhanced observation space: LiDAR + vehicle state + track info
+        # LiDAR: 1080 values + vehicle state: 8 values = 1088 total
         self.observation_space = spaces.Box(
-            low=0.0,
-            high=30.0,  # LiDAR max range
-            shape=(1080,),  # typical lidar size, adjust to your config -- only 1 scan
+            low=np.concatenate([
+                np.zeros(1080),  # LiDAR scan (0 to 30m)
+                np.array([-50.0, -50.0, -np.pi, -20.0, -20.0, 0.0, 0.0, 0.0])  # vehicle state
+            ]),
+            high=np.concatenate([
+                np.full(1080, 30.0),  # LiDAR max range
+                np.array([50.0, 50.0, np.pi, 20.0, 20.0, 100.0, 10.0, 420.0])  # vehicle state
+            ]),
             dtype=np.float32
         )
+        # Vehicle state: [pos_x, pos_y, theta, vel_x, vel_y, progress_%, centerline_dist, s_distance]
 
         ## ===== end of added by me ===== ##
 
@@ -396,47 +403,186 @@ class F110Env(gym.Env):
 
     def _calculate_progress_reward(self, agent_idx=None):
         """
-        Calculate reward based on forward progress along the track
+        COMPLETELY OVERHAULED REWARD FUNCTION
+        
+        New Philosophy:
+        1. Stability-first approach - penalize extreme actions heavily
+        2. Smooth driving rewards - encourage gradual steering changes
+        3. Speed-efficiency balance - reward moderate speeds with good control
+        4. Progress-based rewards only when driving properly
         
         Args:
             agent_idx (int, optional): agent index. If None, calculates for ego agent
             
         Returns:
-            reward (float): reward based on forward progress
+            reward (float): reward based on stable, efficient driving
         """
         if agent_idx is None:
             agent_idx = self.ego_idx
             
         if self.track_centerline is None:
-            # Fallback to time-based reward if no centerline available
-            return self.timestep
+            # Fallback reward for tracks without centerline
+            return -0.1  # Small negative to encourage finishing episodes
+        
+        # === 1. STABILITY PENALTIES (Most Important) ===
+        # Get current action from last step (stored in environment)
+        current_steering = getattr(self, 'last_steering', 0.0)
+        current_speed = getattr(self, 'last_speed', 0.0)
+        
+        # HEAVY penalty for extreme steering - makes max steering impossible to be optimal
+        steering_penalty = 0.0
+        abs_steering = abs(current_steering)
+        if abs_steering > 0.35:  # Beyond 85% of max steering
+            steering_penalty = -((abs_steering - 0.35) * 50.0) ** 2  # Reduced but still quadratic
+        elif abs_steering > 0.25:  # Beyond 60% of max steering  
+            steering_penalty = -(abs_steering - 0.25) * 5.0  # Reduced linear penalty
             
-        # Calculate progress made this step
-        current_s = self.s_distances[agent_idx]
-        previous_s = self.previous_s_distances[agent_idx]
+        # Penalty for sudden steering changes (if we have previous steering)
+        steering_change_penalty = 0.0
+        if hasattr(self, 'prev_steering'):
+            steering_change = abs(current_steering - self.prev_steering)
+            if steering_change > 0.15:  # Sudden steering change
+                steering_change_penalty = -(steering_change * 10.0) ** 2  # Reduced penalty
         
-        # Handle lap completion (when s resets from end to beginning)
-        progress_delta = current_s - previous_s
-        if progress_delta < -self.total_track_length * 0.5:  # Wrapped around track
-            progress_delta += self.total_track_length
+        # === 2. SPEED CONTROL REWARDS ===
+        # Reward moderate speeds, penalize stopping or going too fast when turning
+        speed_reward = 0.0
+        if abs_steering < 0.1:  # Straight driving
+            speed_reward = min(current_speed * 2.0, 3.0)  # Reward speed when going straight
+        elif abs_steering < 0.2:  # Moderate turning
+            optimal_speed = max(0.3, 0.8 - abs_steering)  # Slower when turning more
+            speed_diff = abs(current_speed - optimal_speed)
+            speed_reward = max(0.0, 1.0 - speed_diff * 5.0)  # Reward staying near optimal
+        else:  # Sharp turning
+            if current_speed > 0.4:  # Too fast for sharp turn
+                speed_reward = -(current_speed - 0.4) * 5.0
+            else:
+                speed_reward = current_speed * 1.0  # Moderate reward for controlled sharp turns
+                
+        # === 3. PROGRESS REWARDS (Only when driving properly) ===
+        progress_reward = 0.0
+        if abs_steering < 0.35:  # Only reward progress when not driving extremely
+            current_s = self.s_distances[agent_idx]
+            previous_s = self.previous_s_distances[agent_idx]
             
-        # Reward components
-        progress_reward = progress_delta * 100.0  # Scale progress reward
-        time_penalty = -0.01  # Small penalty for time to encourage speed
+            # Handle lap completion
+            progress_delta = current_s - previous_s
+            if progress_delta < -self.total_track_length * 0.5:
+                progress_delta += self.total_track_length
+                
+            # Scale progress reward by driving quality
+            driving_quality = max(0.1, 1.0 - abs_steering * 2.0)  # Less reward for more steering
+            progress_reward = progress_delta * 5.0 * driving_quality
         
-        # Bonus for completing laps
-        lap_bonus = 0.0
-        if self.lap_counts[agent_idx] > 0:
-            lap_bonus = self.lap_counts[agent_idx] * 1000.0  # Big bonus for completing laps
+        # === 4. TRACK POSITION PENALTIES ===
+        centerline_penalty = 0.0
+        if self.track_centerline is not None:
+            current_pos = np.array([self.poses_x[agent_idx], self.poses_y[agent_idx]])
+            distances_to_centerline = np.sqrt((self.track_centerline[:, 0] - current_pos[0])**2 + 
+                                            (self.track_centerline[:, 1] - current_pos[1])**2)
+            min_distance = np.min(distances_to_centerline)
+            
+            # Reduced penalties for being off the racing line
+            if min_distance > 3.0:  # Very far off track
+                centerline_penalty = -(min_distance - 3.0) * 2.0  # Reduced penalty
+            elif min_distance > 2.0:  # Moderately off track
+                centerline_penalty = -(min_distance - 2.0) * 1.0  # Reduced penalty
+            else:  # On or near racing line
+                centerline_penalty = -min_distance * 0.1  # Very small penalty
         
-        # Penalty for going backwards
-        backward_penalty = 0.0
-        if progress_delta < -0.1:  # Threshold for considering backward movement
-            backward_penalty = progress_delta * 50.0  # Penalty for going backward
-
-        total_reward = progress_reward + time_penalty + lap_bonus + backward_penalty
+        # === 5. COLLISION AND SAFETY ===
+        collision_penalty = -50.0 if self.collisions[agent_idx] else 0.0  # Reduced from -100
+        
+        # Time penalty to encourage efficiency
+        time_penalty = -0.01
+        
+        # === 6. COMBINE ALL REWARDS ===
+        total_reward = (
+            steering_penalty +          # Most important: prevent extreme steering
+            steering_change_penalty +   # Encourage smooth driving
+            speed_reward +              # Reward appropriate speeds
+            progress_reward +           # Reward forward progress when driving well
+            centerline_penalty +        # Stay on track
+            collision_penalty +         # Avoid crashes
+            time_penalty               # Encourage efficiency
+        )
+        
+        # Store current values for next step
+        self.prev_steering = current_steering
+        
+        # Debug info (remove in production)
+        if hasattr(self, 'step_count') and self.step_count % 100 == 0:
+            print(f"Reward breakdown: Steering={steering_penalty:.2f}, Speed={speed_reward:.2f}, "
+                  f"Progress={progress_reward:.2f}, Centerline={centerline_penalty:.2f}, Total={total_reward:.2f}")
         
         return total_reward
+    
+
+    def _enhance_observation(self, obs):
+        """
+        Enhance observation with vehicle state and track information
+        
+        Args:
+            obs (dict): raw observation from simulator
+            
+        Returns:
+            enhanced_obs (np.ndarray): enhanced observation vector
+        """
+        # Get LiDAR scan for ego agent
+        lidar_scan = obs['scans'][self.ego_idx]
+        
+        # Vehicle state information
+        pos_x = self.poses_x[self.ego_idx]
+        pos_y = self.poses_y[self.ego_idx]
+        theta = self.poses_theta[self.ego_idx]
+        
+        # Get velocities (if available in obs)
+        vel_x = obs.get('linear_vels_x', [0.0])[self.ego_idx]
+        vel_y = obs.get('linear_vels_y', [0.0])[self.ego_idx]
+        
+        # Track progress information
+        progress_pct = self.get_progress_percentage(self.ego_idx)
+        s_distance = self.s_distances[self.ego_idx]
+        
+        # Distance to centerline
+        centerline_dist = 0.0
+        if self.track_centerline is not None:
+            current_pos = np.array([pos_x, pos_y])
+            distances_to_centerline = np.sqrt((self.track_centerline[:, 0] - pos_x)**2 + 
+                                            (self.track_centerline[:, 1] - pos_y)**2)
+            centerline_dist = np.min(distances_to_centerline)
+        
+        # NORMALIZE vehicle state features to be on similar scale as LiDAR (0-30 range)
+        # Scale positions to reasonable range (track is roughly ~50m long/wide)
+        pos_x_scaled = pos_x / 5.0  # Scale position to roughly 0-10 range
+        pos_y_scaled = pos_y / 5.0
+        
+        # Keep theta in radians (-pi to pi) but scale to 0-6 range  
+        theta_scaled = (theta + np.pi) / (2 * np.pi) * 6.0
+        
+        # Scale velocities (max expected ~15 m/s) to similar range
+        vel_x_scaled = vel_x  # Already in reasonable range
+        vel_y_scaled = vel_y
+        
+        # Scale progress percentage to 0-10 range
+        progress_scaled = progress_pct / 10.0
+        
+        # Scale centerline distance (max expected ~5m) to 0-10 range  
+        centerline_scaled = centerline_dist * 2.0
+        
+        # Scale s-coordinate to 0-10 range (assuming track ~100m)
+        s_scaled = s_distance / 10.0
+        
+        # Combine all information with scaled values
+        vehicle_state = np.array([
+            pos_x_scaled, pos_y_scaled, theta_scaled, vel_x_scaled, vel_y_scaled, 
+            progress_scaled, centerline_scaled, s_scaled
+        ], dtype=np.float32)
+        
+        # Concatenate LiDAR with vehicle state
+        enhanced_obs = np.concatenate([lidar_scan, vehicle_state])
+        
+        return enhanced_obs
 
     def _update_state(self, obs_dict):
         """
@@ -471,6 +617,22 @@ class F110Env(gym.Env):
             info (dict): auxillary information dictionary
         """
         
+        # Store action components for reward calculation
+        self.last_action = action
+        # Extract ego agent's action for detailed reward calculation
+        if action.ndim == 2:
+            self.last_steering = action[self.ego_idx, 0] if len(action) > self.ego_idx else action[0, 0]
+            self.last_speed = action[self.ego_idx, 1] if len(action) > self.ego_idx else action[0, 1]
+        else:
+            # Handle 1D action array
+            self.last_steering = action[0] if len(action) > 0 else 0.0
+            self.last_speed = action[1] if len(action) > 1 else 0.0
+        
+        # Initialize step counter for debug output
+        if not hasattr(self, 'step_count'):
+            self.step_count = 0
+        self.step_count += 1
+        
         # call simulation step
         obs = self.sim.step(action)
         obs['lap_times'] = self.lap_times
@@ -495,6 +657,9 @@ class F110Env(gym.Env):
         # update data member
         self._update_state(obs)
         
+        # enhance observation with vehicle state and track info
+        enhanced_obs = self._enhance_observation(obs)
+        
         # calculate progress-based reward
         reward = self._calculate_progress_reward()
 
@@ -502,7 +667,7 @@ class F110Env(gym.Env):
         done, toggle_list = self._check_done()
         info = {'checkpoint_done': toggle_list}
 
-        return obs, reward, done, info
+        return enhanced_obs, reward, done, info
 
     def reset(self, seed=None, options=None):
         """
@@ -522,8 +687,10 @@ class F110Env(gym.Env):
         if options is not None and 'poses' in options:
             poses = options['poses']
         else:
-            # Default poses if none provided
-            poses = np.array([[0, 0, 0], [1, 0, 0]])
+            # Default poses matching number of agents
+            poses = np.zeros((self.num_agents, 3))
+            for i in range(self.num_agents):
+                poses[i] = [i, 0, 0]  # Simple default positioning
         
         # reset counters and data members
         self.current_time = 0.0
@@ -536,6 +703,12 @@ class F110Env(gym.Env):
         # Reset s-distance tracking
         self.s_distances = np.zeros((self.num_agents, ))
         self.previous_s_distances = np.zeros((self.num_agents, ))
+        
+        # Reset action tracking for reward calculation
+        self.last_steering = 0.0
+        self.last_speed = 0.0
+        self.prev_steering = 0.0
+        self.step_count = 0
 
         # states after reset
         self.start_xs = poses[:, 0]
@@ -548,18 +721,18 @@ class F110Env(gym.Env):
 
         # get no input observations
         action = np.zeros((self.num_agents, 2))
-        obs, reward, done, info = self.step(action)
+        enhanced_obs, reward, done, info = self.step(action)
 
         self.render_obs = {
-            'ego_idx': obs['ego_idx'],
-            'poses_x': obs['poses_x'],
-            'poses_y': obs['poses_y'],
-            'poses_theta': obs['poses_theta'],
-            'lap_times': obs['lap_times'],
-            'lap_counts': obs['lap_counts']
+            'ego_idx': self.ego_idx,
+            'poses_x': self.poses_x,
+            'poses_y': self.poses_y,
+            'poses_theta': self.poses_theta,
+            'lap_times': self.lap_times,
+            'lap_counts': self.lap_counts
             }
         
-        return obs, info
+        return enhanced_obs, info
 
     def update_map(self, map_path, map_ext):
         """

@@ -86,9 +86,10 @@ def main():
     initial_poses = np.array([[0, 0, 0]])  # Only one car now
 
     obs, _ = env.reset(options={'poses': initial_poses})
-    ego_idx = obs['ego_idx']
-
-    state = obs['scans'][ego_idx]
+    # obs is now a flat array with enhanced observations (LiDAR + vehicle state)
+    # No need to extract ego_idx or scans anymore
+    
+    state = obs  # Enhanced observation is already the state we want
     state_dim = len(state)
     action_dim = env.action_space.shape[0]
     max_action = float(env.action_space.high[0])
@@ -100,8 +101,8 @@ def main():
 
     for episode in range(Config.MAX_EPISODES):
         obs, _ = env.reset(options={'poses': initial_poses})
-        ego_idx = obs['ego_idx']
-        state = obs['scans'][ego_idx]
+        # obs is now the enhanced observation array, not a dictionary
+        state = obs
         episode_reward = 0
 
         for step in range(Config.MAX_STEPS):
@@ -115,25 +116,21 @@ def main():
             else:
                 action = agent.select_action(np.array(state))
                 action = (action + np.random.normal(0, max_action * 0.1, size=action_dim)).clip(-max_action, max_action)
-                # Fix action bounds: steering [-1,1], speed [0,1]
-                action[0] = np.clip(action[0], -0.5, 0.5) 
-                action[1] = np.clip(action[1], -5.0, 20.0)
+                # Fix action bounds: steering [-0.4189, 0.4189], speed [0,1]
+                action[0] = np.clip(action[0], -0.4189, 0.4189) 
+                action[1] = np.clip(action[1], 0.0, 1.0)
                 action_source = "POLICY"
 
             # Debug info every 100 steps
             if step % 100 == 0:
                 print(f"Ep{episode+1}, Step{step}: Action=[{action[0]:.3f}, {action[1]:.3f}], Source={action_source}, Total_steps={total_steps}")
-                #if total_steps < Config.START_TIMESTEPS:
-                    #print(f"  -> Still in exploration phase ({total_steps}/{Config.START_TIMESTEPS})")
-                #else:
-                    #print(f"  -> Using trained policy")
                     
             control_inputs = np.array([action])  # Only one car to control
-            obs, reward, done, _ = env.step(control_inputs)
+            next_obs, reward, done, _ = env.step(control_inputs)
 
             env.render()
 
-            next_state = obs['scans'][ego_idx]
+            next_state = next_obs  # Enhanced observation is the state
             replay_buffer.add(state, action, next_state, reward, float(done))
 
             state = next_state
