@@ -77,7 +77,7 @@ def main():
     print("Starting F1Tenth TD3 Training with Visual Rendering...")
     
     # Create environment with rendering enabled and only 1 agent
-    env = gym.make(Config.ENV_NAME, render_mode='human', num_agents=1)
+    env = gym.make(Config.ENV_NAME, render_mode='human', num_agents=1, map=Config.MAP_NAME)
     
     print("Action space:", env.action_space)
     print("Observation space:", env.observation_space)
@@ -109,23 +109,28 @@ def main():
 
             if total_steps < Config.START_TIMESTEPS:
                 action = env.action_space.sample()
+                # Ensure minimum speed during exploration to avoid stationary car
+                action[1] = max(action[1], 0.3)  # Minimum 30% throttle
                 action_source = "RANDOM"
             else:
                 action = agent.select_action(np.array(state))
                 action = (action + np.random.normal(0, max_action * 0.1, size=action_dim)).clip(-max_action, max_action)
                 # Fix action bounds: steering [-1,1], speed [0,1]
-                action[0] = np.clip(action[0], -1.0, 1.0)  # Steering bounds
-                action[1] = np.clip(action[1], 0.0, 1.0)   # Speed bounds (no negative speed)
-                action_source = "LEARNED"
+                action[0] = np.clip(action[0], -0.5, 0.5) 
+                action[1] = np.clip(action[1], -5.0, 20.0)
+                action_source = "POLICY"
 
             # Debug info every 100 steps
             if step % 100 == 0:
                 print(f"Ep{episode+1}, Step{step}: Action=[{action[0]:.3f}, {action[1]:.3f}], Source={action_source}, Total_steps={total_steps}")
-
+                #if total_steps < Config.START_TIMESTEPS:
+                    #print(f"  -> Still in exploration phase ({total_steps}/{Config.START_TIMESTEPS})")
+                #else:
+                    #print(f"  -> Using trained policy")
+                    
             control_inputs = np.array([action])  # Only one car to control
             obs, reward, done, _ = env.step(control_inputs)
 
-            # Render the environment visually
             env.render()
 
             next_state = obs['scans'][ego_idx]

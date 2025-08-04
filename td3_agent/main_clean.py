@@ -76,7 +76,7 @@ class TD3:
 def main():
     print("Starting F1Tenth TD3 Training...")
     
-    env = gym.make(Config.ENV_NAME, num_agents=1)
+    env = gym.make(Config.ENV_NAME, map=Config.MAP_NAME, num_agents=1)
     
     print("Action space:", env.action_space)
     print("Observation space:", env.observation_space)

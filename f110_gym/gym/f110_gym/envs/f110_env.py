@@ -133,6 +133,10 @@ class F110Env(gym.Env):
                 self.map_path = os.path.dirname(os.path.abspath(__file__)) + '/maps/skirk.yaml'
             elif self.map_name == 'levine':
                 self.map_path = os.path.dirname(os.path.abspath(__file__)) + '/maps/levine.yaml'
+            elif self.map_name == 'vegas':
+                self.map_path = os.path.dirname(os.path.abspath(__file__)) + '/maps/vegas.yaml'
+            elif self.map_name == 'austin':
+                self.map_path = os.path.dirname(os.path.abspath(__file__)) + '/maps/Austin/Austin_map.yaml'
             else:
                 self.map_path = self.map_name + '.yaml'
         except:
@@ -218,7 +222,11 @@ class F110Env(gym.Env):
         self.sim.set_map(self.map_path, self.map_ext)
         
         # Load track centerline for s-coordinate calculation
-        centerline_path = self.map_path.replace('.yaml', '_centerline.csv')
+        if 'Austin_map.yaml' in self.map_path:
+            centerline_path = self.map_path.replace('_map.yaml', '_centerline.csv')
+        else:
+            # For other maps like vegas.yaml, berlin.yaml, etc.
+            centerline_path = self.map_path.replace('.yaml', '_centerline.csv')
         self._load_track_centerline(centerline_path)
 
         # stateful observations for rendering
@@ -285,8 +293,23 @@ class F110Env(gym.Env):
             None
         """
         if centerline_path and os.path.exists(centerline_path):
-            # Load from file (format: x, y coordinates)
-            self.track_centerline = np.loadtxt(centerline_path, delimiter=',')
+            print("Loading track centerline from:", centerline_path)
+            try:
+                # Load from file (format: x_m, y_m, w_tr_right_m, w_tr_left_m)
+                # Skip header if present, only extract x and y coordinates (first 2 columns)
+                data = np.loadtxt(centerline_path, delimiter=',', skiprows=1)  # Skip header row
+                if data.shape[1] >= 2:
+                    self.track_centerline = data[:, :2]  # Only take first 2 columns (x, y)
+                else:
+                    # Fallback if file doesn't have enough columns
+                    self.track_centerline = data
+            except:
+                # Try without skipping header if that fails
+                data = np.loadtxt(centerline_path, delimiter=',')
+                if data.shape[1] >= 2:
+                    self.track_centerline = data[:, :2]  # Only take first 2 columns (x, y)
+                else:
+                    self.track_centerline = data
         else:
             # Generate a simple centerline (you'd replace this with actual track data)
             # This is a placeholder - you'd need real track waypoints
