@@ -13,7 +13,14 @@ class Actor(nn.Module):
     def forward(self, state):
         a = F.relu(self.l1(state))
         a = F.relu(self.l2(a))
-        return self.max_action * torch.tanh(self.l3(a))
+        a = self.l3(a)
+        
+        # Split output for steering and speed
+        steering = self.max_action * torch.tanh(a[:, 0:1])  # Steering: [-1, 1]
+        speed = self.max_action * torch.sigmoid(a[:, 1:2])  # Speed: [0, 1] using sigmoid
+        
+        # Combine steering and speed
+        return torch.cat([steering, speed], dim=1)
 
 
 class Critic(nn.Module):

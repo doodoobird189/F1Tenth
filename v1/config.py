@@ -2,7 +2,7 @@
 class Config:
     ENV_NAME = "f110-v0" 
     MAP_NAME = "austin" 
-    MAX_EPISODES = 350
+    MAX_EPISODES = 1000
     MAX_STEPS = 5000 
     GAMMA = 0.99
     TAU = 0.005

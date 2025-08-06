@@ -101,10 +101,10 @@ class F110Env(gym.Env):
 
     def __init__(self, **kwargs):     
         # ===== added by me =====
-        # TD3-compatible action space: normalized [-1, 1] range
-        # TD3 will output actions in [-1, 1], we'll convert them in step()
+        # TD3-compatible action space: steering [-1, 1], speed [0, 1]
+        # This matches the Actor network output ranges
         self.action_space = spaces.Box(
-            low=np.array([-1.0, -1.0]),  # Normalized action space for TD3
+            low=np.array([-1.0, 0.0]),  # Steering: [-1, 1], Speed: [0, 1]
             high=np.array([1.0, 1.0]),
             dtype=np.float32
         )
@@ -657,10 +657,10 @@ class F110Env(gym.Env):
 
     def _convert_action_to_f110(self, action):
         """
-        Convert normalized action [-1, 1] to F110 action space
+        Convert action to F110 action space
         
         Args:
-            action (np.ndarray): Normalized action in [-1, 1] range
+            action (np.ndarray): Action with steering in [-1, 1] and speed in [0, 1]
             
         Returns:
             f110_action (np.ndarray): Action in F110 action space with proper shape
@@ -670,8 +670,8 @@ class F110Env(gym.Env):
             f110_action = np.zeros_like(action)
             # Steering: [-1, 1] -> [-0.4189, 0.4189]
             f110_action[:, 0] = action[:, 0] * 0.4189
-            # Speed: [-1, 1] -> [0, 1] (shift and scale)
-            f110_action[:, 1] = (action[:, 1] + 1.0) / 2.0
+            # Speed: [0, 1] -> [0, 1] (already in correct range)
+            f110_action[:, 1] = action[:, 1]
             # Clamp to bounds
             f110_action[:, 0] = np.clip(f110_action[:, 0], -0.4189, 0.4189)
             f110_action[:, 1] = np.clip(f110_action[:, 1], 0.0, 1.0)
@@ -680,8 +680,8 @@ class F110Env(gym.Env):
             f110_action = np.zeros((self.num_agents, 2))
             # Steering: [-1, 1] -> [-0.4189, 0.4189]
             f110_action[0, 0] = action[0] * 0.4189
-            # Speed: [-1, 1] -> [0, 1] (shift and scale)
-            f110_action[0, 1] = (action[1] + 1.0) / 2.0
+            # Speed: [0, 1] -> [0, 1] (already in correct range)
+            f110_action[0, 1] = action[1]
             # Clamp to bounds
             f110_action[0, 0] = np.clip(f110_action[0, 0], -0.4189, 0.4189)
             f110_action[0, 1] = np.clip(f110_action[0, 1], 0.0, 1.0)
@@ -693,7 +693,7 @@ class F110Env(gym.Env):
         Step function for the gym env
 
         Args:
-            action (np.ndarray(num_agents, 2)): Normalized actions in [-1, 1] range
+            action (np.ndarray(num_agents, 2)): Actions with steering in [-1, 1] and speed in [0, 1]
 
         Returns:
             obs (dict): observation of the current step
