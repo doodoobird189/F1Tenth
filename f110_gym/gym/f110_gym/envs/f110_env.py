@@ -101,27 +101,33 @@ class F110Env(gym.Env):
 
     def __init__(self, **kwargs):     
         # ===== added by me =====
-        # Example action space: [steering_angle, speed], both continuous values
+        # TD3-compatible action space: normalized [-1, 1] range
+        # TD3 will output actions in [-1, 1], we'll convert them in step()
         self.action_space = spaces.Box(
-            low=np.array([-0.4189, 0.0]),  # Real F110 steering limits, throttle from 0 to 1
-            high=np.array([0.4189, 1.0]),
+            low=np.array([-1.0, -1.0]),  # Normalized action space for TD3
+            high=np.array([1.0, 1.0]),
             dtype=np.float32
         )
+        
+        # Store the actual F110 action ranges for conversion
+        self.f110_steering_range = [-0.4189, 0.4189]  # Real F110 steering limits
+        self.f110_speed_range = [0.0, 1.0]  # Speed range
 
         # Enhanced observation space: LiDAR + vehicle state + track info
         # LiDAR: 1080 values + vehicle state: 8 values = 1088 total
+        # All values normalized to reasonable ranges for neural networks
         self.observation_space = spaces.Box(
             low=np.concatenate([
-                np.zeros(1080),  # LiDAR scan (0 to 30m)
-                np.array([-50.0, -50.0, -np.pi, -20.0, -20.0, 0.0, 0.0, 0.0])  # vehicle state
+                np.zeros(1080),  # Normalized LiDAR scan (0 to 1)
+                np.array([-3.0, -3.0, -1.0, -1.0, -1.0, 0.0, 0.0, 0.0])  # Normalized vehicle state
             ]),
             high=np.concatenate([
-                np.full(1080, 30.0),  # LiDAR max range
-                np.array([50.0, 50.0, np.pi, 20.0, 20.0, 100.0, 10.0, 420.0])  # vehicle state
+                np.ones(1080),  # Normalized LiDAR max range
+                np.array([3.0, 3.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])  # Normalized vehicle state
             ]),
             dtype=np.float32
         )
-        # Vehicle state: [pos_x, pos_y, theta, vel_x, vel_y, progress_%, centerline_dist, s_distance]
+        # Vehicle state: [pos_x_norm, pos_y_norm, theta_norm, vel_x_norm, vel_y_norm, progress_norm, centerline_norm, s_norm]
 
         ## ===== end of added by me ===== ##
 
@@ -403,117 +409,158 @@ class F110Env(gym.Env):
 
     def _calculate_progress_reward(self, agent_idx=None):
         """
-        COMPLETELY OVERHAULED REWARD FUNCTION
+        Anti-local-minima reward function
         
-        New Philosophy:
-        1. Stability-first approach - penalize extreme actions heavily
-        2. Smooth driving rewards - encourage gradual steering changes
-        3. Speed-efficiency balance - reward moderate speeds with good control
-        4. Progress-based rewards only when driving properly
+        Reward components:
+        1. Progress along track (main reward)
+        2. Collision penalty 
+        3. Speed bonus/penalty (only when making progress)
+        4. Survival bonus
+        5. Direction alignment bonus
+        6. Stagnation penalty
         
         Args:
             agent_idx (int, optional): agent index. If None, calculates for ego agent
             
         Returns:
-            reward (float): reward based on stable, efficient driving
+            reward (float): reward designed to prevent local minima
         """
         if agent_idx is None:
             agent_idx = self.ego_idx
-            
-        if self.track_centerline is None:
-            # Fallback reward for tracks without centerline
-            return -0.1  # Small negative to encourage finishing episodes
         
-        # === 1. STABILITY PENALTIES (Most Important) ===
-        # Get current action from last step (stored in environment)
-        current_steering = getattr(self, 'last_steering', 0.0)
-        current_speed = getattr(self, 'last_speed', 0.0)
-        
-        # HEAVY penalty for extreme steering - makes max steering impossible to be optimal
-        steering_penalty = 0.0
-        abs_steering = abs(current_steering)
-        if abs_steering > 0.35:  # Beyond 85% of max steering
-            steering_penalty = -((abs_steering - 0.35) * 50.0) ** 2  # Reduced but still quadratic
-        elif abs_steering > 0.25:  # Beyond 60% of max steering  
-            steering_penalty = -(abs_steering - 0.25) * 5.0  # Reduced linear penalty
-            
-        # Penalty for sudden steering changes (if we have previous steering)
-        steering_change_penalty = 0.0
-        if hasattr(self, 'prev_steering'):
-            steering_change = abs(current_steering - self.prev_steering)
-            if steering_change > 0.15:  # Sudden steering change
-                steering_change_penalty = -(steering_change * 10.0) ** 2  # Reduced penalty
-        
-        # === 2. SPEED CONTROL REWARDS ===
-        # Reward moderate speeds, penalize stopping or going too fast when turning
-        speed_reward = 0.0
-        if abs_steering < 0.1:  # Straight driving
-            speed_reward = min(current_speed * 2.0, 3.0)  # Reward speed when going straight
-        elif abs_steering < 0.2:  # Moderate turning
-            optimal_speed = max(0.3, 0.8 - abs_steering)  # Slower when turning more
-            speed_diff = abs(current_speed - optimal_speed)
-            speed_reward = max(0.0, 1.0 - speed_diff * 5.0)  # Reward staying near optimal
-        else:  # Sharp turning
-            if current_speed > 0.4:  # Too fast for sharp turn
-                speed_reward = -(current_speed - 0.4) * 5.0
-            else:
-                speed_reward = current_speed * 1.0  # Moderate reward for controlled sharp turns
-                
-        # === 3. PROGRESS REWARDS (Only when driving properly) ===
+        # === 1. PROGRESS REWARD ===
         progress_reward = 0.0
-        if abs_steering < 0.35:  # Only reward progress when not driving extremely
+        progress_delta = 0.0
+        
+        if self.track_centerline is not None:
             current_s = self.s_distances[agent_idx]
             previous_s = self.previous_s_distances[agent_idx]
             
-            # Handle lap completion
+            # Calculate progress made this step
             progress_delta = current_s - previous_s
+            
+            # Handle lap completion (when agent crosses finish line)
             if progress_delta < -self.total_track_length * 0.5:
                 progress_delta += self.total_track_length
-                
-            # Scale progress reward by driving quality
-            driving_quality = max(0.1, 1.0 - abs_steering * 2.0)  # Less reward for more steering
-            progress_reward = progress_delta * 5.0 * driving_quality
-        
-        # === 4. TRACK POSITION PENALTIES ===
-        centerline_penalty = 0.0
-        if self.track_centerline is not None:
-            current_pos = np.array([self.poses_x[agent_idx], self.poses_y[agent_idx]])
-            distances_to_centerline = np.sqrt((self.track_centerline[:, 0] - current_pos[0])**2 + 
-                                            (self.track_centerline[:, 1] - current_pos[1])**2)
-            min_distance = np.min(distances_to_centerline)
             
-            # Reduced penalties for being off the racing line
-            if min_distance > 3.0:  # Very far off track
-                centerline_penalty = -(min_distance - 3.0) * 2.0  # Reduced penalty
-            elif min_distance > 2.0:  # Moderately off track
-                centerline_penalty = -(min_distance - 2.0) * 1.0  # Reduced penalty
-            else:  # On or near racing line
-                centerline_penalty = -min_distance * 0.1  # Very small penalty
+            # Main reward: progress along centerline
+            progress_reward = (progress_delta / self.total_track_length) * 100.0
+        else:
+            # Fallback: reward for moving forward
+            progress_reward = self.last_speed * 1.0
+            progress_delta = self.last_speed * self.timestep  # Estimate progress
         
-        # === 5. COLLISION AND SAFETY ===
-        collision_penalty = -50.0 if self.collisions[agent_idx] else 0.0  # Reduced from -100
+        # === 2. COLLISION PENALTY ===
+        collision_penalty = -50.0 if self.collisions[agent_idx] else 0.0
         
-        # Time penalty to encourage efficiency
-        time_penalty = -0.01
+        # === 3. SMART SPEED BONUS/PENALTY (Only when making progress) ===
+        current_speed = self.last_speed
+        speed_reward = 0.0
         
-        # === 6. COMBINE ALL REWARDS ===
-        total_reward = (
-            steering_penalty +          # Most important: prevent extreme steering
-            steering_change_penalty +   # Encourage smooth driving
-            speed_reward +              # Reward appropriate speeds
-            progress_reward +           # Reward forward progress when driving well
-            centerline_penalty +        # Stay on track
-            collision_penalty +         # Avoid crashes
-            time_penalty               # Encourage efficiency
-        )
+        # Only reward speed when actually making forward progress
+        if progress_delta > 0.001:  # Making meaningful progress
+            if current_speed < 0.1:  # Stationary penalty
+                speed_reward = -2.0  # Reduced penalty since we're making progress
+            elif current_speed > 0.8:  # High speed bonus
+                speed_reward = 2.0   # Reward for going fast AND making progress
+            else:
+                speed_reward = current_speed * 0.5  # Reduced linear reward
+        else:
+            # Penalize high speed without progress (prevents circles)
+            if current_speed > 0.5:
+                speed_reward = -current_speed * 2.0  # Strong penalty for fast circles
+            elif current_speed < 0.1:
+                speed_reward = -3.0  # Penalty for being stationary
+            else:
+                speed_reward = -1.0  # Small penalty for slow drift
         
-        # Store current values for next step
-        self.prev_steering = current_steering
+        # === 4. DIRECTION ALIGNMENT BONUS ===
+        alignment_bonus = 0.0
+        if self.track_centerline is not None and len(self.track_centerline) > 1:
+            # Find closest centerline point and desired direction
+            pos = np.array([self.poses_x[agent_idx], self.poses_y[agent_idx]])
+            distances_to_centerline = np.sqrt((self.track_centerline[:, 0] - pos[0])**2 + 
+                                            (self.track_centerline[:, 1] - pos[1])**2)
+            closest_idx = np.argmin(distances_to_centerline)
+            
+            # Get track direction at closest point
+            if closest_idx < len(self.track_centerline) - 1:
+                track_direction = self.track_centerline[closest_idx + 1] - self.track_centerline[closest_idx]
+            else:
+                track_direction = self.track_centerline[closest_idx] - self.track_centerline[closest_idx - 1]
+            
+            # Normalize track direction
+            track_direction = track_direction / (np.linalg.norm(track_direction) + 1e-8)
+            
+            # Vehicle direction
+            vehicle_direction = np.array([np.cos(self.poses_theta[agent_idx]), 
+                                        np.sin(self.poses_theta[agent_idx])])
+            
+            # Calculate alignment (dot product)
+            alignment = np.dot(vehicle_direction, track_direction)
+            
+            # Bonus for being aligned with track direction
+            alignment_bonus = alignment * current_speed * 5.0  # trying to motivate alignment
         
-        # Debug info (remove in production)
+        # === 5. STAGNATION PENALTY ===
+        stagnation_penalty = 0.0
+        if not hasattr(self, 'progress_history'):
+            self.progress_history = []
+        
+        # Track recent progress
+        self.progress_history.append(progress_delta)
+        if len(self.progress_history) > 50:  # Keep last 50 steps (0.5 seconds)
+            self.progress_history.pop(0)
+        
+        # Check for stagnation (little progress over recent history)
+        if len(self.progress_history) >= 30:
+            recent_progress = sum(self.progress_history[-30:])  # Last 0.3 seconds
+            if abs(recent_progress) < 0.001:  # Very little progress
+                stagnation_penalty = -5.0  # Strong penalty for stagnation
+            elif recent_progress < 0:  # Going backwards
+                stagnation_penalty = -2.0
+        
+        # === 6. SURVIVAL BONUS ===
+        survival_bonus = 0.1  # Small reward for staying alive
+
+        # === 7. STEERING PENALTY (Anti-Loop Mechanism) ===
+        current_steering = abs(self.steering_angles[agent_idx])  # Now in [-1, 1] range
+        
+        # Strong penalty for large steering angles to prevent tight loops
+        if current_steering > 0.7:  # High steering angle (70% of max)
+            steering_penalty = -current_steering * 15.0  # Very strong penalty
+        elif current_steering > 0.4:  # Moderate steering (40% of max)
+            steering_penalty = -current_steering * 8.0   # Strong penalty
+        else:
+            steering_penalty = -current_steering * 3.0   # Mild penalty for small steering
+        
+        # Additional penalty for sustained high steering (indicates looping)
+        if not hasattr(self, 'steering_history'):
+            self.steering_history = []
+        
+        self.steering_history.append(current_steering)
+        if len(self.steering_history) > 30:  # Keep last 30 steps (0.3 seconds)
+            self.steering_history.pop(0)
+        
+        # Check for sustained high steering (indicates looping behavior)
+        if len(self.steering_history) >= 20:
+            avg_steering = np.mean(self.steering_history[-20:])
+            if avg_steering > 0.5:  # High average steering indicates loops (50% of max)
+                steering_penalty -= 20.0  # Severe loop penalty
+        
+        # === 8. COMBINE REWARDS ===
+        total_reward = (progress_reward + collision_penalty + speed_reward + 
+                       alignment_bonus + stagnation_penalty + survival_bonus + steering_penalty)
+        
+        # Debug info every 100 steps
         if hasattr(self, 'step_count') and self.step_count % 100 == 0:
-            print(f"Reward breakdown: Steering={steering_penalty:.2f}, Speed={speed_reward:.2f}, "
-                  f"Progress={progress_reward:.2f}, Centerline={centerline_penalty:.2f}, Total={total_reward:.2f}")
+            print(f"Anti-Circle Reward - Progress: {progress_reward:.2f}, "
+                  f"Collision: {collision_penalty:.1f}, Speed: {speed_reward:.2f}, "
+                  f"Alignment: {alignment_bonus:.2f}, Stagnation: {stagnation_penalty:.2f}, "
+                  f"Steering: {steering_penalty:.2f}, Total: {total_reward:.2f}")
+            # Convert normalized steering to actual angle for display
+            actual_steering_angle = current_steering * 0.4189
+            print(f"Normalized steering: {current_steering:.3f} -> Actual: {actual_steering_angle:.3f} rad ({np.degrees(actual_steering_angle):.1f}°)")
         
         return total_reward
     
@@ -552,35 +599,40 @@ class F110Env(gym.Env):
                                             (self.track_centerline[:, 1] - pos_y)**2)
             centerline_dist = np.min(distances_to_centerline)
         
-        # NORMALIZE vehicle state features to be on similar scale as LiDAR (0-30 range)
-        # Scale positions to reasonable range (track is roughly ~50m long/wide)
-        pos_x_scaled = pos_x / 5.0  # Scale position to roughly 0-10 range
-        pos_y_scaled = pos_y / 5.0
+        # NORMALIZE all features to similar scale for neural network
+        # Use standardization approach: most values in [-3, 3] range
         
-        # Keep theta in radians (-pi to pi) but scale to 0-6 range  
-        theta_scaled = (theta + np.pi) / (2 * np.pi) * 6.0
+        # Positions: normalize by track size (Austin is ~200m diameter)
+        pos_x_norm = pos_x / 100.0  # Scale to roughly [-2, 2] range
+        pos_y_norm = pos_y / 100.0
         
-        # Scale velocities (max expected ~15 m/s) to similar range
-        vel_x_scaled = vel_x  # Already in reasonable range
-        vel_y_scaled = vel_y
+        # Theta: already in [-pi, pi], normalize to [-1, 1]
+        theta_norm = theta / np.pi
         
-        # Scale progress percentage to 0-10 range
-        progress_scaled = progress_pct / 10.0
+        # Velocities: assume max ~20 m/s, scale to [-1, 1]
+        vel_x_norm = vel_x / 20.0
+        vel_y_norm = vel_y / 20.0
         
-        # Scale centerline distance (max expected ~5m) to 0-10 range  
-        centerline_scaled = centerline_dist * 2.0
+        # Progress: 0-100% -> 0-1
+        progress_norm = progress_pct / 100.0
         
-        # Scale s-coordinate to 0-10 range (assuming track ~100m)
-        s_scaled = s_distance / 10.0
+        # Centerline distance: assume max 10m, scale to [0, 1]
+        centerline_norm = min(centerline_dist / 10.0, 1.0)
         
-        # Combine all information with scaled values
+        # S-coordinate: normalize by track length
+        s_norm = s_distance / max(self.total_track_length, 1.0) if self.total_track_length > 0 else 0.0
+        
+        # Combine all information with normalized values
         vehicle_state = np.array([
-            pos_x_scaled, pos_y_scaled, theta_scaled, vel_x_scaled, vel_y_scaled, 
-            progress_scaled, centerline_scaled, s_scaled
+            pos_x_norm, pos_y_norm, theta_norm, vel_x_norm, vel_y_norm, 
+            progress_norm, centerline_norm, s_norm
         ], dtype=np.float32)
         
-        # Concatenate LiDAR with vehicle state
-        enhanced_obs = np.concatenate([lidar_scan, vehicle_state])
+        # Normalize LiDAR to [0, 1] range (was 0-30m)
+        lidar_normalized = lidar_scan / 30.0
+        
+        # Concatenate normalized LiDAR with vehicle state
+        enhanced_obs = np.concatenate([lidar_normalized, vehicle_state]).astype(np.float32)
         
         return enhanced_obs
 
@@ -603,12 +655,45 @@ class F110Env(gym.Env):
         if self.track_centerline is not None:
             self._update_s_distances()
 
+    def _convert_action_to_f110(self, action):
+        """
+        Convert normalized action [-1, 1] to F110 action space
+        
+        Args:
+            action (np.ndarray): Normalized action in [-1, 1] range
+            
+        Returns:
+            f110_action (np.ndarray): Action in F110 action space with proper shape
+        """
+        if action.ndim == 2:
+            # Multiple agents
+            f110_action = np.zeros_like(action)
+            # Steering: [-1, 1] -> [-0.4189, 0.4189]
+            f110_action[:, 0] = action[:, 0] * 0.4189
+            # Speed: [-1, 1] -> [0, 1] (shift and scale)
+            f110_action[:, 1] = (action[:, 1] + 1.0) / 2.0
+            # Clamp to bounds
+            f110_action[:, 0] = np.clip(f110_action[:, 0], -0.4189, 0.4189)
+            f110_action[:, 1] = np.clip(f110_action[:, 1], 0.0, 1.0)
+        else:
+            # Single agent - need to ensure proper 2D shape for simulator
+            f110_action = np.zeros((self.num_agents, 2))
+            # Steering: [-1, 1] -> [-0.4189, 0.4189]
+            f110_action[0, 0] = action[0] * 0.4189
+            # Speed: [-1, 1] -> [0, 1] (shift and scale)
+            f110_action[0, 1] = (action[1] + 1.0) / 2.0
+            # Clamp to bounds
+            f110_action[0, 0] = np.clip(f110_action[0, 0], -0.4189, 0.4189)
+            f110_action[0, 1] = np.clip(f110_action[0, 1], 0.0, 1.0)
+        
+        return f110_action
+
     def step(self, action):
         """
         Step function for the gym env
 
         Args:
-            action (np.ndarray(num_agents, 2))
+            action (np.ndarray(num_agents, 2)): Normalized actions in [-1, 1] range
 
         Returns:
             obs (dict): observation of the current step
@@ -617,14 +702,24 @@ class F110Env(gym.Env):
             info (dict): auxillary information dictionary
         """
         
-        # Store action components for reward calculation
+        # Convert normalized action [-1, 1] to F110 action space
+        f110_action = self._convert_action_to_f110(action)
+        
+        # Store action components for reward calculation (use normalized actions)
         self.last_action = action
-        # Extract ego agent's action for detailed reward calculation
+        
+        # Initialize steering angles array if not exists
+        if not hasattr(self, 'steering_angles'):
+            self.steering_angles = np.zeros(self.num_agents)
+        
+        # Store steering angles for all agents (use normalized actions for penalties)
         if action.ndim == 2:
+            self.steering_angles = action[:, 0] if action.shape[0] == self.num_agents else np.zeros(self.num_agents)
             self.last_steering = action[self.ego_idx, 0] if len(action) > self.ego_idx else action[0, 0]
             self.last_speed = action[self.ego_idx, 1] if len(action) > self.ego_idx else action[0, 1]
         else:
             # Handle 1D action array
+            self.steering_angles[self.ego_idx] = action[0] if len(action) > 0 else 0.0
             self.last_steering = action[0] if len(action) > 0 else 0.0
             self.last_speed = action[1] if len(action) > 1 else 0.0
         
@@ -633,8 +728,8 @@ class F110Env(gym.Env):
             self.step_count = 0
         self.step_count += 1
         
-        # call simulation step
-        obs = self.sim.step(action)
+        # call simulation step with converted F110 actions
+        obs = self.sim.step(f110_action)
         obs['lap_times'] = self.lap_times
         obs['lap_counts'] = self.lap_counts
 
@@ -662,6 +757,7 @@ class F110Env(gym.Env):
         
         # calculate progress-based reward
         reward = self._calculate_progress_reward()
+        #reward = self.timestep
 
         # check done
         done, toggle_list = self._check_done()
@@ -709,6 +805,13 @@ class F110Env(gym.Env):
         self.last_speed = 0.0
         self.prev_steering = 0.0
         self.step_count = 0
+        self.steering_angles = np.zeros(self.num_agents)  # Reset steering angles array
+        
+        # Reset progress history for stagnation detection
+        self.progress_history = []
+        
+        # Reset steering history for loop detection
+        self.steering_history = []
 
         # states after reset
         self.start_xs = poses[:, 0]
@@ -733,6 +836,73 @@ class F110Env(gym.Env):
             }
         
         return enhanced_obs, info
+    
+    def reset_random(self, seed=None, options=None):
+        """
+        Reset the gym environment with random poses for exploration
+        
+        Args:
+            seed (int): random seed for reproducibility
+            options (dict): options dictionary (unused but kept for compatibility)
+            
+        Returns:
+            obs (dict): observation of the current step
+            info (dict): auxiliary information dictionary
+        """
+        # Set up random number generator with seed
+        if seed is not None:
+            np.random.seed(seed)
+        
+        # Generate random poses for all agents
+        poses = np.zeros((self.num_agents, 3))
+        
+        for i in range(self.num_agents):
+            if self.track_centerline is not None and len(self.track_centerline) > 1:
+                # Generate random position along centerline
+                # Pick a random waypoint index
+                random_idx = np.random.randint(0, len(self.track_centerline))
+                
+                # Get centerline point
+                centerline_point = self.track_centerline[random_idx]
+
+                # Add small random offset perpendicular to track direction (±1.0m from centerline)
+                offset_distance = np.random.uniform(-1.0, 1.0)
+
+                # Calculate track direction at this point for perpendicular offset
+                if random_idx < len(self.track_centerline) - 1:
+                    # Vector from current to next waypoint
+                    track_direction = self.track_centerline[random_idx + 1] - centerline_point
+                else:
+                    # Vector from previous to current waypoint  
+                    track_direction = centerline_point - self.track_centerline[random_idx - 1]
+                
+                # Normalize track direction
+                track_direction = track_direction / (np.linalg.norm(track_direction) + 1e-8)
+                
+                # Perpendicular direction (rotate 90 degrees)
+                perpendicular = np.array([-track_direction[1], track_direction[0]])
+                
+                # Apply offset
+                poses[i, 0] = centerline_point[0] + offset_distance * perpendicular[0]  # x position
+                poses[i, 1] = centerline_point[1] + offset_distance * perpendicular[1]  # y position
+                
+                # Set orientation to roughly follow track direction with some randomness
+                track_angle = np.arctan2(track_direction[1], track_direction[0])
+                angle_noise = np.random.uniform(-np.pi/4, np.pi/4)  # ±45 degrees
+                poses[i, 2] = track_angle + angle_noise
+            else:
+                # Fallback to random positioning if no centerline available
+                x_range = [-15.0, 15.0]
+                y_range = [-15.0, 15.0]
+                poses[i, 0] = np.random.uniform(x_range[0], x_range[1])  # x position
+                poses[i, 1] = np.random.uniform(y_range[0], y_range[1])  # y position
+                poses[i, 2] = np.random.uniform(-np.pi, np.pi)          # random orientation
+        
+        # Create options with random poses
+        random_options = {'poses': poses}
+        
+        # Call the standard reset with the random poses
+        return self.reset(seed=seed, options=random_options)
 
     def update_map(self, map_path, map_ext):
         """

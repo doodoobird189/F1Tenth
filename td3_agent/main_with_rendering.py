@@ -92,38 +92,52 @@ def main():
     state = obs  # Enhanced observation is already the state we want
     state_dim = len(state)
     action_dim = env.action_space.shape[0]
-    max_action = float(env.action_space.high[0])
+    # TD3 now works with normalized actions [-1, 1] which the environment will convert
+    max_action = 1.0  # TD3 normalized action range
 
     agent = TD3(state_dim, action_dim, max_action)
     replay_buffer = ReplayBuffer(state_dim, action_dim, Config.BUFFER_SIZE)
 
     total_steps = 0
+    collision_occurred = False  # Track if collision happened in previous episode
 
     for episode in range(Config.MAX_EPISODES):
-        obs, _ = env.reset(options={'poses': initial_poses})
+        # Use random reset only after collisions during exploration phase
+        if episode > 0 and collision_occurred and total_steps < Config.START_TIMESTEPS:
+            print(f"🔄 Collision detected during exploration - using random reset for episode {episode+1}")
+            # Access the underlying environment to call reset_random
+            obs, _ = env.unwrapped.reset_random()
+        else:
+            obs, _ = env.reset(options={'poses': initial_poses})
+        
         # obs is now the enhanced observation array, not a dictionary
         state = obs
         episode_reward = 0
+        collision_occurred = False  # Reset collision flag for this episode
 
         for step in range(Config.MAX_STEPS):
             total_steps += 1
 
             if total_steps < Config.START_TIMESTEPS:
-                action = env.action_space.sample()
-                # Ensure minimum speed during exploration to avoid stationary car
-                action[1] = max(action[1], 0.3)  # Minimum 30% throttle
+                # Random exploration with normalized actions [-1, 1]
+                action = np.random.uniform(-1.0, 1.0, size=action_dim)
+                # Encourage forward motion during exploration: bias speed toward positive values
+                action[1] = np.random.uniform(0.0, 1.0)  # Speed biased toward forward motion
                 action_source = "RANDOM"
             else:
+                # Get normalized action from policy [-1, 1]
                 action = agent.select_action(np.array(state))
-                action = (action + np.random.normal(0, max_action * 0.1, size=action_dim)).clip(-max_action, max_action)
-                # Fix action bounds: steering [-0.4189, 0.4189], speed [0,1]
-                action[0] = np.clip(action[0], -0.4189, 0.4189) 
-                action[1] = np.clip(action[1], 0.0, 1.0)
+                # Add exploration noise
+                action = (action + np.random.normal(0, 0.1, size=action_dim)).clip(-1.0, 1.0)
                 action_source = "POLICY"
 
-            # Debug info every 100 steps
-            if step % 100 == 0:
-                print(f"Ep{episode+1}, Step{step}: Action=[{action[0]:.3f}, {action[1]:.3f}], Source={action_source}, Total_steps={total_steps}")
+            # Debug info every 50 steps for better tracking
+            if step % 50 == 0:
+                print(f"Ep{episode+1}, Step{step}: Normalized_Action=[{action[0]:.3f}, {action[1]:.3f}], Source={action_source}, Total_steps={total_steps}")
+
+            # Extra debug when policy learning starts
+            if total_steps == Config.START_TIMESTEPS:
+                print("🚗 POLICY LEARNING STARTED! Watch for progress improvements...")
                     
             control_inputs = np.array([action])  # Only one car to control
             next_obs, reward, done, _ = env.step(control_inputs)
@@ -131,6 +145,9 @@ def main():
             env.render()
 
             next_state = next_obs  # Enhanced observation is the state
+            
+            # Convert action back to normalized form for replay buffer
+            # Store normalized action in replay buffer
             replay_buffer.add(state, action, next_state, reward, float(done))
 
             state = next_state
@@ -139,9 +156,20 @@ def main():
             if total_steps >= Config.START_TIMESTEPS and step % 10 == 0:
                 agent.train(replay_buffer)
 
-            if done or step == Config.MAX_STEPS - 1:
-                print(f"Episode: {episode+1}, Reward: {episode_reward:.2f}, Steps: {step+1}")
+            if done:
+                # Check if episode ended due to collision
+                # In F1Tenth, collision is typically the main reason for episode termination
+                collision_occurred = True
                 break
+            elif step == Config.MAX_STEPS - 1:
+                collision_occurred = False  # Episode ended due to max steps, not collision
+                break
+        
+        # Episode summary with collision info
+        collision_info = "💥 COLLISION" if collision_occurred else "⏱️ MAX_STEPS"
+        progress_indicator = "🔥" if episode_reward > 800 else "📈" if episode_reward > 500 else "📊"
+        exploration_status = "EXPLORING" if total_steps < Config.START_TIMESTEPS else "LEARNING"
+        print(f"{progress_indicator} Ep{episode+1} ({exploration_status}): Reward={episode_reward:.2f}, Steps={step+1}, End={collision_info}")
     
     # Close the rendering window
     env.close()        

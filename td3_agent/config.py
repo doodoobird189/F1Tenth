@@ -13,4 +13,4 @@ class Config:
     POLICY_FREQ = 2
     BUFFER_SIZE = int(1e6)
     BATCH_SIZE = 256
-    START_TIMESTEPS = 5000  # More exploration before policy learning
+    START_TIMESTEPS = 10000  # More exploration before policy learning
