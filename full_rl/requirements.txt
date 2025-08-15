@@ -1,0 +1,16 @@
+# Core machine learning libraries
+torch>=1.9.0
+numpy>=1.21.0
+matplotlib>=3.3.0
+
+# Gym environment
+gymnasium>=0.26.0
+
+# F1TENTH gym environment (install from local directory)
+# Run: pip install -e ./f1tenth_gym/
+
+# Additional dependencies that might be needed
+pyglet>=1.5.0
+pyyaml>=5.4.0
+numba>=0.56.0
+pillow>=8.0.0
