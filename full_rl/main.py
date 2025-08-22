@@ -9,11 +9,47 @@ import os
 from td3 import TD3
 from buffer import ReplayBuffer
 from config import Config
+import pandas as pd
+import random
+
+def reset_env_random_centerline(env, centerline):
+    idx = random.randint(0, len(centerline) - 1)
+    x = centerline.iloc[idx, 0]
+    y = centerline.iloc[idx, 1]
+    # Add Gaussian noise to x, y
+    x += np.random.normal(0, 0.2)  # 0.2m stddev, adjust as needed
+    y += np.random.normal(0, 0.2)
+    idx_next = (idx + 1) % len(centerline)
+    x_next = centerline.iloc[idx_next, 0]
+    y_next = centerline.iloc[idx_next, 1]
+    dx = x_next - x
+    dy = y_next - y
+    yaw = np.arctan2(dy, dx)
+    # Add Gaussian noise to yaw
+    yaw += np.random.normal(0, 0.1)  # 0.1 rad stddev, adjust as needed
+    pose = np.array([[x, y, yaw]])
+    obs, _ = env.reset(options={"poses": pose})
+    return obs
+
+def reset_env_start_centerline(env, centerline):
+    idx = 0
+    x = centerline.iloc[idx, 0]
+    y = centerline.iloc[idx, 1]
+    idx_next = (idx + 1) % len(centerline)
+    x_next = centerline.iloc[idx_next, 0]
+    y_next = centerline.iloc[idx_next, 1]
+    dx = x_next - x
+    dy = y_next - y
+    yaw = np.arctan2(dy, dx)
+    pose = np.array([[x, y, yaw]])
+    obs, _ = env.reset(options={"poses": pose})
+    return obs
 
 def create_env():
     """Create F1TENTH environment"""
-    map_path = os.path.join(os.path.dirname(__file__), 'f1tenth_gym/gym/f110_gym/envs/maps/Austin/Austin_map')
+    # map_path = os.path.join(os.path.dirname(__file__), f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_map')
     
+    map_path = f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_map'
     env = gym.make(
         'f110_gym:f110-v0',
         map=map_path,
@@ -78,18 +114,16 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     def g(d, k, default=0.0):
         return d.get(k, [default])[0] if isinstance(d.get(k, [default]), (list, tuple, np.ndarray)) else d.get(k, default)
 
-    # Velocity & heading
     vx = g(obs, 'linear_vels_x', 0.0)
     yaw_rate = g(obs, 'ang_vels_z', 0.0)
 
-    # Steering (before inversion logic you applied)
     steering = float(action[0])
     speed_cmd = float(action[1])
 
     # LiDAR
     scan = obs['scans'][0]
     scan = np.array(scan, dtype=np.float32)
-    max_range = 30.0  # typical F1TENTH max range (adjust if different)
+    max_range = 30.0 
 
     # Forward sector (narrow cone)
     n = len(scan)
@@ -108,6 +142,17 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     # Smoothness penalties
     steering_pen = abs(steering)
     yaw_pen = abs(yaw_rate)
+
+    # --- Wall hugging penalty using side LiDAR (continuous) ---
+    side_width = int(0.1 * n)
+    left_sector = scan[:side_width]
+    right_sector = scan[-side_width:]
+    left_min = float(np.min(left_sector))
+    right_min = float(np.min(right_sector))
+    wall_dist_thresh = 0.25  # meters, adjust as needed
+    # Continuous penalty: increases as you get closer to either wall, 0 if farther than threshold
+    wall_hug_penalty = max(0.0, wall_dist_thresh - left_min) + max(0.0, wall_dist_thresh - right_min)
+    w_wall_hug = 0.2  # Tune this weight as needed
 
     # Near-crash soft penalty if very close
     near_crash = 1.0 if front_min < 0.5 else 0.0
@@ -130,11 +175,11 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     # Weights (REBALANCED TO REDUCE BIAS)
     w_progress   = 1.5
     w_clearance  = 0.6
-    w_speed_cmd  = 0.8   # 🔧 FIX: Increased from 0.5 to encourage higher speeds
+    w_speed_cmd  = 0.5   # 🔧 FIX: Increased from 0.5 to encourage higher speeds
     w_steer_pen  = 0.1   # 🔧 FIX: Reduced from 0.15 to allow more steering freedom
     w_yaw_pen    = 0.05
     w_near_crash = 0.5
-    w_min_speed_pen = 0.8  # 🔧 FIX: Reduced from 1.0 to be less harsh on low speeds
+    w_min_speed_pen = 0.6  # 🔧 FIX: Reduced from 1.0 to be less harsh on low speeds
     w_saturation = 1.0   # NEW: Penalty for saturation
     w_extreme_steer_pen = 0.3  # 🔧 FIX: Reduced from 0.5 to allow aggressive maneuvers
     collision_penalty = 100.0
@@ -156,6 +201,8 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
             w_extreme_steer_pen * extreme_steer_penalty -
             w_saturation * saturation_penalty  # NEW: Penalty for saturation
         )
+    # Wall hugging penalty
+    reward -= w_wall_hug * wall_hug_penalty
 
     return reward
 
@@ -304,13 +351,21 @@ def main():
     episode_rewards = []
     
     while total_steps < Config.MAX_STEPS:
+
+        # exploration
         episode += 1
         episode_reward = 0
         episode_steps = 0
         
-        # Reset environment with proper initial bearing aligned to track
-        # Car will start facing along the centerline direction
-        obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
+        # Load centerline once per episode
+        centerline_path = os.path.join(
+            os.path.dirname(__file__),
+            f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_centerline.csv'
+        )
+        centerline = pd.read_csv(centerline_path, header=0, sep=',')
+
+        obs = reset_env_random_centerline(env, centerline)
+
         state = get_state(obs)  # No last action at start
         done = False
         last_action = None  # Track last action for state normalization
@@ -328,8 +383,15 @@ def main():
             
             # Check if exploration just ended and reset car to starting position
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
-                print(f"  🔄 Exploration ended! Resetting car to starting position...")
-                obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
+                print(f"  🔄 Resetting car to starting position...")
+                # obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
+                
+
+                if total_steps < Config.PHASE1_STEPS:
+                    obs = reset_env_random_centerline(env, centerline)
+                else:
+                    obs = reset_env_start_centerline(env, centerline)
+
                 # Reset and get new state without last action
                 state = get_state(obs)
                 last_action = None
@@ -379,7 +441,6 @@ def main():
             # 🔧 FIX: Monitor for bias development
             bias_monitor.add_action(action)
 
-            # bookkeeping
             episode_reward += reward
             state = next_state
             obs = next_obs
@@ -391,9 +452,9 @@ def main():
             if total_steps >= Config.START_TIMESTEPS:
                 agent.train(buffer)
             
-            # Render (disabled to avoid pyglet conflicts)
-            # env.render()
-            # time.sleep(0.01)
+            # Render
+            #env.render()
+            #time.sleep(0.01)
         
         # Episode finished
         episode_rewards.append(episode_reward)

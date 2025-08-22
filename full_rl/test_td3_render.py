@@ -7,9 +7,13 @@ import f110_gym
 from f110_gym.envs.base_classes import Integrator
 import os
 import time
+from config import Config
+import pandas as pd
 
 def create_env():
-    map_path = os.path.join(os.path.dirname(__file__), 'f1tenth_gym/gym/f110_gym/envs/maps/Austin/Austin_map')
+    #map_path = os.path.join(os.path.dirname(__file__), f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_map')
+    
+    map_path = f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_map'
     env = gym.make(
         'f110_gym:f110-v0',
         map=map_path,
@@ -34,6 +38,7 @@ def test_policy(model_path, episodes=1):
     INITIAL_BEARING = -0.652  # Match main.py
     for ep in range(episodes):
         obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
+
         state = get_state(obs)
         done = False
         total_reward = 0
@@ -54,5 +59,5 @@ def test_policy(model_path, episodes=1):
     env.close()
 
 if __name__ == "__main__":
-    model_path = "./models/td3_episode_500_actor.pth"
-    test_policy(model_path, episodes=1)
+    model_path = "./models/td3_episode_200_actor.pth"
+    test_policy(model_path, episodes=5)

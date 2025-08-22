@@ -15,3 +15,4 @@ class Config:
     BATCH_SIZE = 256
     START_TIMESTEPS = 10000  # Reduced exploration steps to transition to policy sooner
     EXPLORATION_STEERING_LIMIT = 1.0
+    PHASE1_STEPS = 500000
