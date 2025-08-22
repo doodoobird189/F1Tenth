@@ -7,4 +7,4 @@ devel/
 *.onnx
 *.h5
 *.log
-
+*.pth

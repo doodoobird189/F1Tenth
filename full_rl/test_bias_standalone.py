@@ -236,7 +236,7 @@ def create_comprehensive_visualizations(distribution_results, symmetry_results, 
     # 2. Box plots
     ax3 = plt.subplot(3, 3, 3)
     data_to_plot = [distribution_results['steering']['values'], distribution_results['speed']['values']]
-    box_plot = plt.boxplot(data_to_plot, labels=['Steering', 'Speed'], patch_artist=True)
+    box_plot = plt.boxplot(data_to_plot, tick_labels=['Steering', 'Speed'], patch_artist=True)
     box_plot['boxes'][0].set_facecolor('lightblue')
     box_plot['boxes'][1].set_facecolor('lightgreen')
     plt.ylabel('Action Value')

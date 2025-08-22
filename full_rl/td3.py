@@ -16,22 +16,34 @@ class TD3:
         self.actor = Actor(state_dim, action_dim, max_action).to(device)
         self.actor_target = Actor(state_dim, action_dim, max_action).to(device)
         self.actor_target.load_state_dict(self.actor.state_dict())
-        self.actor_optimizer = torch.optim.Adam(self.actor.parameters(), lr=Config.ACTOR_LR)
+        
+        # CRITICAL FIX: Selective weight decay - exclude final layer to preserve ultra-conservative initialization
+        actor_params_with_decay = []
+        actor_params_no_decay = []
+        for name, param in self.actor.named_parameters():
+            if 'l6' in name:  # Final layer (l6) - no weight decay
+                actor_params_no_decay.append(param)
+            else:  # All other layers - apply weight decay
+                actor_params_with_decay.append(param)
+        
+        self.actor_optimizer = torch.optim.Adam([
+            {'params': actor_params_with_decay, 'weight_decay': 1e-6},
+            {'params': actor_params_no_decay, 'weight_decay': 0.0}
+        ], lr=Config.ACTOR_LR)
 
         self.critic = Critic(state_dim, action_dim).to(device)
         self.critic_target = Critic(state_dim, action_dim).to(device)
         self.critic_target.load_state_dict(self.critic.state_dict())
-        self.critic_optimizer = torch.optim.Adam(self.critic.parameters(), lr=Config.CRITIC_LR)
+        self.critic_optimizer = torch.optim.Adam(self.critic.parameters(), lr=Config.CRITIC_LR, weight_decay=1e-6)
 
         self.max_action = max_action
         self.total_it = 0
 
     def select_action(self, state):
-        self.actor.eval()  # Set to eval mode for BatchNorm
+        # No longer need eval/train switching since we removed BatchNorm
         state = torch.FloatTensor(state.reshape(1, -1)).to(device)
         with torch.no_grad():
             action = self.actor(state).cpu().data.numpy().flatten()
-        self.actor.train()  # Set back to train mode
         return action
 
     def train(self, replay_buffer, batch_size=Config.BATCH_SIZE):
@@ -59,6 +71,8 @@ class TD3:
 
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
+        # SATURATION FIX: Gradient clipping for critic
+        # torch.nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=1.0)
         self.critic_optimizer.step()
 
         if self.total_it % Config.POLICY_FREQ == 0:
@@ -66,6 +80,8 @@ class TD3:
 
             self.actor_optimizer.zero_grad()
             actor_loss.backward()
+            # SATURATION FIX: Gradient clipping for actor
+            # torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=0.5)
             self.actor_optimizer.step()
 
             soft_update(self.critic, self.critic_target, Config.TAU)

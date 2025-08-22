@@ -19,13 +19,51 @@ def create_env():
         map=map_path,
         num_agents=1,
         timestep=0.01,
-        integrator=Integrator.RK4
+        integrator=Integrator.RK4,
+        render_mode=None  # Disable rendering to avoid pyglet conflicts
     )
     return env
 
-def get_state(obs):
-    """Extract scan data from observation"""
-    return np.array(obs['scans'][0]).astype(np.float32)
+def get_state(obs, last_action=None):
+    """
+    Extract and normalize state vector from observations
+    LiDAR range: [0.259861, 30.040707] -> normalized to [0, 1]
+    State includes: LiDAR scan + velocity/dynamics information
+    
+    Note: F1TENTH gym doesn't provide steering angle in observations,
+    so we track the last action's steering command instead.
+    """
+
+    # lidar
+    scan = np.array(obs['scans'][0]).astype(np.float32)
+    MAX_LIDAR_RANGE = 30.040707
+    MIN_LIDAR_RANGE = 0.259861
+
+    # Clip outliers and normalize to [0, 1] range
+    scan = np.clip(scan, MIN_LIDAR_RANGE, MAX_LIDAR_RANGE)
+    scan = (scan - MIN_LIDAR_RANGE) / (MAX_LIDAR_RANGE - MIN_LIDAR_RANGE)
+
+    # velocity and dynamics
+    vx = obs.get('linear_vels_x', [0.0])[0] / 6.0  # Normalize by max speed (6 m/s)
+    vy = obs.get('linear_vels_y', [0.0])[0] / 3.0  # Normalize by expected max lateral speed
+    yaw_rate = obs.get('ang_vels_z', [0.0])[0] / 4.0  # Normalize by actual max yaw rate (4.0 rad/s)
+    
+    # Use last action's steering instead of poses_theta (which is heading, not steering)
+    if last_action is not None:
+        steering_angle = last_action[0] / 0.8  # Normalize by max steering [-0.8, 0.8] -> [-1, 1]
+    else:
+        steering_angle = 0.0  # Default when no previous action
+
+    # Combine all features
+    state = np.concatenate([
+        scan,                    # LiDAR readings [0, 1]
+        [vx],                   # Forward velocity [-1, 1]
+        [vy],                   # Lateral velocity [-1, 1] 
+        [yaw_rate],             # Yaw rate [-1, 1]
+        [steering_angle]        # Steering angle [-1, 1]
+    ])
+    
+    return state.astype(np.float32)
 
 def compute_reward(prev_obs, obs, action, done, dt=0.01):
     """
@@ -76,23 +114,29 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     
     # Penalty for not moving (encourage minimum speed)
     min_speed_penalty = 0.0
-    if speed_cmd < 0.1:  # If commanded speed is too low
-        min_speed_penalty = 2.0  # Strong penalty for sitting still
+    if speed_cmd < 1.5:  # If commanded speed is too low for racing
+        min_speed_penalty = 2.0  # Strong penalty for going too slow
     
     # Penalty for extreme steering (encourage smoother driving)
     extreme_steer_penalty = 0.0
     if abs(steering) > 0.8:
         extreme_steer_penalty = 1.0
+    
+    # SATURATION FIX: Additional penalty for saturation
+    saturation_penalty = 0.0
+    if abs(steering) > 0.9:  # Very extreme steering
+        saturation_penalty = 3.0  # Strong penalty for saturation
 
-    # Weights (tune)
+    # Weights (REBALANCED TO REDUCE BIAS)
     w_progress   = 1.5
     w_clearance  = 0.6
-    w_speed_cmd  = 0.5   # Increased to encourage more speed
-    w_steer_pen  = 0.15
+    w_speed_cmd  = 0.8   # 🔧 FIX: Increased from 0.5 to encourage higher speeds
+    w_steer_pen  = 0.1   # 🔧 FIX: Reduced from 0.15 to allow more steering freedom
     w_yaw_pen    = 0.05
     w_near_crash = 0.5
-    w_min_speed_pen = 1.0  # New: penalty for sitting still
-    w_extreme_steer_pen = 0.5  # New: penalty for extreme steering
+    w_min_speed_pen = 0.8  # 🔧 FIX: Reduced from 1.0 to be less harsh on low speeds
+    w_saturation = 1.0   # NEW: Penalty for saturation
+    w_extreme_steer_pen = 0.3  # 🔧 FIX: Reduced from 0.5 to allow aggressive maneuvers
     collision_penalty = 100.0
 
     reward = 0.0
@@ -109,14 +153,15 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
             w_yaw_pen * yaw_pen -
             w_near_crash * near_crash -
             w_min_speed_pen * min_speed_penalty -
-            w_extreme_steer_pen * extreme_steer_penalty
+            w_extreme_steer_pen * extreme_steer_penalty -
+            w_saturation * saturation_penalty  # NEW: Penalty for saturation
         )
 
     return reward
 
-# ----- Sticky exploration settings -----
-EXPL_STEER_RANGE = 1.0         # Use FULL steering range for exploration [-1.0, 1.0]
-EXPL_SPEED_MIN, EXPL_SPEED_MAX = 0.15, 0.6  # Increased speed range for more aggressive exploration
+# ----- Sticky exploration settings (FIXED FOR BIAS) -----
+EXPL_STEER_RANGE = 0.8         # Reduced from 1.0 to prevent saturation learning
+EXPL_SPEED_MIN, EXPL_SPEED_MAX = 1.0, 6.0  # 🔧 FIX: Racing speed range (1.0-4.0 m/s)
 EXPL_HOLD_STEER_STEPS = 12      # keep same steering for N steps
 EXPL_HOLD_SPEED_STEPS = 6       # keep same speed for M steps
 EXPL_SMOOTH_ALPHA = 0.8         # 0..1, higher = smoother/noiseless
@@ -126,7 +171,7 @@ def sticky_exploration(prev_action, counters):
     if counters is None:
         counters = {'steer': 0, 'speed': 0}
     if prev_action is None:
-        prev_action = np.array([0.0, 0.3], dtype=np.float32)  # Updated default speed
+        prev_action = np.array([0.0, 2.5], dtype=np.float32)  # Updated default speed (mid-range)
 
     # Decide steering
     if counters['steer'] <= 0:
@@ -162,10 +207,69 @@ def sticky_exploration(prev_action, counters):
     action = np.array([final_steer, final_speed], dtype=np.float32)
 
     # Clip to action bounds
-    action[0] = np.clip(action[0], -1.0, 1.0)
-    action[1] = np.clip(action[1],  0.0, 1.0)
+    action[0] = np.clip(action[0], -0.8, 0.8)   # Steering: [-0.8, 0.8] (reduced from ±1.0)
+    action[1] = np.clip(action[1],  1.0, 6.0)   # Speed: [1.0, 6.0] m/s
 
     return action, counters
+
+def mirror_lidar_state(state):
+    """Mirror LiDAR state and dynamics for data augmentation (left-right flip)."""
+    # Assume state = [LiDAR (1080), vx, vy, yaw_rate, steering_angle]
+    lidar = np.flip(state[:-4]).copy()
+    vx = state[-4]
+    vy = -state[-3]  # flip sign
+    yaw_rate = -state[-2]  # flip sign
+    steering_angle = -state[-1]  # flip sign
+    return np.concatenate([lidar, [vx, vy, yaw_rate, steering_angle]]).astype(state.dtype)
+
+def mirror_action(action):
+    """Mirror action for data augmentation (flip steering, keep speed)."""
+    mirrored = action.copy()
+    mirrored[0] = -action[0]  # Flip steering: left <-> right
+    return mirrored
+
+def add_augmented_experience(buffer, state, action, next_state, reward, done, prob=0.5):
+    """Add original and optionally mirrored experience for balanced training."""
+    # Always add original experience
+    buffer.add(state, action, next_state, reward, done)
+    
+    # Add mirrored experience with specified probability
+    if np.random.random() < prob:
+        mirrored_state = mirror_lidar_state(state)
+        mirrored_action = mirror_action(action)
+        mirrored_next_state = mirror_lidar_state(next_state)
+        buffer.add(mirrored_state, mirrored_action, mirrored_next_state, reward, done)
+
+class BiasMonitor:
+    """Monitor bias development during training."""
+    def __init__(self, check_interval=1000):
+        self.check_interval = check_interval
+        self.step_count = 0
+        self.recent_actions = []
+        
+    def add_action(self, action):
+        self.step_count += 1
+        self.recent_actions.append(action.copy())
+        
+        if len(self.recent_actions) > self.check_interval:
+            self.recent_actions.pop(0)
+        
+        if self.step_count % self.check_interval == 0:
+            self.check_bias()
+    
+    def check_bias(self):
+        if len(self.recent_actions) < 100:
+            return
+            
+        actions = np.array(self.recent_actions)
+        steering_bias = np.mean(actions[:, 0])
+        speed_bias = np.mean(actions[:, 1])
+        
+        print(f"\n📊 Bias Monitor: Steering={steering_bias:.3f}, Speed={speed_bias:.3f}")
+        if abs(steering_bias) > 0.1:
+            print(f"   ⚠️  Steering bias detected!")
+        if speed_bias < 2.0 or speed_bias > 3.5:  # Good range is 2.0-3.5 m/s
+            print(f"   ⚠️  Speed bias detected!")
 
 def main():
     # Setup
@@ -191,6 +295,9 @@ def main():
     agent = TD3(state_dim, action_dim, max_action)
     buffer = ReplayBuffer(state_dim, action_dim, Config.BUFFER_SIZE)
     
+    # 🔧 FIX: Add bias monitoring
+    bias_monitor = BiasMonitor(check_interval=1000)
+    
     # Training variables
     total_steps = 0
     episode = 0
@@ -204,8 +311,9 @@ def main():
         # Reset environment with proper initial bearing aligned to track
         # Car will start facing along the centerline direction
         obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
-        state = get_state(obs)
+        state = get_state(obs)  # No last action at start
         done = False
+        last_action = None  # Track last action for state normalization
         
         print(f"\nEpisode {episode}")
         # Per-episode exploration/policy smoothing state
@@ -222,7 +330,9 @@ def main():
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
                 print(f"  🔄 Exploration ended! Resetting car to starting position...")
                 obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
+                # Reset and get new state without last action
                 state = get_state(obs)
+                last_action = None
                 exploration_just_ended = True
                 episode_steps = 0  # Reset episode step counter
                 print(f"  ✅ Car reset to starting position for TD3 policy training")
@@ -235,51 +345,45 @@ def main():
                 if episode_steps % 50 == 0:
                     print(f"  Step {episode_steps}: Exploration (sticky) steer={action[0]:.2f}, speed={action[1]:.2f}")
             else:
-                # TD3 policy with light smoothing and small noise
+                # TD3 policy with minimal processing to avoid saturation cascade
                 base = agent.select_action(state)
-                noise = np.random.normal(0, 0.02, size=base.shape)  # Reduced noise
-                # Actor already outputs correct ranges: steering [-1,1], speed [0,1]
-                # Just apply noise and clip to ensure bounds are respected
+                noise = np.random.normal(0, 0.005, size=base.shape)  # Minimal noise
                 action = base + noise
-                action[0] = np.clip(action[0], -1.0, 1.0)  # steering bounds
-                action[1] = np.clip(action[1], 0.0, 1.0)   # speed bounds
                 
-                # Add safety constraints to prevent extreme behaviors
-                if abs(action[0]) > 0.8 and action[1] > 0.7:  # High steer + high speed = dangerous
-                    action[1] = min(action[1], 0.5)  # Limit speed when steering hard
-                    # Limit safety logging to avoid spam
-                    if safety_msg_count < 5 and episode_steps % 500 == 0:  # Much less frequent
-                        print(f"    Safety: Limited speed due to high steering")
-                        safety_msg_count += 1
+                # SIMPLIFIED: Single clipping to match actor output range
+                action[0] = np.clip(action[0], -0.8, 0.8)   # Matches actor scaling
+                action[1] = np.clip(action[1], 1.0, 6.0)   # Speed bounds
                 
+                # Light smoothing only
                 if policy_prev_action is not None:
-                    action = 0.7 * policy_prev_action + 0.3 * action  # low-pass filter
+                    action = 0.8 * policy_prev_action + 0.2 * action  # Lighter smoothing
                 policy_prev_action = action
+                
                 if episode_steps % 100 == 0:
                     print(f"  Step {episode_steps}: Policy steer={action[0]:.2f}, speed={action[1]:.2f}")
-                    # Debug: show raw actor output vs final action
                     print(f"    Raw actor output: steer={base[0]:.2f}, speed={base[1]:.2f}")
             
-            # Fix steering inversion (F1TENTH has inverted steering)
-            corrected_action = action.copy()
-            corrected_action[0] = -action[0]  # Invert steering
-            
             # Execute action (reshape to 2D for environment)
-            action_2d = corrected_action.reshape(1, -1)
+            action_2d = action.reshape(1, -1)
             next_obs, reward, terminated, truncated, info = env.step(action_2d)
             done = terminated or truncated
             
             # Compute reward
             reward = compute_reward(obs, next_obs, action, done)
 
-            # transitions
-            next_state = get_state(next_obs)
-            buffer.add(state, action, next_state, reward, float(done))
+            # transitions (FIXED FOR BIAS)
+            next_state = get_state(next_obs, last_action=action)  # Use current action as last_action for next state
+            # 🔧 FIX: Use data augmentation instead of direct buffer.add
+            add_augmented_experience(buffer, state, action, next_state, reward, float(done))
+            
+            # 🔧 FIX: Monitor for bias development
+            bias_monitor.add_action(action)
 
             # bookkeeping
             episode_reward += reward
             state = next_state
             obs = next_obs
+            last_action = action  # Update last action for next iteration
             episode_steps += 1
             total_steps += 1
             
@@ -287,9 +391,9 @@ def main():
             if total_steps >= Config.START_TIMESTEPS:
                 agent.train(buffer)
             
-            # Render
-            env.render()
-            time.sleep(0.01)
+            # Render (disabled to avoid pyglet conflicts)
+            # env.render()
+            # time.sleep(0.01)
         
         # Episode finished
         episode_rewards.append(episode_reward)
