@@ -102,109 +102,101 @@ def get_state(obs, last_action=None):
     return state.astype(np.float32)
 
 def compute_reward(prev_obs, obs, action, done, dt=0.01):
-    """
-    Reward components:
-      + Forward progress (approx) via forward velocity
-      + LiDAR clearance (encourage free space ahead)
-      - Steering magnitude (smooth control)
-      - Yaw rate (stability)
-      - Collision / termination penalty
-    """
-    # Safe extraction with fallbacks
+    import numpy as np
+
+    # Safe extraction helper
     def g(d, k, default=0.0):
         return d.get(k, [default])[0] if isinstance(d.get(k, [default]), (list, tuple, np.ndarray)) else d.get(k, default)
 
     vx = g(obs, 'linear_vels_x', 0.0)
     yaw_rate = g(obs, 'ang_vels_z', 0.0)
-
     steering = float(action[0])
     speed_cmd = float(action[1])
 
-    # LiDAR
-    scan = obs['scans'][0]
-    scan = np.array(scan, dtype=np.float32)
-    max_range = 30.0 
-
-    # Forward sector (narrow cone)
+    # --- LiDAR ---
+    scan = np.array(obs['scans'][0], dtype=np.float32)
     n = len(scan)
-    sector_width = int(0.1 * n)  # 10% of beams centered front
     mid = n // 2
+    max_range = 30.0
+
+    # Forward sector (10% centered)
+    sector_width = int(0.1 * n)
     front_sector = scan[mid - sector_width//2 : mid + sector_width//2]
     front_min = float(np.min(front_sector))
     front_mean = float(np.mean(front_sector))
+    clearance = np.clip(0.7*front_min + 0.3*front_mean, 0.0, max_range) / max_range  # 0..1
 
-    # Clearance term (0..1)
-    clearance = np.clip(front_mean / max_range, 0.0, 1.0)
+    # --- Wall hugging penalty (side + diagonal) ---
+    side_width = int(0.1 * n)
+    front_width = int(0.1 * n)
+    left_sector = scan[:side_width]
+    front_left_sector = scan[side_width:mid - front_width//2]
+    front_right_sector = scan[mid + front_width//2:-side_width]
+    right_sector = scan[-side_width:]
 
-    # Progress proxy: forward velocity (clip to avoid spikes)
-    progress = np.clip(vx, 0.0, 5.0)  # adjust expected top speed
+    left_min = float(np.min(left_sector))
+    front_left_min = float(np.min(front_left_sector))
+    front_right_min = float(np.min(front_right_sector))
+    right_min = float(np.min(right_sector))
+    wall_dist_thresh = 0.25
+    w_wall_hug = 0.2
+    wall_hug_penalty = (
+        0.5 * max(0.0, wall_dist_thresh - left_min) +
+        1.0 * max(0.0, wall_dist_thresh - front_left_min) +
+        1.0 * max(0.0, wall_dist_thresh - front_right_min) +
+        0.5 * max(0.0, wall_dist_thresh - right_min)
+    )
 
-    # Smoothness penalties
+    # --- Penalties ---
     steering_pen = abs(steering)
     yaw_pen = abs(yaw_rate)
-
-    # --- Wall hugging penalty using side LiDAR (continuous) ---
-    side_width = int(0.1 * n)
-    left_sector = scan[:side_width]
-    right_sector = scan[-side_width:]
-    left_min = float(np.min(left_sector))
-    right_min = float(np.min(right_sector))
-    wall_dist_thresh = 0.25  # meters, adjust as needed
-    # Continuous penalty: increases as you get closer to either wall, 0 if farther than threshold
-    wall_hug_penalty = max(0.0, wall_dist_thresh - left_min) + max(0.0, wall_dist_thresh - right_min)
-    w_wall_hug = 0.2  # Tune this weight as needed
-
-    # Near-crash soft penalty if very close
     near_crash = 1.0 if front_min < 0.5 else 0.0
-    
-    # Penalty for not moving (encourage minimum speed)
-    min_speed_penalty = 0.0
-    if speed_cmd < 1.5:  # If commanded speed is too low for racing
-        min_speed_penalty = 2.0  # Strong penalty for going too slow
-    
-    # Penalty for extreme steering (encourage smoother driving)
-    extreme_steer_penalty = 0.0
-    if abs(steering) > 0.8:
-        extreme_steer_penalty = 1.0
-    
-    # SATURATION FIX: Additional penalty for saturation
-    saturation_penalty = 0.0
-    if abs(steering) > 0.9:  # Very extreme steering
-        saturation_penalty = 3.0  # Strong penalty for saturation
+    extreme_steer_penalty = 1.0 if abs(steering) > 0.8 else 0.0
+    saturation_penalty = 3.0 if abs(steering) > 0.9 else 0.0
+    min_speed_penalty = 2.0 if speed_cmd < 1.5 and clearance > 0.6 else 0.0
 
-    # Weights (REBALANCED TO REDUCE BIAS)
-    w_progress   = 1.5
-    w_clearance  = 0.6
-    w_speed_cmd  = 0.5   # 🔧 FIX: Increased from 0.5 to encourage higher speeds
-    w_steer_pen  = 0.1   # 🔧 FIX: Reduced from 0.15 to allow more steering freedom
-    w_yaw_pen    = 0.05
+    # --- Turning penalty (linear) ---
+    turning_penalty = abs(yaw_rate) * speed_cmd * 0.2
+
+    # --- Safe speed reward (soft gating by clearance) ---
+    safe_speed_term = speed_cmd * clearance
+
+    # --- Progress proxy ---
+    progress = np.clip(vx, 0.0, 5.0)
+
+    # --- Weights ---
+    w_progress = 1.2
+    w_clearance = 0.6
+    w_speed_cmd = 1.0
+    w_steer_pen = 0.1
+    w_yaw_pen = 0.05
     w_near_crash = 0.5
-    w_min_speed_pen = 0.6  # 🔧 FIX: Reduced from 1.0 to be less harsh on low speeds
-    w_saturation = 1.0   # NEW: Penalty for saturation
-    w_extreme_steer_pen = 0.3  # 🔧 FIX: Reduced from 0.5 to allow aggressive maneuvers
+    w_min_speed_pen = 0.6
+    w_saturation = 1.0
+    w_extreme_steer_pen = 0.3
     collision_penalty = 100.0
 
+    # --- Reward calculation ---
     reward = 0.0
     if done:
         reward -= collision_penalty
     else:
-        # Gate speed reward by clearance so it learns to go fast only when safe
-        safe_speed_term = w_speed_cmd * speed_cmd * clearance
         reward += (
             w_progress * progress +
             w_clearance * clearance +
-            safe_speed_term -
+            w_speed_cmd * safe_speed_term -
             w_steer_pen * steering_pen -
             w_yaw_pen * yaw_pen -
             w_near_crash * near_crash -
             w_min_speed_pen * min_speed_penalty -
             w_extreme_steer_pen * extreme_steer_penalty -
-            w_saturation * saturation_penalty  # NEW: Penalty for saturation
+            w_saturation * saturation_penalty -
+            turning_penalty
         )
-    # Wall hugging penalty
-    reward -= w_wall_hug * wall_hug_penalty
+        reward -= w_wall_hug * wall_hug_penalty
 
     return reward
+
 
 # ----- Sticky exploration settings (FIXED FOR BIAS) -----
 EXPL_STEER_RANGE = 0.8         # Reduced from 1.0 to prevent saturation learning
@@ -379,7 +371,7 @@ def main():
         exploration_just_ended = False  # Track if exploration just ended this episode
         
         # training loop
-        while not done and episode_steps < 2000:  # Max 2000 steps per episode
+        while not done and episode_steps < 20000:  # Max 2000 steps per episode
             
             # Check if exploration just ended and reset car to starting position
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
