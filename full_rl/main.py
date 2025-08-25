@@ -138,8 +138,8 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     front_left_min = float(np.min(front_left_sector))
     front_right_min = float(np.min(front_right_sector))
     right_min = float(np.min(right_sector))
-    wall_dist_thresh = 0.25
-    w_wall_hug = 0.2
+    wall_dist_thresh = 0.5
+    w_wall_hug = 1.0
     wall_hug_penalty = (
         0.5 * max(0.0, wall_dist_thresh - left_min) +
         1.0 * max(0.0, wall_dist_thresh - front_left_min) +
@@ -165,7 +165,7 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     progress = np.clip(vx, 0.0, 5.0)
 
     # --- Weights ---
-    w_progress = 1.2
+    w_progress = 0.9
     w_clearance = 0.6
     w_speed_cmd = 1.0
     w_steer_pen = 0.1

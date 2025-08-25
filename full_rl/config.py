@@ -3,7 +3,7 @@ class Config:
     ENV_NAME = "f110-v0" 
     MAP_NAME = "Austin" 
     MAX_EPISODES = 1000
-    MAX_STEPS = 1000000  # Total steps for training
+    MAX_STEPS = 2000000  # Total steps for training
     GAMMA = 0.99
     TAU = 0.005      
     ACTOR_LR = 1e-4    
@@ -15,4 +15,4 @@ class Config:
     BATCH_SIZE = 256
     START_TIMESTEPS = 10000  # Reduced exploration steps to transition to policy sooner
     EXPLORATION_STEERING_LIMIT = 1.0
-    PHASE1_STEPS = 500000
+    PHASE1_STEPS = 1500000
