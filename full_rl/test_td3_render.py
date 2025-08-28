@@ -59,5 +59,6 @@ def test_policy(model_path, episodes=1):
     env.close()
 
 if __name__ == "__main__":
-    model_path = "./models/td3_episode_750_actor.pth"
+    # model_path = "./models/td3_episode_2150_actor.pth"
+    model_path = "./models/td3_episode_2150_actor.pth"
     test_policy(model_path, episodes=5)
