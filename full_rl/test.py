@@ -44,7 +44,7 @@ def test_policy(model_path, episodes=1):
         total_reward = 0
         steps = 0
         while not done:
-            action = agent.select_action(state)
+            action = agent.select_action(state, steps)
             action[0] = np.clip(action[0], -0.8, 0.8)
             action[1] = np.clip(action[1], 1.0, 6.0)
             action_2d = action.reshape(1, -1)
@@ -60,5 +60,5 @@ def test_policy(model_path, episodes=1):
 
 if __name__ == "__main__":
     # model_path = "./models/td3_episode_2150_actor.pth"
-    model_path = "./models/td3_episode_2150_actor.pth"
+    model_path = "./models/td3_episode_550_actor.pth"
     test_policy(model_path, episodes=5)

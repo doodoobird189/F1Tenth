@@ -11,6 +11,52 @@ from buffer import ReplayBuffer
 from config import Config
 import pandas as pd
 import random
+# For learning curve monitoring
+import matplotlib.pyplot as plt
+import threading
+
+# --- Learning Curve Monitor ---
+class LearningCurveMonitor:
+    """Monitors and plots the learning curve (reward vs episode) during training."""
+    def __init__(self, plot_interval=10, save_interval=100, save_path="./plots/learning_curve3.png"):
+        self.episode_rewards = []
+        self.episodes = []
+        self.plot_interval = plot_interval
+        self.save_interval = save_interval
+        self.save_path = save_path
+        self._lock = threading.Lock()
+        self._fig = None
+        self._ax = None
+
+    def add(self, episode, reward):
+        with self._lock:
+            self.episodes.append(episode)
+            self.episode_rewards.append(reward)
+            if episode % self.plot_interval == 0:
+                self.plot()
+            if episode % self.save_interval == 0:
+                self.save()
+
+    def plot(self):
+        if self._fig is None or self._ax is None:
+            self._fig, self._ax = plt.subplots()
+        self._ax.clear()
+        self._ax.plot(self.episodes, self.episode_rewards, label="Episode Reward")
+        self._ax.set_xlabel("Episode")
+        self._ax.set_ylabel("Reward")
+        self._ax.set_title("TD3 Learning Curve")
+        self._ax.grid(True, alpha=0.3)
+        self._ax.legend()
+        plt.pause(0.001)
+
+    def save(self):
+        if self._fig is None:
+            self.plot()
+        self._fig.savefig(self.save_path, dpi=150, bbox_inches="tight")
+
+    def close(self):
+        if self._fig is not None:
+            plt.close(self._fig)
 
 def reset_env_random_centerline(env, centerline):
     idx = random.randint(0, len(centerline) - 1)
@@ -336,6 +382,8 @@ def main():
     
     # 🔧 FIX: Add bias monitoring
     bias_monitor = BiasMonitor(check_interval=1000)
+    # Learning curve monitor
+    learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=100)
     
     # Training variables
     total_steps = 0
@@ -400,9 +448,12 @@ def main():
                     print(f"  Step {episode_steps}: Exploration (sticky) steer={action[0]:.2f}, speed={action[1]:.2f}")
             else:
                 # TD3 policy with minimal processing to avoid saturation cascade
-                base = agent.select_action(state)
-                noise = np.random.normal(0, 0.005, size=base.shape)  # Minimal noise
-                action = base + noise
+                #base = agent.select_action(state)
+                #noise = np.random.normal(0, 0.005, size=base.shape)  # Minimal noise
+                #action = base + noise
+
+                base = agent.select_action(state, total_steps)
+                action = base
                 
                 # SIMPLIFIED: Single clipping to match actor output range
                 action[0] = np.clip(action[0], -0.8, 0.8)   # Matches actor scaling
@@ -451,6 +502,8 @@ def main():
         # Episode finished
         episode_rewards.append(episode_reward)
         avg_reward = np.mean(episode_rewards[-10:])  # Last 10 episodes average
+        # Update learning curve monitor
+        learning_curve.add(episode, episode_reward)
         
         # Check for policy saturation (consistently maxed out actions)
         if total_steps >= Config.START_TIMESTEPS and episode_steps < 200 and episode_reward < 100:
@@ -477,6 +530,8 @@ def main():
     # Training finished
     print(f"\nTraining completed after {total_steps} steps!")
     agent.save("./models/td3_final")
+    learning_curve.save()
+    learning_curve.close()
     env.close()
 
 if __name__ == "__main__":
