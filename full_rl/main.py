@@ -15,48 +15,8 @@ import random
 import matplotlib.pyplot as plt
 import threading
 
-# --- Learning Curve Monitor ---
-class LearningCurveMonitor:
-    """Monitors and plots the learning curve (reward vs episode) during training."""
-    def __init__(self, plot_interval=10, save_interval=100, save_path="./plots/learning_curve3.png"):
-        self.episode_rewards = []
-        self.episodes = []
-        self.plot_interval = plot_interval
-        self.save_interval = save_interval
-        self.save_path = save_path
-        self._lock = threading.Lock()
-        self._fig = None
-        self._ax = None
+from learning_curve import LearningCurveMonitor
 
-    def add(self, episode, reward):
-        with self._lock:
-            self.episodes.append(episode)
-            self.episode_rewards.append(reward)
-            if episode % self.plot_interval == 0:
-                self.plot()
-            if episode % self.save_interval == 0:
-                self.save()
-
-    def plot(self):
-        if self._fig is None or self._ax is None:
-            self._fig, self._ax = plt.subplots()
-        self._ax.clear()
-        self._ax.plot(self.episodes, self.episode_rewards, label="Episode Reward")
-        self._ax.set_xlabel("Episode")
-        self._ax.set_ylabel("Reward")
-        self._ax.set_title("TD3 Learning Curve")
-        self._ax.grid(True, alpha=0.3)
-        self._ax.legend()
-        plt.pause(0.001)
-
-    def save(self):
-        if self._fig is None:
-            self.plot()
-        self._fig.savefig(self.save_path, dpi=150, bbox_inches="tight")
-
-    def close(self):
-        if self._fig is not None:
-            plt.close(self._fig)
 
 def reset_env_random_centerline(env, centerline):
     idx = random.randint(0, len(centerline) - 1)
@@ -211,7 +171,7 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     progress = np.clip(vx, 0.0, 5.0)
 
     # --- Weights ---
-    w_progress = 2.8
+    w_progress = 2.5
     w_clearance = 0.6
     w_speed_cmd = 1.0
     w_steer_pen = 0.1
@@ -372,12 +332,13 @@ def main():
     obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
     state_dim = len(get_state(obs))
     action_dim = 2  # [steering, speed]
-    max_action = 1.0
+    max_action = 0.8
     
     print(f"State dim: {state_dim}, Action dim: {action_dim}")
     
     # Initialize agent and buffer
     agent = TD3(state_dim, action_dim, max_action)
+    #agent.load("./models/td3_episode_5800")
     buffer = ReplayBuffer(state_dim, action_dim, Config.BUFFER_SIZE)
     
     # 🔧 FIX: Add bias monitoring
@@ -466,7 +427,7 @@ def main():
                 
                 if episode_steps % 100 == 0:
                     print(f"  Step {episode_steps}: Policy steer={action[0]:.2f}, speed={action[1]:.2f}")
-                    print(f"    Raw actor output: steer={base[0]:.2f}, speed={base[1]:.2f}")
+                    #print(f"    Raw actor output: steer={base[0]:.2f}, speed={base[1]:.2f}")
             
             # Execute action (reshape to 2D for environment)
             action_2d = action.reshape(1, -1)
@@ -502,27 +463,27 @@ def main():
         # Episode finished
         episode_rewards.append(episode_reward)
         avg_reward = np.mean(episode_rewards[-10:])  # Last 10 episodes average
-        # Update learning curve monitor
+        # Update learning curve monitor with episode and episode_reward
         learning_curve.add(episode, episode_reward)
-        
+
         # Check for policy saturation (consistently maxed out actions)
         if total_steps >= Config.START_TIMESTEPS and episode_steps < 200 and episode_reward < 100:
             print(f"  WARNING: Possible policy saturation detected (short episode, low reward)")
-        
+
         print(f"Episode {episode} finished:")
         print(f"  Reward: {episode_reward:.1f}")
         print(f"  Avg (last 10): {avg_reward:.1f}")
         print(f"  Steps: {episode_steps}")
         print(f"  Total steps: {total_steps}")
-        
+
         if total_steps < Config.START_TIMESTEPS:
             progress = total_steps / Config.START_TIMESTEPS * 100
             print(f"  Exploration: {progress:.1f}% complete")
         else:
             print(f"  Training with TD3 policy")
-        
+
         # Save model every 50 episodes
-        if episode % 50 == 0:
+        if episode % 100 == 0:
             os.makedirs("./models", exist_ok=True)
             agent.save(f"./models/td3_episode_{episode}")
             print(f"  Model saved!")

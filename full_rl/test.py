@@ -10,10 +10,13 @@ import time
 from config import Config
 import pandas as pd
 
+map_name = "Nuerburgring"
+
 def create_env():
-    #map_path = os.path.join(os.path.dirname(__file__), f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_map')
-    
-    map_path = f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_map'
+    map_path = os.path.join(
+        os.path.dirname(__file__),
+        f'f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map'
+    )
     env = gym.make(
         'f110_gym:f110-v0',
         map=map_path,
@@ -25,6 +28,7 @@ def create_env():
     return env
 
 from main import get_state
+from main import reset_env_start_centerline
 
 def test_policy(model_path, episodes=1):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -35,9 +39,16 @@ def test_policy(model_path, episodes=1):
     max_action = 1.0
     agent = TD3(state_dim, action_dim, max_action)
     agent.actor.load_state_dict(torch.load(model_path, map_location=device))
-    INITIAL_BEARING = -0.652  # Match main.py
+    
+    centerline_path = os.path.join(
+        os.path.dirname(__file__),
+        f'f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_centerline.csv'
+    )
+    centerline = pd.read_csv(centerline_path, header=0, sep=',')
+
+    obs = reset_env_start_centerline(env, centerline)
     for ep in range(episodes):
-        obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
+        obs = reset_env_start_centerline(env, centerline)
 
         state = get_state(obs)
         done = False
@@ -60,5 +71,6 @@ def test_policy(model_path, episodes=1):
 
 if __name__ == "__main__":
     # model_path = "./models/td3_episode_2150_actor.pth"
-    model_path = "./models/td3_episode_550_actor.pth"
+    model_path = "./models/td3_episode_600_actor.pth"
+    #5200
     test_policy(model_path, episodes=5)

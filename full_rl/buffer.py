@@ -27,10 +27,14 @@ class ReplayBuffer:
     def sample(self, batch_size):
         ind = np.random.randint(0, self.size, size=batch_size)
 
+        done = self.done[ind]
+        #done = torch.FloatTensor(self.done[ind]).unsqueeze(1)
+        not_done = 1. - done  # not_done=1 for non-terminal, 0 for terminal
+
         return (
             torch.FloatTensor(self.state[ind]),
             torch.FloatTensor(self.action[ind]),
             torch.FloatTensor(self.next_state[ind]),
             torch.FloatTensor(self.reward[ind]),
-            torch.FloatTensor(self.done[ind]),
+            torch.FloatTensor(not_done),
         )
