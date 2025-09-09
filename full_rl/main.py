@@ -168,7 +168,7 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     safe_speed_term = speed_cmd * clearance
 
     # --- Progress proxy ---
-    progress = np.clip(vx, 0.0, 5.0)
+    progress = np.clip(vx, 0.0, 6.0)
 
     # --- Weights ---
     w_progress = 2.5
@@ -344,7 +344,7 @@ def main():
     # 🔧 FIX: Add bias monitoring
     bias_monitor = BiasMonitor(check_interval=1000)
     # Learning curve monitor
-    learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=100)
+    learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=25)
     
     # Training variables
     total_steps = 0
@@ -483,7 +483,7 @@ def main():
             print(f"  Training with TD3 policy")
 
         # Save model every 50 episodes
-        if episode % 100 == 0:
+        if episode % 50 == 0:
             os.makedirs("./models", exist_ok=True)
             agent.save(f"./models/td3_episode_{episode}")
             print(f"  Model saved!")

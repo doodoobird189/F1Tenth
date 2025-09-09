@@ -3,7 +3,7 @@ class Config:
     ENV_NAME = "f110-v0" 
     MAP_NAME = "Austin" 
     MAX_EPISODES = 1000
-    MAX_STEPS = 5000000  # Total steps for training
+    MAX_STEPS = 4000000  # Total steps for training
     GAMMA = 0.99
     TAU = 0.005      
     ACTOR_LR = 1e-4    

@@ -81,13 +81,10 @@ class TD3:
         # Sample replay buffer
         state, action, next_state, reward, not_done = replay_buffer.sample(batch_size)
 
-        # Print some done and not_done values for debugging
-        # Assume not_done is a numpy array or tensor of shape (batch_size, 1) or (batch_size,)
-
-        #print("[TD3 Debug] not_done sample:", not_done[:10].flatten())
-        
-        # If you have access to 'done' in your buffer, print it as well for comparison
-        # print("[TD3 Debug] done sample:", done[:10].flatten())
+        # Print some done and not_done values for debugging every 1000 steps
+        if self.total_it % 1000 == 0:
+            print(f"[TD3 Debug] Step {self.total_it} | not_done sample:", not_done[:5].flatten().cpu().numpy())
+            print(f"[TD3 Debug] Step {self.total_it} | reward sample:", reward[:5].flatten().cpu().numpy())
 
         # Move all tensors to the correct device
         state = torch.FloatTensor(state).to(device)
@@ -130,24 +127,63 @@ class TD3:
         current_Q1, current_Q2 = self.critic(state, action)
         critic_loss = F.mse_loss(current_Q1, target_Q) + F.mse_loss(current_Q2, target_Q)
 
-        # Print Q-values and critic loss for debugging
-        #print(f"[TD3 Debug] Step {self.total_it} | Q1 mean: {current_Q1.mean().item():.3f}, Q2 mean: {current_Q2.mean().item():.3f}, Target Q mean: {target_Q.mean().item():.3f}, Critic loss: {critic_loss.item():.3f}")
+        # Print Q-values and critic loss for debugging every 500 steps
+        if self.total_it % 500 == 0:
+            print(f"[TD3 Debug] Step {self.total_it} | Q1 mean: {current_Q1.mean().item():.3f}, Q2 mean: {current_Q2.mean().item():.3f}")
+            print(f"[TD3 Debug] Step {self.total_it} | Target Q mean: {target_Q.mean().item():.3f}, std: {target_Q.std().item():.3f}")
+            print(f"[TD3 Debug] Step {self.total_it} | Critic loss: {critic_loss.item():.6f}")
+            print(f"[TD3 Debug] Step {self.total_it} | Q1 range: [{current_Q1.min().item():.1f}, {current_Q1.max().item():.1f}]")
+            print(f"[TD3 Debug] Step {self.total_it} | Q2 range: [{current_Q2.min().item():.1f}, {current_Q2.max().item():.1f}]")
+            
+            # Check for potential explosions
+            if current_Q1.max().item() > 1e6 or current_Q2.max().item() > 1e6:
+                print(f"[TD3 WARNING] Q-values exploding! Q1_max: {current_Q1.max().item()}, Q2_max: {current_Q2.max().item()}")
+            if critic_loss.item() > 1e6:
+                print(f"[TD3 WARNING] Critic loss exploding! Loss: {critic_loss.item()}")
 
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=10.0)
+        
+        # Monitor gradient norms for critic
+        if self.total_it % 500 == 0:
+            critic_grad_norm = torch.nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=10.0)
+            print(f"[TD3 Debug] Step {self.total_it} | Critic grad norm: {critic_grad_norm:.6f}")
+            if critic_grad_norm > 50.0:
+                print(f"[TD3 WARNING] Large critic gradients detected! Norm: {critic_grad_norm}")
+        else:
+            torch.nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=10.0)
+        
         self.critic_optimizer.step()
 
         # Delayed policy updates
         if self.total_it % Config.POLICY_FREQ == 0:
             actor_loss = -self.critic.Q1(state, self.actor(state)).mean()
 
-            # Print actor loss for debugging
-            #print(f"[TD3 Debug] Step {self.total_it} | Actor loss: {actor_loss.item():.3f}")
+            # Print actor loss for debugging every policy update
+            if self.total_it % (Config.POLICY_FREQ * 250) == 0:  # Every 250 policy updates (500 steps if POLICY_FREQ=2)
+                print(f"[TD3 Debug] Step {self.total_it} | Actor loss: {actor_loss.item():.6f}")
+                
+                # Check for potential explosions
+                if abs(actor_loss.item()) > 1e6:
+                    print(f"[TD3 WARNING] Actor loss exploding! Loss: {actor_loss.item()}")
+                
+                # Monitor action statistics
+                sample_actions = self.actor(state[:32])  # Sample of 32 actions
+                print(f"[TD3 Debug] Step {self.total_it} | Action stats - Steer mean: {sample_actions[:, 0].mean().item():.3f}, std: {sample_actions[:, 0].std().item():.3f}")
+                print(f"[TD3 Debug] Step {self.total_it} | Action stats - Speed mean: {sample_actions[:, 1].mean().item():.3f}, std: {sample_actions[:, 1].std().item():.3f}")
 
             self.actor_optimizer.zero_grad()
             actor_loss.backward()
-            torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=5.0)
+            
+            # Monitor gradient norms for actor
+            if self.total_it % (Config.POLICY_FREQ * 250) == 0:
+                actor_grad_norm = torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=5.0)
+                print(f"[TD3 Debug] Step {self.total_it} | Actor grad norm: {actor_grad_norm:.6f}")
+                if actor_grad_norm > 25.0:
+                    print(f"[TD3 WARNING] Large actor gradients detected! Norm: {actor_grad_norm}")
+            else:
+                torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=5.0)
+            
             self.actor_optimizer.step()
 
             # Soft update of target networks
@@ -156,6 +192,15 @@ class TD3:
 
             for param, target_param in zip(self.actor.parameters(), self.actor_target.parameters()):
                 target_param.data.copy_(Config.TAU * param.data + (1 - Config.TAU) * target_param.data)
+            
+            # Monitor target network updates
+            if self.total_it % (Config.POLICY_FREQ * 500) == 0:  # Every 500 policy updates
+                print(f"[TD3 Debug] Step {self.total_it} | Target networks updated with TAU={Config.TAU}")
+                
+        # Additional monitoring every 1000 steps regardless of policy updates
+        if self.total_it % 1000 == 0:
+            print(f"[TD3 Debug] Step {self.total_it} | Training summary complete")
+            print("-" * 60)
 
 
     def save(self, filename):

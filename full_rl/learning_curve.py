@@ -4,7 +4,7 @@ import threading
 # --- Learning Curve Monitor ---
 class LearningCurveMonitor:
     """Monitors and plots the learning curve (reward vs episode) during training."""
-    def __init__(self, plot_interval=10, save_interval=100, save_path="./plots/learning_curve.png"):
+    def __init__(self, plot_interval=10, save_interval=20, save_path="./plots/learning_curve3.png"):
         self.episode_rewards = []
         self.episodes = []
         self.avg_rewards = []
