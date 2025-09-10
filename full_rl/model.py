@@ -84,7 +84,7 @@ class Critic(nn.Module):
         self.l9 = nn.Linear(256, 128)
         self.l10 = nn.Linear(128, 1)
         
-        self.dropout = nn.Dropout(0.1)
+        # REMOVED: self.dropout = nn.Dropout(0.1)  # Dropout causes high variance in target Q computation
         
         # Proper weight initialization
         self.apply(self._init_weights)
@@ -107,18 +107,18 @@ class Critic(nn.Module):
 
         # Q1 network
         q1 = F.relu(self.ln1(self.l1(sa)))
-        q1 = self.dropout(q1)
+        # REMOVED: q1 = self.dropout(q1)  # Dropout removed to reduce target variance
         q1 = F.relu(self.ln2(self.l2(q1)))
-        q1 = self.dropout(q1)
+        # REMOVED: q1 = self.dropout(q1)  # Dropout removed to reduce target variance
         q1 = F.relu(self.l3(q1))
         q1 = F.relu(self.l4(q1))
         q1 = self.l5(q1)
 
         # Q2 network
         q2 = F.relu(self.ln6(self.l6(sa)))
-        q2 = self.dropout(q2)
+        # REMOVED: q2 = self.dropout(q2)  # Dropout removed to reduce target variance
         q2 = F.relu(self.ln7(self.l7(q2)))
-        q2 = self.dropout(q2)
+        # REMOVED: q2 = self.dropout(q2)  # Dropout removed to reduce target variance
         q2 = F.relu(self.l8(q2))
         q2 = F.relu(self.l9(q2))
         q2 = self.l10(q2)
@@ -129,9 +129,9 @@ class Critic(nn.Module):
         sa = torch.cat([state, action], 1)
 
         q1 = F.relu(self.ln1(self.l1(sa)))
-        q1 = self.dropout(q1)
+        # REMOVED: q1 = self.dropout(q1)  # Dropout removed to reduce target variance
         q1 = F.relu(self.ln2(self.l2(q1)))
-        q1 = self.dropout(q1)
+        # REMOVED: q1 = self.dropout(q1)  # Dropout removed to reduce target variance
         q1 = F.relu(self.l3(q1))
         q1 = F.relu(self.l4(q1))
         q1 = self.l5(q1)

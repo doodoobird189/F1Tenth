@@ -27,8 +27,7 @@ class ReplayBuffer:
     def sample(self, batch_size):
         ind = np.random.randint(0, self.size, size=batch_size)
 
-        done = self.done[ind]
-        #done = torch.FloatTensor(self.done[ind]).unsqueeze(1)
+        done = torch.FloatTensor(self.done[ind])  # Fixed: proper tensor conversion
         not_done = 1. - done  # not_done=1 for non-terminal, 0 for terminal
 
         return (
@@ -36,5 +35,5 @@ class ReplayBuffer:
             torch.FloatTensor(self.action[ind]),
             torch.FloatTensor(self.next_state[ind]),
             torch.FloatTensor(self.reward[ind]),
-            torch.FloatTensor(not_done),
+            not_done,
         )

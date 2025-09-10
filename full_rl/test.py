@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "Austin"
+map_name = "Nuerburgring"
 
 def create_env():
     map_path = os.path.join(
@@ -71,6 +71,6 @@ def test_policy(model_path, episodes=1):
 
 if __name__ == "__main__":
     # model_path = "./models/td3_episode_2150_actor.pth"
-    model_path = "./models/td3_episode_300_actor.pth"
+    model_path = "./models/td3_episode_150_actor.pth"
     #5200
     test_policy(model_path, episodes=5)

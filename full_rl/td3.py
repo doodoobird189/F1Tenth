@@ -94,38 +94,26 @@ class TD3:
         not_done = torch.FloatTensor(not_done).to(device)
 
         with torch.no_grad():
-            # Decaying target policy noise
-            max_policy_noise = Config.POLICY_NOISE  # e.g. 0.1
-            min_policy_noise = 0.01
-            decay_steps = 4500000
-            current_policy_noise = max(
-                min_policy_noise,
-                max_policy_noise * (1 - self.total_it / decay_steps)
+            # Proper TD3 target policy noise (applied to all action dimensions)
+            noise = (torch.randn_like(action) * Config.POLICY_NOISE).clamp(
+                -Config.NOISE_CLIP, Config.NOISE_CLIP
             )
 
-            #noise = (torch.randn_like(action) * current_policy_noise).clamp(
-                #-Config.NOISE_CLIP, Config.NOISE_CLIP
-            #)
-
-            # Target action with Gaussian noise (std=0.16) on steering only
-            target_action = self.actor_target(next_state)
-            target_noise = torch.zeros_like(target_action)
-            target_noise[:, 0] = torch.randn(target_action.shape[0], device=target_action.device) * 0.16
-
-            next_action = target_action + target_noise
-            next_action[:, 0] = next_action[:, 0].clamp(-0.8, 0.8)  # Steering
-            next_action[:, 1] = next_action[:, 1].clamp(1.0, 6.0)   # Speed
+            # Target action with properly clipped noise
+            target_action = self.actor_target(next_state) + noise
+            target_action[:, 0] = target_action[:, 0].clamp(-0.8, 0.8)  # Steering
+            target_action[:, 1] = target_action[:, 1].clamp(1.0, 6.0)   # Speed
 
 
 
             # Target Q-value
-            target_Q1, target_Q2 = self.critic_target(next_state, next_action)
+            target_Q1, target_Q2 = self.critic_target(next_state, target_action)
             target_Q = torch.min(target_Q1, target_Q2)
             target_Q = reward + not_done * Config.GAMMA * target_Q
 
-        # Critic update
+        # Critic update with Huber loss (more stable than MSE for outliers)
         current_Q1, current_Q2 = self.critic(state, action)
-        critic_loss = F.mse_loss(current_Q1, target_Q) + F.mse_loss(current_Q2, target_Q)
+        critic_loss = F.smooth_l1_loss(current_Q1, target_Q) + F.smooth_l1_loss(current_Q2, target_Q)
 
         # Print Q-values and critic loss for debugging every 500 steps
         if self.total_it % 500 == 0:

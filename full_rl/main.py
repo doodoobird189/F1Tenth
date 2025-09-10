@@ -436,6 +436,9 @@ def main():
             
             # Compute reward
             reward = compute_reward(obs, next_obs, action, done)
+            
+            # Scale reward to reduce variance (crash -100 -> -10, normal rewards scaled accordingly)
+            reward = reward / 10.0
 
             # transitions (FIXED FOR BIAS)
             next_state = get_state(next_obs, last_action=action)  # Use current action as last_action for next state
