@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "Nuerburgring"
+map_name = "Sakhir"
 
 def create_env():
     map_path = os.path.join(
@@ -38,7 +38,16 @@ def test_policy(model_path, episodes=1):
     action_dim = 2
     max_action = 1.0
     agent = TD3(state_dim, action_dim, max_action)
-    agent.actor.load_state_dict(torch.load(model_path, map_location=device))
+    
+    # Handle different checkpoint formats
+    if "best_checkpoint.pth" in model_path or "checkpoint_ep_" in model_path:
+        # New checkpoint format with full model state
+        checkpoint = torch.load(model_path, map_location=device, weights_only=False)
+        agent.actor.load_state_dict(checkpoint['actor_state_dict'])
+        print(f"✅ Loaded checkpoint from episode {checkpoint.get('episode', 'unknown')} with reward {checkpoint.get('reward', 'unknown')}")
+    else:
+        # Old format - just actor weights
+        agent.actor.load_state_dict(torch.load(model_path, map_location=device, weights_only=False))
     
     centerline_path = os.path.join(
         os.path.dirname(__file__),
@@ -71,6 +80,6 @@ def test_policy(model_path, episodes=1):
 
 if __name__ == "__main__":
     # model_path = "./models/td3_episode_2150_actor.pth"
-    model_path = "./models/td3_episode_150_actor.pth"
+    model_path = "./models/best_checkpoint.pth"
     #5200
     test_policy(model_path, episodes=5)

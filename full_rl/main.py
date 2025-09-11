@@ -6,6 +6,21 @@ import torch
 import time
 import os
 
+# Initialize PyTorch device early
+print("🔧 Initializing PyTorch device...")
+try:
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+        # Test CUDA
+        torch.randn(2, 2, device=device)
+        print(f"✅ Using GPU: {torch.cuda.get_device_name()}")
+    else:
+        device = torch.device("cpu")
+        print("⚠️ CUDA not available, using CPU")
+except Exception as e:
+    device = torch.device("cpu")
+    print(f"⚠️ GPU initialization failed ({e}), using CPU")
+
 from td3 import TD3
 from buffer import ReplayBuffer
 from config import Config
@@ -203,6 +218,46 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
 
     return reward
 
+def compute_reward_smooth(prev_obs, obs, action, done, dt=0.01):
+
+    # --- Safe extraction ---
+    vx = obs.get('linear_vels_x', [0.0])[0] / 6.0
+    scan = np.array(obs['scans'][0], dtype=np.float32)
+    front_min = np.min(scan)
+    
+    # --- Steering magnitude penalty ---
+    steering = action[0]
+    steering_pen = abs(steering) / 0.8  # normalize [0-1]
+
+    # --- Smoothness penalty ---
+    # penalize large steering changes between steps
+    if prev_obs is not None and 'prev_steering' in prev_obs:
+        delta_steer = steering - prev_obs['prev_steering']
+        smooth_penalty = 0.1 * abs(delta_steer) / 0.8
+    else:
+        smooth_penalty = 0.0
+
+    # --- Reward components ---
+    progress_reward = vx * 0.8
+    clearance_reward = np.tanh(front_min / 5.0)
+    steering_penalty = 0.2 * steering_pen
+
+    # Combine rewards
+    reward = progress_reward + clearance_reward - steering_penalty - smooth_penalty
+
+    # Terminal crash penalty
+    if done and front_min < 0.5:
+        reward -= 1.0
+
+    # Clip reward
+    reward = np.clip(reward, -2.0, 2.0)
+
+    # Store current steering for next step
+    obs['prev_steering'] = steering
+
+    return reward
+
+
 
 # ----- Sticky exploration settings (FIXED FOR BIAS) -----
 EXPL_STEER_RANGE = 0.8         # Reduced from 1.0 to prevent saturation learning
@@ -285,37 +340,6 @@ def add_augmented_experience(buffer, state, action, next_state, reward, done, pr
         mirrored_next_state = mirror_lidar_state(next_state)
         buffer.add(mirrored_state, mirrored_action, mirrored_next_state, reward, done)
 
-class BiasMonitor:
-    """Monitor bias development during training."""
-    def __init__(self, check_interval=1000):
-        self.check_interval = check_interval
-        self.step_count = 0
-        self.recent_actions = []
-        
-    def add_action(self, action):
-        self.step_count += 1
-        self.recent_actions.append(action.copy())
-        
-        if len(self.recent_actions) > self.check_interval:
-            self.recent_actions.pop(0)
-        
-        if self.step_count % self.check_interval == 0:
-            self.check_bias()
-    
-    def check_bias(self):
-        if len(self.recent_actions) < 100:
-            return
-            
-        actions = np.array(self.recent_actions)
-        steering_bias = np.mean(actions[:, 0])
-        speed_bias = np.mean(actions[:, 1])
-        
-        print(f"\n📊 Bias Monitor: Steering={steering_bias:.3f}, Speed={speed_bias:.3f}")
-        if abs(steering_bias) > 0.1:
-            print(f"   ⚠️  Steering bias detected!")
-        if speed_bias < 2.0 or speed_bias > 3.5:  # Good range is 2.0-3.5 m/s
-            print(f"   ⚠️  Speed bias detected!")
-
 def main():
     # Setup
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -337,14 +361,76 @@ def main():
     print(f"State dim: {state_dim}, Action dim: {action_dim}")
     
     # Initialize agent and buffer
-    agent = TD3(state_dim, action_dim, max_action)
-    #agent.load("./models/td3_episode_5800")
+    agent = TD3(state_dim, action_dim, max_action, training_device=device)
     buffer = ReplayBuffer(state_dim, action_dim, Config.BUFFER_SIZE)
-    
-    # 🔧 FIX: Add bias monitoring
-    bias_monitor = BiasMonitor(check_interval=1000)
-    # Learning curve monitor
+
     learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=25)
+    
+    # ===== NEW: SAFEGUARD SYSTEM =====
+    def save_checkpoint(agent, episode, reward, filepath):
+        """Save complete model checkpoint"""
+        torch.save({
+            'episode': episode,
+            'actor_state_dict': agent.actor.state_dict(),
+            'critic_state_dict': agent.critic.state_dict(),
+            'actor_target_state_dict': agent.actor_target.state_dict(),
+            'critic_target_state_dict': agent.critic_target.state_dict(),
+            'actor_optimizer_state_dict': agent.actor_optimizer.state_dict(),
+            'critic_optimizer_state_dict': agent.critic_optimizer.state_dict(),
+            'reward': reward,
+            'total_steps': total_steps
+        }, filepath)
+        print(f"💾 Checkpoint saved: {filepath} (reward: {reward:.1f})")
+    
+    def load_checkpoint(agent, filepath):
+        """Load model checkpoint"""
+        checkpoint = torch.load(filepath, map_location=device, weights_only=False)
+        agent.actor.load_state_dict(checkpoint['actor_state_dict'])
+        agent.critic.load_state_dict(checkpoint['critic_state_dict'])
+        agent.actor_target.load_state_dict(checkpoint['actor_target_state_dict'])
+        agent.critic_target.load_state_dict(checkpoint['critic_target_state_dict'])
+        agent.actor_optimizer.load_state_dict(checkpoint['actor_optimizer_state_dict'])
+        agent.critic_optimizer.load_state_dict(checkpoint['critic_optimizer_state_dict'])
+        print(f"📂 Checkpoint loaded: {filepath} (reward: {checkpoint['reward']:.1f})")
+        return checkpoint['episode'], checkpoint['reward'], checkpoint.get('total_steps', 0)
+    
+    def evaluate_policy(agent, env, episodes=3):
+        """Deterministic evaluation without exploration noise"""
+        total_reward = 0
+        for _ in range(episodes):
+            obs = reset_env_random_centerline(env, centerline)
+            state = get_state(obs)
+            episode_reward = 0
+            
+            for step in range(1000):  # Max steps per episode
+                # NO NOISE - deterministic policy
+                action = agent.actor(torch.FloatTensor(state).unsqueeze(0).to(agent.device)).cpu().data.numpy().flatten()
+                action = np.clip(action, [-0.8, 1.0], [0.8, 6.0])
+                
+                control_inputs = np.array([[action[0], action[1]]])
+                next_obs, _, done, truncated, _ = env.step(control_inputs)
+                next_state = get_state(next_obs, last_action=action)
+                
+                reward = compute_reward_smooth(obs, next_obs, action, done or truncated)
+                episode_reward += reward
+                
+                if done or truncated:
+                    break
+                    
+                obs = next_obs
+                state = next_state
+                
+            total_reward += episode_reward
+            
+        return total_reward / episodes
+    
+    # Safeguard variables
+    best_reward = -float('inf')
+    best_eval_reward = -float('inf')
+    last_eval_reward = 0
+    collapse_counter = 0
+    exploration_noise = Config.POLICY_NOISE  # Start with full noise
+    critic_loss_history = []
     
     # Training variables
     total_steps = 0
@@ -408,12 +494,8 @@ def main():
                 if episode_steps % 50 == 0:
                     print(f"  Step {episode_steps}: Exploration (sticky) steer={action[0]:.2f}, speed={action[1]:.2f}")
             else:
-                # TD3 policy with minimal processing to avoid saturation cascade
-                #base = agent.select_action(state)
-                #noise = np.random.normal(0, 0.005, size=base.shape)  # Minimal noise
-                #action = base + noise
-
-                base = agent.select_action(state, total_steps)
+                # TD3 policy with adaptive noise safeguards
+                base = agent.select_action(state, total_steps, noise_scale=exploration_noise)
                 action = base
                 
                 # SIMPLIFIED: Single clipping to match actor output range
@@ -435,18 +517,13 @@ def main():
             done = terminated or truncated
             
             # Compute reward
-            reward = compute_reward(obs, next_obs, action, done)
-            
-            # Scale reward to reduce variance (crash -100 -> -10, normal rewards scaled accordingly)
-            reward = reward / 10.0
+            reward = compute_reward_smooth(obs, next_obs, action, done)
 
             # transitions (FIXED FOR BIAS)
             next_state = get_state(next_obs, last_action=action)  # Use current action as last_action for next state
             # 🔧 FIX: Use data augmentation instead of direct buffer.add
             add_augmented_experience(buffer, state, action, next_state, reward, float(done))
             
-            # 🔧 FIX: Monitor for bias development
-            bias_monitor.add_action(action)
 
             episode_reward += reward
             state = next_state
@@ -469,14 +546,11 @@ def main():
         # Update learning curve monitor with episode and episode_reward
         learning_curve.add(episode, episode_reward)
 
-        # Check for policy saturation (consistently maxed out actions)
-        if total_steps >= Config.START_TIMESTEPS and episode_steps < 200 and episode_reward < 100:
-            print(f"  WARNING: Possible policy saturation detected (short episode, low reward)")
-
         print(f"Episode {episode} finished:")
         print(f"  Reward: {episode_reward:.1f}")
         print(f"  Avg (last 10): {avg_reward:.1f}")
         print(f"  Steps: {episode_steps}")
+        print(f"  Avg reward per step {(episode_reward/episode_steps):.4f}")
         print(f"  Total steps: {total_steps}")
 
         if total_steps < Config.START_TIMESTEPS:
@@ -485,12 +559,62 @@ def main():
         else:
             print(f"  Training with TD3 policy")
 
-        # Save model every 50 episodes
-        if episode % 50 == 0:
-            os.makedirs("./models", exist_ok=True)
-            agent.save(f"./models/td3_episode_{episode}")
-            print(f"  Model saved!")
-    
+        # ===== NEW: SAFEGUARD SYSTEM =====
+        
+        # 1. CHECKPOINT ON PEAKS
+        if episode_reward > best_reward:
+            best_reward = episode_reward
+            save_checkpoint(agent, episode, episode_reward, "./models/best_checkpoint.pth")
+        
+        # 2. REGULAR CHECKPOINTS
+        if episode % 25 == 0 and episode > 100:
+            save_checkpoint(agent, episode, episode_reward, f"./models/checkpoint_ep_{episode}.pth")
+        
+        # 3. DETERMINISTIC EVALUATION EVERY 50 EPISODES
+        if episode % 50 == 0 and episode > 200:
+            eval_reward = evaluate_policy(agent, env)
+            print(f"🎯 Deterministic Eval Reward: {eval_reward:.1f} (best: {best_eval_reward:.1f})")
+            
+            # Check for collapse
+            if eval_reward < best_eval_reward * 0.3 and best_eval_reward > 1000:
+                collapse_counter += 1
+                print(f"🚨 POLICY COLLAPSE DETECTED! ({collapse_counter}/3)")
+                
+                if collapse_counter >= 3:
+                    print("💀 Severe collapse detected - restoring best checkpoint!")
+                    load_checkpoint(agent, "./models/best_checkpoint.pth")
+                    collapse_counter = 0
+                    exploration_noise *= 0.5  # Reduce noise after restore
+            else:
+                collapse_counter = 0
+                if eval_reward > best_eval_reward:
+                    best_eval_reward = eval_reward
+                    save_checkpoint(agent, episode, eval_reward, "./models/best_eval_checkpoint.pth")
+            
+            last_eval_reward = eval_reward
+        
+        # 4. ADAPTIVE NOISE DECAY
+        if total_steps > Config.START_TIMESTEPS:
+            # Decay noise as agent gets better
+            if episode % 100 == 0 and avg_reward > 1000:
+                exploration_noise *= 0.95
+                exploration_noise = max(exploration_noise, 0.05)  # Min noise
+                print(f"🔧 Exploration noise reduced to: {exploration_noise:.3f}")
+        
+        # 5. CRITIC LOSS MONITORING 
+        if hasattr(agent, 'last_critic_loss'):
+            critic_loss_history.append(agent.last_critic_loss)
+            if len(critic_loss_history) > 100:
+                critic_loss_history.pop(0)
+            
+            # Check for critic instability
+            recent_loss = np.mean(critic_loss_history[-20:]) if len(critic_loss_history) >= 20 else 0
+            if recent_loss > 2.0 and len(critic_loss_history) >= 20:
+                print(f"⚠️ High critic loss detected: {recent_loss:.3f} - reducing learning rates")
+                # Temporarily reduce learning rates
+                for param_group in agent.critic_optimizer.param_groups:
+                    param_group['lr'] *= 0.8
+
     # Training finished
     print(f"\nTraining completed after {total_steps} steps!")
     agent.save("./models/td3_final")

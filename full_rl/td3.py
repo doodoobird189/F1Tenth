@@ -6,7 +6,8 @@ import torch
 import numpy as np
 import torch.nn.functional as F
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+# Default device - will be overridden when TD3 is initialized
+device = torch.device("cpu")
 
 def soft_update(source, target, tau):
     """Soft update of target network parameters"""
@@ -15,9 +16,15 @@ def soft_update(source, target, tau):
 
 class TD3:
 
-    def __init__(self, state_dim, action_dim, max_action):
-        self.actor = Actor(state_dim, action_dim, max_action).to(device)
-        self.actor_target = Actor(state_dim, action_dim, max_action).to(device)
+    def __init__(self, state_dim, action_dim, max_action, training_device=None):
+        # Set device - use provided device or default to global device
+        if training_device is not None:
+            self.device = training_device
+        else:
+            self.device = device
+        
+        self.actor = Actor(state_dim, action_dim, max_action).to(self.device)
+        self.actor_target = Actor(state_dim, action_dim, max_action).to(self.device)
         self.actor_target.load_state_dict(self.actor.state_dict())
         
         # CRITICAL FIX: Selective weight decay - exclude final layer to preserve ultra-conservative initialization
@@ -34,8 +41,8 @@ class TD3:
             {'params': actor_params_no_decay, 'weight_decay': 0.0}
         ], lr=Config.ACTOR_LR)
 
-        self.critic = Critic(state_dim, action_dim).to(device)
-        self.critic_target = Critic(state_dim, action_dim).to(device)
+        self.critic = Critic(state_dim, action_dim).to(self.device)
+        self.critic_target = Critic(state_dim, action_dim).to(self.device)
         self.critic_target.load_state_dict(self.critic.state_dict())
         self.critic_optimizer = torch.optim.Adam(self.critic.parameters(), lr=Config.CRITIC_LR, weight_decay=1e-6)
 
@@ -45,28 +52,29 @@ class TD3:
     '''
     def select_action(self, state):
         # No longer need eval/train switching since we removed BatchNorm
-        state = torch.FloatTensor(state.reshape(1, -1)).to(device)
+        state = torch.FloatTensor(state.reshape(1, -1)).to(self.device)
         with torch.no_grad():
             action = self.actor(state).cpu().data.numpy().flatten()
         return action
 
     '''
 
-    # with linear noise decay
-    def select_action(self, state, timestep):
-        state = torch.FloatTensor(state.reshape(1, -1)).to(device)
+        # with adaptive noise 
+    def select_action(self, state, timestep, noise_scale=None):
+        state = torch.FloatTensor(state.reshape(1, -1)).to(self.device)
         with torch.no_grad():
             action = self.actor(state).cpu().data.numpy().flatten()
 
-        # Decaying exploration noise (only for steering)
-        max_noise = 0.15 
-        min_noise = 0.05                               # don’t go to 0 → avoids stuck policy
-        decay_steps = 4500000             # how long to decay
-        noise_scale = max(min_noise, max_noise * (1 - timestep / decay_steps))
+        # Use provided noise scale or default decay
+        if noise_scale is None:
+            # Default decaying exploration noise
+            max_noise = 0.15 
+            min_noise = 0.05
+            decay_steps = 4500000
+            noise_scale = max(min_noise, max_noise * (1 - timestep / decay_steps))
         
-
         noise = np.zeros_like(action)
-        noise[0] = np.random.normal(0, 0.08)  # Only add noise to steering
+        noise[0] = np.random.normal(0, noise_scale)  # Adaptive noise to steering
 
         action = action + noise
         # Clip steering and speed separately
@@ -87,11 +95,11 @@ class TD3:
             print(f"[TD3 Debug] Step {self.total_it} | reward sample:", reward[:5].flatten().cpu().numpy())
 
         # Move all tensors to the correct device
-        state = torch.FloatTensor(state).to(device)
-        action = torch.FloatTensor(action).to(device)
-        next_state = torch.FloatTensor(next_state).to(device)
-        reward = torch.FloatTensor(reward).to(device)
-        not_done = torch.FloatTensor(not_done).to(device)
+        state = torch.FloatTensor(state).to(self.device)
+        action = torch.FloatTensor(action).to(self.device)
+        next_state = torch.FloatTensor(next_state).to(self.device)
+        reward = torch.FloatTensor(reward).to(self.device)
+        not_done = torch.FloatTensor(not_done).to(self.device)
 
         with torch.no_grad():
             # Proper TD3 target policy noise (applied to all action dimensions)
@@ -132,14 +140,25 @@ class TD3:
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
         
-        # Monitor gradient norms for critic
+        # SAFEGUARD: Gradient clipping and tracking
+        critic_grad_norm = torch.nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=1.0)  # More aggressive clipping
+        
+        # Track critic loss for safeguards
+        self.last_critic_loss = critic_loss.item()
+        
         if self.total_it % 500 == 0:
-            critic_grad_norm = torch.nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=10.0)
             print(f"[TD3 Debug] Step {self.total_it} | Critic grad norm: {critic_grad_norm:.6f}")
-            if critic_grad_norm > 50.0:
+            print(f"[TD3 Debug] Step {self.total_it} | Critic loss: {critic_loss.item():.6f}")
+            print(f"[TD3 Debug] Step {self.total_it} | Q1 range: [{current_Q1.min().item():.1f}, {current_Q1.max().item():.1f}]")
+            print(f"[TD3 Debug] Step {self.total_it} | Q2 range: [{current_Q2.min().item():.1f}, {current_Q2.max().item():.1f}]")
+            
+            # Check for potential explosions
+            if current_Q1.max().item() > 1e6 or current_Q2.max().item() > 1e6:
+                print(f"[TD3 WARNING] Q-values exploding! Q1_max: {current_Q1.max().item()}, Q2_max: {current_Q2.max().item()}")
+            if critic_loss.item() > 2.0:  # Lower threshold
+                print(f"[TD3 WARNING] High critic loss! Loss: {critic_loss.item()}")
+            if critic_grad_norm > 5.0:  # Lower threshold  
                 print(f"[TD3 WARNING] Large critic gradients detected! Norm: {critic_grad_norm}")
-        else:
-            torch.nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=10.0)
         
         self.critic_optimizer.step()
 
