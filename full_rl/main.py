@@ -123,8 +123,6 @@ def get_state(obs, last_action=None):
     return state.astype(np.float32)
 
 def compute_reward(prev_obs, obs, action, done, dt=0.01):
-    import numpy as np
-
     # Safe extraction helper
     def g(d, k, default=0.0):
         return d.get(k, [default])[0] if isinstance(d.get(k, [default]), (list, tuple, np.ndarray)) else d.get(k, default)
@@ -218,50 +216,107 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
 
     return reward
 
-def compute_reward_smooth(prev_obs, obs, action, done, dt=0.01):
+def compute_reward_smooth(prev_obs, obs, action, done, max_speed=6.0, dt=0.01):
+    """
+    Reward for steering + speed task.
+    Components:
+      - forward progress
+      - clearance from obstacles
+      - steering magnitude penalty
+      - steering smoothness penalty
+      - crash penalty scaled by speed
+    """
 
-    # --- Safe extraction ---
-    vx = obs.get('linear_vels_x', [0.0])[0] / 6.0
-    scan = np.array(obs['scans'][0], dtype=np.float32)
+    # --- Extract forward velocity ---
+    vx = obs.get('linear_vels_x', [0.0])[0]
+    vx_norm = vx / max_speed  # normalized but not clipped, allows >1 if overspeed
+
+    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
     front_min = np.min(scan)
-    
-    # --- Steering magnitude penalty ---
+
+    # --- Steering penalties ---
     steering = action[0]
-    steering_pen = abs(steering) / 0.8  # normalize [0-1]
+    steering_pen = abs(steering) / 0.8  # normalized [0,1]
 
     # --- Smoothness penalty ---
-    # penalize large steering changes between steps
     if prev_obs is not None and 'prev_steering' in prev_obs:
         delta_steer = steering - prev_obs['prev_steering']
-        smooth_penalty = 0.1 * abs(delta_steer) / 0.8
+        smooth_penalty = abs(delta_steer) / 0.8
     else:
         smooth_penalty = 0.0
 
-    # --- Reward components ---
-    progress_reward = vx * 0.8
-    clearance_reward = np.tanh(front_min / 5.0)
-    steering_penalty = 0.2 * steering_pen
+    # --- Reward components (unclipped) ---
+    progress_reward = 0.4 * vx_norm                     # encourage speed
+    clearance_reward = 0.3 * np.tanh(front_min / 5.0)   # encourage clearance
+    steering_penalty = 0.2 * steering_pen               # discourage large steering
+    smooth_penalty *= 0.1                               # discourage sudden changes
 
-    # Combine rewards
     reward = progress_reward + clearance_reward - steering_penalty - smooth_penalty
 
-    # Terminal crash penalty
+    # --- Crash penalty scaled by speed ---
     if done and front_min < 0.5:
-        reward -= 1.0
+        crash_penalty = 0.5 + 0.5 * np.clip(vx_norm, 0, 1)
+        reward -= crash_penalty
 
-    # Clip reward
-    reward = np.clip(reward, -2.0, 2.0)
+    # --- Store steering for smoothness calc ---
+    obs['prev_steering'] = steering
 
-    # Store current steering for next step
+    return reward
+
+def compute_reward_tuned(prev_obs, obs, action, done, max_speed=6.0, dt=0.01):
+    """
+    Tuned reward for TD3 steering + speed task.
+    Components:
+      - forward progress (speed)
+      - clearance from obstacles
+      - steering magnitude penalty
+      - steering smoothness penalty
+      - crash penalty scaled by speed
+    """
+
+    # --- Forward velocity ---
+    vx = obs.get('linear_vels_x', [0.0])[0]
+    vx_norm = np.clip(vx / max_speed, 0.0, 1.0)  # normalized [0,1]
+
+    # --- LiDAR scan ---
+    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
+    front_min = np.min(scan)
+    front_mean = np.mean(scan)
+
+    # Clearance reward (weighted mix of min + mean distance)
+    clearance_reward = 0.4 * np.tanh(0.5 * front_min + 0.5 * front_mean)
+
+    # --- Steering penalties ---
+    steering = float(action[0])
+    steering_pen = 0.2 * (abs(steering) / 0.8)  # normalized [0,1]
+
+    # --- Steering smoothness penalty ---
+    if prev_obs is not None and 'prev_steering' in prev_obs:
+        delta_steer = steering - prev_obs['prev_steering']
+        smooth_penalty = 0.05 * (abs(delta_steer) / 0.8)
+    else:
+        smooth_penalty = 0.0
+
+    # --- Progress reward ---
+    progress_reward = 0.5 * vx_norm  # slightly higher weight than clearance
+
+    # --- Crash penalty scaled by speed ---
+    crash_penalty = 0.0
+    if done and front_min < 0.5:
+        crash_penalty = 0.5 + 0.5 * vx_norm  # scaled by speed
+
+    # --- Combine ---
+    reward = progress_reward + clearance_reward - steering_pen - smooth_penalty - crash_penalty
+
+    # --- Store current steering for next step ---
     obs['prev_steering'] = steering
 
     return reward
 
 
-
 # ----- Sticky exploration settings (FIXED FOR BIAS) -----
 EXPL_STEER_RANGE = 0.8         # Reduced from 1.0 to prevent saturation learning
-EXPL_SPEED_MIN, EXPL_SPEED_MAX = 1.0, 6.0  # 🔧 FIX: Racing speed range (1.0-4.0 m/s)
+EXPL_SPEED_MIN, EXPL_SPEED_MAX = 1.0, 6.0  # 🔧 FIX: Racing speed range (1.0-6.0 m/s)
 EXPL_HOLD_STEER_STEPS = 12      # keep same steering for N steps
 EXPL_HOLD_SPEED_STEPS = 6       # keep same speed for M steps
 EXPL_SMOOTH_ALPHA = 0.8         # 0..1, higher = smoother/noiseless
@@ -360,9 +415,14 @@ def main():
     
     print(f"State dim: {state_dim}, Action dim: {action_dim}")
     
-    # Initialize agent and buffer
-    agent = TD3(state_dim, action_dim, max_action, training_device=device)
-    buffer = ReplayBuffer(state_dim, action_dim, Config.BUFFER_SIZE)
+    # Initialize agent with prioritized replay
+    agent = TD3(state_dim, action_dim, max_action, training_device=device, use_prioritized=True)
+    
+    # Initialize the replay buffer after agent creation
+    agent.init_replay_buffer(state_dim, action_dim)
+    
+    # For backward compatibility, keep buffer reference
+    buffer = agent.replay_buffer
 
     learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=25)
     
@@ -494,8 +554,8 @@ def main():
                 if episode_steps % 50 == 0:
                     print(f"  Step {episode_steps}: Exploration (sticky) steer={action[0]:.2f}, speed={action[1]:.2f}")
             else:
-                # TD3 policy with adaptive noise safeguards
-                base = agent.select_action(state, total_steps, noise_scale=exploration_noise)
+                # TD3 policy with exploration noise
+                base = agent.select_action(state, noise_scale=exploration_noise)
                 action = base
                 
                 # SIMPLIFIED: Single clipping to match actor output range
@@ -517,7 +577,7 @@ def main():
             done = terminated or truncated
             
             # Compute reward
-            reward = compute_reward_smooth(obs, next_obs, action, done)
+            reward = compute_reward_tuned(obs, next_obs, action, done)
 
             # transitions (FIXED FOR BIAS)
             next_state = get_state(next_obs, last_action=action)  # Use current action as last_action for next state
@@ -534,7 +594,14 @@ def main():
             
             # Train agent if we have enough samples
             if total_steps >= Config.START_TIMESTEPS:
-                agent.train(buffer)
+                metrics = agent.train()  # Use agent's own buffer
+                '''
+                # Log prioritized replay metrics periodically
+                if episode % 25 == 0 and agent.use_prioritized:
+                    print(f"📊 PER Stats - Beta: {metrics.get('beta', 0):.3f}, "
+                          f"Elite: {metrics.get('elite_count', 0)}, "
+                          f"TD Error: {metrics.get('td_error_mean', 0):.4f}")
+                          '''
             
             # Render
             #env.render()

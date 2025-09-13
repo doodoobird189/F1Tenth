@@ -60,10 +60,16 @@ class Actor(nn.Module):
         x = torch.cat([lidar_feat, dyn_feat], dim=1)
         out = self.fc(x)
 
-        # Action scaling
-        steering = 0.8 * torch.tanh(out[:, 0:1])       # [-0.8, 0.8]
-        speed = 1.0 + 5.0 * torch.sigmoid(out[:, 1:2]) # [1, 6]
-        return torch.cat([steering, speed], dim=1)
+        # Action scaling with less aggressive activation functions
+        # Split action outputs
+        steer_raw = out[:, 0:1]
+        speed_raw = out[:, 1:2]
+        
+        # Use softer scaling to prevent saturation
+        steer = 0.8 * torch.tanh(steer_raw * 0.5)      # Scale input to tanh to prevent saturation
+        speed = 3.5 + 2.5 * torch.tanh(speed_raw * 0.5) # [1, 6] with center at 3.5
+        
+        return torch.cat([steer, speed], dim=1)
 
 
 class Critic(nn.Module):
