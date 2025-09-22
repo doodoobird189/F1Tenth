@@ -2,16 +2,37 @@ class Config:
     ENV_NAME = "f110-v0"
     MAP_NAME = "Austin"
     MAX_EPISODES = 1000
-    MAX_STEPS = 4000000
+    MAX_STEPS = 3_000_000
+
+    # Discounting / target network
     GAMMA = 0.99
-    TAU = 0.005
-    ACTOR_LR = 1e-4    # Further reduced for more stable learning
-    CRITIC_LR = 3e-4   # Keep critic LR higher than actor
-    POLICY_NOISE = 0.1  # Reduced from 0.2 for more stable Q-targets
-    NOISE_CLIP = 0.2    # Reduced from 0.5 for less noisy targets
-    POLICY_FREQ = 2
-    BUFFER_SIZE = int(1e6)
-    BATCH_SIZE = 256
-    START_TIMESTEPS = 25000
-    EXPLORATION_STEERING_LIMIT = 0.8
-    PHASE1_STEPS = 3000000
+    TAU = 0.005          # soft update, keeps target stable
+
+    # Learning rates
+    ACTOR_LR = 1e-4      # slower actor learning for stability
+    CRITIC_LR = 5e-4     # slightly lower than default to reduce Q-value explosions
+
+    # TD3 noise
+    POLICY_NOISE = 0.2   # standard exploration
+    NOISE_CLIP = 0.3     # slightly tighter than standard to avoid huge perturbations
+    POLICY_FREQ = 2      # update actor every 2 critic updates (default TD3)
+
+    # Replay buffer
+    BUFFER_SIZE = int(5e5)    # 500k transitions
+    BATCH_SIZE = 256           # large enough for stable gradient estimates
+    START_TIMESTEPS = 25_000   # random warmup before learning starts
+
+    # Exploration caps
+    EXPLORATION_STEERING_LIMIT = 0.8  # max steering perturbation
+    PHASE1_STEPS = 2_000_000          # first training phase
+
+    # Prioritized replay / elite
+    PER_ELITE_FRAC = 0.03  # use 3% elite fraction
+    PER_ALPHA = 0.6        # priority exponent (how strongly to prioritize high TD error)
+    PER_BETA_START = 0.4   # initial importance sampling weight
+    PER_BETA_INC = 0.001   # gradual beta increase
+    PER_EPSILON = 0.01     # small epsilon to avoid zero priorities
+
+    # Optional caps
+    MAX_TD_ERROR = 100.0    # cap TD error in priority updates
+    MAX_IS_WEIGHT = 10.0    # cap importance sampling weight

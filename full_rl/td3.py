@@ -105,14 +105,15 @@ class TD3:
 
     '''
 
-    def select_action(self, state, noise_scale=0.1):
+    def select_action(self, state):
         state = torch.FloatTensor(state.reshape(1, -1)).to(self.device)
         with torch.no_grad():
             action = self.actor(state).cpu().data.numpy().flatten()
 
         # Add constant exploration noise to steering only
         noise = np.zeros_like(action)
-        noise[0] = np.random.normal(0, noise_scale)  # Noise to steering only
+        noise[0] = np.random.normal(0, 0.1)
+        noise[1] = np.random.normal(0, 0.3)
 
         action = action + noise
         # Clip steering and speed separately
@@ -146,17 +147,12 @@ class TD3:
             not_done = torch.FloatTensor(not_done).to(self.device)
             weights = torch.FloatTensor(weights).to(self.device)
         else:
-            # Standard sampling
+            # Standard sampling - buffer already returns tensors on correct device
             state, action, next_state, reward, not_done = replay_buffer.sample(batch_size)
             weights = torch.ones(batch_size).to(self.device)
             idxs = None
             
-            # Convert to tensors
-            state = torch.FloatTensor(state).to(self.device)
-            action = torch.FloatTensor(action).to(self.device)
-            next_state = torch.FloatTensor(next_state).to(self.device)
-            reward = torch.FloatTensor(reward).to(self.device)
-            not_done = torch.FloatTensor(not_done).to(self.device)
+            # No need to convert - already tensors on correct device from ReplayBuffer.sample()
 
         # Print some done and not_done values for debugging every 1000 steps
         if self.total_it % 1000 == 0:
@@ -190,36 +186,43 @@ class TD3:
         # not_done = torch.FloatTensor(not_done).to(self.device)
 
         with torch.no_grad():
-            # Proper TD3 target policy noise (applied to all action dimensions)
-            noise = (torch.randn_like(action) * Config.POLICY_NOISE).clamp(
-                -Config.NOISE_CLIP, Config.NOISE_CLIP
-            )
+            # FIXED: Use original dimension-specific noise values that were working
+            noise = torch.zeros_like(action)
+            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1   # Steering noise (original working value)
+            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.3   # Speed noise (original working value)
+            noise = noise.clamp(-Config.NOISE_CLIP, Config.NOISE_CLIP)
 
-            # Target action with properly clipped noise
+            # Target action with noise
             target_action = self.actor_target(next_state) + noise
-            target_action[:, 0] = target_action[:, 0].clamp(-0.8, 0.8)  # Steering
-            target_action[:, 1] = target_action[:, 1].clamp(1.0, 6.0)   # Speed
+            target_action[:, 0] = target_action[:, 0].clamp(-0.8, 0.8)
+            target_action[:, 1] = target_action[:, 1].clamp(1.0, 6.0)
 
-
-
-            # Target Q-value
+            # Target Q
             target_Q1, target_Q2 = self.critic_target(next_state, target_action)
             target_Q = torch.min(target_Q1, target_Q2)
             target_Q = reward + not_done * Config.GAMMA * target_Q
 
+
         # Critic update with Huber loss (more stable than MSE for outliers)
         current_Q1, current_Q2 = self.critic(state, action)
         
-        # Compute TD errors for priority updates (use average of both critics)
+        # Compute TD errors for priority updates (CRITICAL FIX: Use only Q1 to match actor loss)
         with torch.no_grad():
-            td_error1 = torch.abs(target_Q - current_Q1)
-            td_error2 = torch.abs(target_Q - current_Q2)
-            td_errors = ((td_error1 + td_error2) / 2.0).detach().cpu().numpy().flatten()  # Average instead of min
+            # FIXED: TD error should match what the actor is optimizing against (Q1 only)
+            td_errors = torch.abs(target_Q - current_Q1).detach().cpu().numpy().flatten()
+            
+            # Let PER work naturally without artificial TD error capping
+            # td_errors = np.clip(td_errors, 0, 10.0)  # REMOVED for stability
         
         # Weighted loss for importance sampling
         if self.use_prioritized:
-            critic_loss = (weights * F.smooth_l1_loss(current_Q1, target_Q, reduction='none')).mean() + \
-                         (weights * F.smooth_l1_loss(current_Q2, target_Q, reduction='none')).mean()
+            # Proper weighted mean: (w * loss).sum() / w.sum(), and ensure shapes match
+            w = weights.view(-1, 1)
+            l1_q1 = F.smooth_l1_loss(current_Q1, target_Q, reduction='none')
+            l1_q2 = F.smooth_l1_loss(current_Q2, target_Q, reduction='none')
+            critic_loss_q1 = (w * l1_q1).sum() / (w.sum() + 1e-8)
+            critic_loss_q2 = (w * l1_q2).sum() / (w.sum() + 1e-8)
+            critic_loss = critic_loss_q1 + critic_loss_q2
         else:
             critic_loss = F.smooth_l1_loss(current_Q1, target_Q) + F.smooth_l1_loss(current_Q2, target_Q)
 
@@ -245,8 +248,8 @@ class TD3:
                 self.writer.add_scalar('Critic/Target_Q_Mean', target_Q.mean().item(), self.total_it)
                 self.writer.add_scalar('Critic/Target_Q_Std', target_Q.std().item(), self.total_it)
                 
-                # TD Error analysis (consistent with PER computation - average of both critics)
-                td_error = ((torch.abs(target_Q - current_Q1) + torch.abs(target_Q - current_Q2)) / 2.0).mean()
+                # TD Error analysis (FIXED: consistent with PER computation - Q1 only)
+                td_error = torch.abs(target_Q - current_Q1).mean()
                 self.writer.add_scalar('Critic/TD_Error', td_error.item(), self.total_it)
                 
                 # Q-value histograms

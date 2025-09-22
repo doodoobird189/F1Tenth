@@ -30,7 +30,7 @@ import random
 import matplotlib.pyplot as plt
 import threading
 
-from learning_curve import LearningCurveMonitor
+from learning_curve import LearningCurveMonitor, SimpleRewardMonitor
 
 
 def reset_env_random_centerline(env, centerline):
@@ -121,6 +121,77 @@ def get_state(obs, last_action=None):
     ])
     
     return state.astype(np.float32)
+
+def compute_reward_normalized(prev_obs, obs, action, done, max_speed=6.0, dt=0.01, prev_steering=None):
+    """
+    Normalized reward for TD3 driving task.
+    Key features:
+      - Forward progress (normalized by max_speed)
+      - Clearance (from LiDAR, normalized and squashed)
+      - Small steering + smoothness penalties
+      - Bounded crash penalty
+    
+    FIXED: No longer modifies obs - uses prev_steering parameter instead
+    """
+
+    # --- Forward velocity ---
+    vx = obs.get('linear_vels_x', [0.0])[0]
+    vx_norm = np.clip(vx / max_speed, 0.0, 1.0)  # [0,1]
+
+    # --- LiDAR clearance - FIXED: Wider sector and smoothing ---
+    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
+    n = len(scan)
+    mid = n // 2
+    # FIXED: Widen from 10% to 20% front sector for less noise sensitivity
+    sector = scan[mid - n//10 : mid + n//10]  # 20% front (was 10%)
+    front_min = float(np.min(sector))
+    front_mean = float(np.mean(sector))
+    # FIXED: Use median for better noise robustness
+    front_median = float(np.median(sector))
+
+    # FIXED: Blend min, median, and mean for smoother clearance metric
+    clearance = 0.3 * front_min + 0.4 * front_median + 0.3 * front_mean
+    clearance_norm = np.tanh(clearance / 5.0)  # smooth [0,1)
+
+    # --- Steering penalty (normalized) ---
+    steering = float(action[0])
+    steering_pen = abs(steering) / 1.0  # ~[0,1]
+
+    # --- Smoothness penalty (delta steering) - FIXED: Use parameter instead of obs corruption ---
+    if prev_steering is not None:
+        delta_steer = steering - prev_steering
+        smooth_pen = abs(delta_steer) / 1.0
+    else:
+        smooth_pen = 0.0
+
+    # --- Combine terms ---
+    reward = (
+        0.6 * vx_norm +               # forward progress
+        0.4 * clearance_norm -        # keep distance
+        0.2 * steering_pen -          # penalize sharp steering
+        0.1 * smooth_pen              # penalize jerks
+    )
+
+    # --- Crash penalty (bounded) ---
+    if done and front_min < 0.5:
+        reward -= 5.0  # FIXED: Increased from 1.0 to 5.0 for stronger discouragement
+    
+    # --- Early warning penalties for risky behavior ---
+    if front_min < 1.0:
+        risk_penalty = 0.3 * (1.0 - front_min)  # Progressive penalty as clearance decreases
+        reward -= risk_penalty
+    
+    # --- Speed-based crash penalty (riskier at high speed) ---
+    if done and front_min < 0.5:
+        speed_crash_penalty = 2.0 * vx_norm  # Additional penalty based on speed
+        reward -= speed_crash_penalty
+
+    # --- Bound reward to [-10,1] to allow stronger penalties ---
+    reward = float(np.clip(reward, -10.0, 1.0))
+
+    # FIXED: Return steering value for next iteration instead of corrupting obs
+    return reward, steering
+
 
 def compute_reward(prev_obs, obs, action, done, dt=0.01):
     # Safe extraction helper
@@ -216,7 +287,7 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
 
     return reward
 
-def compute_reward_smooth(prev_obs, obs, action, done, max_speed=6.0, dt=0.01):
+def compute_reward_smooth(prev_obs, obs, action, done, max_speed=6.0, dt=0.01, prev_steering=None):
     """
     Reward for steering + speed task.
     Components:
@@ -225,6 +296,8 @@ def compute_reward_smooth(prev_obs, obs, action, done, max_speed=6.0, dt=0.01):
       - steering magnitude penalty
       - steering smoothness penalty
       - crash penalty scaled by speed
+    
+    FIXED: No longer modifies obs - uses prev_steering parameter instead
     """
 
     # --- Extract forward velocity ---
@@ -238,9 +311,9 @@ def compute_reward_smooth(prev_obs, obs, action, done, max_speed=6.0, dt=0.01):
     steering = action[0]
     steering_pen = abs(steering) / 0.8  # normalized [0,1]
 
-    # --- Smoothness penalty ---
-    if prev_obs is not None and 'prev_steering' in prev_obs:
-        delta_steer = steering - prev_obs['prev_steering']
+    # --- Smoothness penalty - FIXED: Use parameter instead of obs corruption ---
+    if prev_steering is not None:
+        delta_steer = steering - prev_steering
         smooth_penalty = abs(delta_steer) / 0.8
     else:
         smooth_penalty = 0.0
@@ -258,68 +331,137 @@ def compute_reward_smooth(prev_obs, obs, action, done, max_speed=6.0, dt=0.01):
         crash_penalty = 0.5 + 0.5 * np.clip(vx_norm, 0, 1)
         reward -= crash_penalty
 
-    # --- Store steering for smoothness calc ---
-    obs['prev_steering'] = steering
+    # FIXED: Return steering value for next iteration instead of corrupting obs
+    return reward, steering
 
-    return reward
-
-def compute_reward_tuned(prev_obs, obs, action, done, max_speed=6.0, dt=0.01):
+def compute_reward_stable(prev_obs, obs, action, done, max_speed=6.0, prev_steering=None):
     """
-    Tuned reward for TD3 steering + speed task.
-    Components:
-      - forward progress (speed)
-      - clearance from obstacles
-      - steering magnitude penalty
-      - steering smoothness penalty
-      - crash penalty scaled by speed
+    Stable reward for F1TENTH TD3 with side LiDAR awareness:
+      - Encourages forward progress
+      - Penalizes unsafe steering / yaw at high speeds
+      - Rewards smooth driving
+      - Encourages higher speed on straight sections
+      - Uses side LiDAR to guide turning toward the open side
+      
+    CRITICAL FIX: No longer modifies obs state - uses prev_steering parameter instead
     """
 
-    # --- Forward velocity ---
+    # --- Extract velocity & normalize ---
     vx = obs.get('linear_vels_x', [0.0])[0]
-    vx_norm = np.clip(vx / max_speed, 0.0, 1.0)  # normalized [0,1]
+    vx_norm = np.clip(vx / max_speed, 0.0, 1.0)
 
-    # --- LiDAR scan ---
+    # --- LiDAR processing ---
     scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
-    front_min = np.min(scan)
-    front_mean = np.mean(scan)
+    if len(scan) == 0:
+        return -1.0  # bad observation
 
-    # Clearance reward (weighted mix of min + mean distance)
+    n = len(scan)
+    
+    # FIXED: Wider side LiDAR readings for better wall awareness (±10° sectors)
+    # Index 900 = +90° (left side), Index 180 = -90° (right side)
+    if n == 1080:  # Standard F1Tenth lidar
+        left_side_indices = slice(860, 941)    # Left side (80° to 100°) - 81 beams
+        right_side_indices = slice(140, 221)   # Right side (-100° to -80°) - 81 beams
+        
+        # Use both min and mean for more robust side detection
+        left_readings = scan[left_side_indices]
+        right_readings = scan[right_side_indices]
+        left_min = float(np.min(left_readings))
+        right_min = float(np.min(right_readings))
+        # Optional: Also calculate mean for smoother response
+        left_mean = float(np.mean(left_readings))
+        right_mean = float(np.mean(right_readings))
+    else:
+        # Fallback for different lidar sizes
+        left_min = float(np.min(scan[n // 2:]))     # left half
+        right_min = float(np.min(scan[:n // 2]))    # right half
+    
+    front_min  = float(np.min(scan[n//3:2*n//3])) # middle third
+    front_mean = float(np.mean(scan[n//3:2*n//3]))
+
+    # --- Clearance reward (bounded with tanh) ---
     clearance_reward = 0.4 * np.tanh(0.5 * front_min + 0.5 * front_mean)
 
-    # --- Steering penalties ---
+    # --- Steering & yaw penalties ---
     steering = float(action[0])
-    steering_pen = 0.2 * (abs(steering) / 0.8)  # normalized [0,1]
+    yaw_rate = obs.get('ang_vels_z', [0.0])[0]
 
-    # --- Steering smoothness penalty ---
-    if prev_obs is not None and 'prev_steering' in prev_obs:
-        delta_steer = steering - prev_obs['prev_steering']
-        smooth_penalty = 0.05 * (abs(delta_steer) / 0.8)
+    steering_pen = 0.2 * (abs(steering) / 0.8)
+
+    # FIXED: Use passed prev_steering parameter instead of corrupting state
+    if prev_steering is not None:
+        delta_steer = steering - prev_steering
+        smooth_penalty = 0.2 * (abs(delta_steer) / 0.8)
     else:
         smooth_penalty = 0.0
 
-    # --- Progress reward ---
-    progress_reward = 0.5 * vx_norm  # slightly higher weight than clearance
+    # IMPROVED: Speed-dependent yaw penalty (high yaw at high speed is riskier)
+    yaw_penalty = 0.1 * abs(yaw_rate) * (1.0 + 0.5 * vx_norm)
 
-    # --- Crash penalty scaled by speed ---
+    # --- Speed-dependent penalties (quadratic) ---
+    speed_steer_penalty = 0.15 * (vx_norm ** 2) * abs(steering)
+    speed_yaw_penalty   = 0.1  * (vx_norm ** 2) * abs(yaw_rate)
+
+    # --- Forward progress ---
+    progress_reward = 0.6 * vx_norm * np.tanh(front_min / 3.0) * (1 - abs(steering))
+
+    # --- Straight-line bonus ---
+    straight_bonus = 0.1 * vx_norm * (1 - abs(steering)) if front_min > 2.0 else 0.0
+
+    # --- Side LiDAR turn guidance ---
+    # IMPROVED: Stronger turn guidance based on clearance difference
+    # If right side is clearer (right_min > left_min), encourage right turn (positive steering)
+    # If left side is clearer (left_min > right_min), encourage left turn (negative steering)
+    clearance_diff = right_min - left_min  # Positive if right is clearer
+    turn_bias = np.tanh(clearance_diff / 2.0)  # Smoother response
+    # IMPROVED: Increased scaling for stronger side clearance influence
+    turn_reward = 0.3 * turn_bias * steering  # Positive reward when steering matches clearance
+
+    # --- Crash and near-crash penalties ---
     crash_penalty = 0.0
+    near_crash_penalty = 0.0
+    
+    # IMPROVED: Soft near-crash penalty to nudge earlier
+    if front_min < 0.7:
+        if front_min < 0.5:
+            # Severe near-crash penalty
+            near_crash_penalty = 0.5 * (0.5 - front_min) / 0.5  # 0 to 0.5
+        else:
+            # Soft warning penalty
+            near_crash_penalty = 0.2 * (0.7 - front_min) / 0.2  # 0 to 0.2
+    
+    # Terminal crash penalty (only at termination)
     if done and front_min < 0.5:
-        crash_penalty = 0.5 + 0.5 * vx_norm  # scaled by speed
+        crash_penalty = 1.0 * (0.5 + 0.5 * vx_norm)
 
-    # --- Combine ---
-    reward = progress_reward + clearance_reward - steering_pen - smooth_penalty - crash_penalty
+    # --- Combine all terms ---
+    reward = (
+        progress_reward +
+        clearance_reward +
+        straight_bonus +
+        turn_reward -
+        steering_pen -
+        smooth_penalty -
+        yaw_penalty -
+        speed_steer_penalty -
+        speed_yaw_penalty -
+        near_crash_penalty -
+        crash_penalty
+    )
 
-    # --- Store current steering for next step ---
-    obs['prev_steering'] = steering
-
-    return reward
+    # FIXED: Return steering value for next iteration instead of corrupting obs
+    return reward, steering
 
 
-# ----- Sticky exploration settings (FIXED FOR BIAS) -----
-EXPL_STEER_RANGE = 0.8         # Reduced from 1.0 to prevent saturation learning
-EXPL_SPEED_MIN, EXPL_SPEED_MAX = 1.0, 6.0  # 🔧 FIX: Racing speed range (1.0-6.0 m/s)
-EXPL_HOLD_STEER_STEPS = 12      # keep same steering for N steps
-EXPL_HOLD_SPEED_STEPS = 6       # keep same speed for M steps
-EXPL_SMOOTH_ALPHA = 0.8         # 0..1, higher = smoother/noiseless
+
+
+
+# ----- Sticky exploration settings (REFINED FOR STABILITY) -----
+EXPL_STEER_RANGE = 0.6         # Reduced from 0.8 for smoother exploration
+EXPL_SPEED_MIN, EXPL_SPEED_MAX = 2.0, 5.0  # Narrower racing speed range for stability
+EXPL_HOLD_STEER_STEPS = 8       # Reduced hold time for faster adaptation
+EXPL_HOLD_SPEED_STEPS = 10      # Longer speed hold for steadier learning
+EXPL_SMOOTH_ALPHA = 0.9         # Higher smoothing for less noise
 
 def sticky_exploration(prev_action, counters):
     """Piecewise-constant exploration with light smoothing."""
@@ -367,34 +509,6 @@ def sticky_exploration(prev_action, counters):
 
     return action, counters
 
-def mirror_lidar_state(state):
-    """Mirror LiDAR state and dynamics for data augmentation (left-right flip)."""
-    # Assume state = [LiDAR (1080), vx, vy, yaw_rate, steering_angle]
-    lidar = np.flip(state[:-4]).copy()
-    vx = state[-4]
-    vy = -state[-3]  # flip sign
-    yaw_rate = -state[-2]  # flip sign
-    steering_angle = -state[-1]  # flip sign
-    return np.concatenate([lidar, [vx, vy, yaw_rate, steering_angle]]).astype(state.dtype)
-
-def mirror_action(action):
-    """Mirror action for data augmentation (flip steering, keep speed)."""
-    mirrored = action.copy()
-    mirrored[0] = -action[0]  # Flip steering: left <-> right
-    return mirrored
-
-def add_augmented_experience(buffer, state, action, next_state, reward, done, prob=0.5):
-    """Add original and optionally mirrored experience for balanced training."""
-    # Always add original experience
-    buffer.add(state, action, next_state, reward, done)
-    
-    # Add mirrored experience with specified probability
-    if np.random.random() < prob:
-        mirrored_state = mirror_lidar_state(state)
-        mirrored_action = mirror_action(action)
-        mirrored_next_state = mirror_lidar_state(next_state)
-        buffer.add(mirrored_state, mirrored_action, mirrored_next_state, reward, done)
-
 def main():
     # Setup
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -425,6 +539,7 @@ def main():
     buffer = agent.replay_buffer
 
     learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=25)
+    simple_rewards = SimpleRewardMonitor(plot_interval=15, save_interval=30, save_path="./plots/raw_rewards.png")
     
     # ===== NEW: SAFEGUARD SYSTEM =====
     def save_checkpoint(agent, episode, reward, filepath):
@@ -471,7 +586,7 @@ def main():
                 next_obs, _, done, truncated, _ = env.step(control_inputs)
                 next_state = get_state(next_obs, last_action=action)
                 
-                reward = compute_reward_smooth(obs, next_obs, action, done or truncated)
+                reward, _ = compute_reward_normalized(obs, next_obs, action, done or truncated)  # FIXED: Handle new return format
                 episode_reward += reward
                 
                 if done or truncated:
@@ -503,6 +618,7 @@ def main():
         episode += 1
         episode_reward = 0
         episode_steps = 0
+        episode_actions = []  # Track actions for diagnostics
         
         # Load centerline once per episode
         centerline_path = os.path.join(
@@ -517,6 +633,9 @@ def main():
         done = False
         last_action = None  # Track last action for state normalization
         
+        # FIXED: Reset steering state for each episode
+        prev_steering = None
+        
         print(f"\nEpisode {episode}")
         # Per-episode exploration/policy smoothing state
         expl_prev_action = None
@@ -526,22 +645,19 @@ def main():
         exploration_just_ended = False  # Track if exploration just ended this episode
         
         # training loop
-        while not done and episode_steps < 20000:  # Max 2000 steps per episode
+        while not done and episode_steps < 4000: 
             
             # Check if exploration just ended and reset car to starting position
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
                 print(f"  🔄 Resetting car to starting position...")
                 # obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
                 
-
-                if total_steps < Config.PHASE1_STEPS:
-                    obs = reset_env_random_centerline(env, centerline)
-                else:
-                    obs = reset_env_start_centerline(env, centerline)
+                obs = reset_env_random_centerline(env, centerline)
 
                 # Reset and get new state without last action
                 state = get_state(obs)
                 last_action = None
+                prev_steering = None  # FIXED: Reset steering state on position reset
                 exploration_just_ended = True
                 episode_steps = 0  # Reset episode step counter
                 print(f"  ✅ Car reset to starting position for TD3 policy training")
@@ -555,34 +671,34 @@ def main():
                     print(f"  Step {episode_steps}: Exploration (sticky) steer={action[0]:.2f}, speed={action[1]:.2f}")
             else:
                 # TD3 policy with exploration noise
-                base = agent.select_action(state, noise_scale=exploration_noise)
-                action = base
+                action = agent.select_action(state)
                 
                 # SIMPLIFIED: Single clipping to match actor output range
                 action[0] = np.clip(action[0], -0.8, 0.8)   # Matches actor scaling
                 action[1] = np.clip(action[1], 1.0, 6.0)   # Speed bounds
                 
+                # FIXED: Removed action smoothing to prevent off-policy mismatch
                 # Light smoothing only
-                if policy_prev_action is not None:
-                    action = 0.8 * policy_prev_action + 0.2 * action  # Lighter smoothing
-                policy_prev_action = action
+                # if policy_prev_action is not None:
+                #     action = 0.8 * policy_prev_action + 0.2 * action  # Lighter smoothing
+                # policy_prev_action = action
                 
                 if episode_steps % 100 == 0:
                     print(f"  Step {episode_steps}: Policy steer={action[0]:.2f}, speed={action[1]:.2f}")
-                    #print(f"    Raw actor output: steer={base[0]:.2f}, speed={base[1]:.2f}")
             
             # Execute action (reshape to 2D for environment)
             action_2d = action.reshape(1, -1)
             next_obs, reward, terminated, truncated, info = env.step(action_2d)
             done = terminated or truncated
             
-            # Compute reward
-            reward = compute_reward_tuned(obs, next_obs, action, done)
+            # Compute reward with proper steering state management - FIXED: Handle new return format
+            reward, current_steering = compute_reward_normalized(obs, next_obs, action, done, prev_steering=prev_steering)
+            prev_steering = current_steering  # Update for next iteration
 
             # transitions (FIXED FOR BIAS)
-            next_state = get_state(next_obs, last_action=action)  # Use current action as last_action for next state
-            # 🔧 FIX: Use data augmentation instead of direct buffer.add
-            add_augmented_experience(buffer, state, action, next_state, reward, float(done))
+            next_state = get_state(next_obs, last_action=action)
+
+            buffer.add(state, action, next_state, reward, done)
             
 
             episode_reward += reward
@@ -591,6 +707,9 @@ def main():
             last_action = action  # Update last action for next iteration
             episode_steps += 1
             total_steps += 1
+            
+            # Track action for diagnostics
+            episode_actions.append(action.copy())
             
             # Train agent if we have enough samples
             if total_steps >= Config.START_TIMESTEPS:
@@ -612,6 +731,7 @@ def main():
         avg_reward = np.mean(episode_rewards[-10:])  # Last 10 episodes average
         # Update learning curve monitor with episode and episode_reward
         learning_curve.add(episode, episode_reward)
+        simple_rewards.add(episode, episode_reward)
 
         print(f"Episode {episode} finished:")
         print(f"  Reward: {episode_reward:.1f}")
@@ -619,6 +739,27 @@ def main():
         print(f"  Steps: {episode_steps}")
         print(f"  Avg reward per step {(episode_reward/episode_steps):.4f}")
         print(f"  Total steps: {total_steps}")
+
+        # ===== DIAGNOSTIC LOGGING FOR COLLAPSE DETECTION =====
+        if episode % 10 == 0 and episode > 50:
+            # Action statistics for the last episode
+            if 'episode_actions' in locals():
+                actions_array = np.array(episode_actions)
+                steering_std = np.std(actions_array[:, 0])
+                speed_mean = np.mean(actions_array[:, 1])
+                print(f"  🔍 Action Stats - Steering σ: {steering_std:.3f}, Speed μ: {speed_mean:.2f}")
+                
+                # Detect potential collapse indicators
+                if steering_std > 0.7:  # High steering variance
+                    print(f"  ⚠️ High steering variance detected: {steering_std:.3f}")
+                if speed_mean < 2.0:  # Very low speeds
+                    print(f"  ⚠️ Low speed behavior detected: {speed_mean:.2f}")
+                    
+        # Track reward components for analysis
+        if hasattr(agent, 'last_critic_loss') and episode % 25 == 0:
+            print(f"  🎯 Training - Critic Loss: {agent.last_critic_loss:.4f}")
+            if agent.last_critic_loss > 5.0:
+                print(f"  🚨 High TD error - potential collapse warning!")
 
         if total_steps < Config.START_TIMESTEPS:
             progress = total_steps / Config.START_TIMESTEPS * 100
@@ -634,11 +775,11 @@ def main():
             save_checkpoint(agent, episode, episode_reward, "./models/best_checkpoint.pth")
         
         # 2. REGULAR CHECKPOINTS
-        if episode % 25 == 0 and episode > 100:
+        if episode % 50 == 0 and episode > 200:
             save_checkpoint(agent, episode, episode_reward, f"./models/checkpoint_ep_{episode}.pth")
         
         # 3. DETERMINISTIC EVALUATION EVERY 50 EPISODES
-        if episode % 50 == 0 and episode > 200:
+        if episode % 25 == 0 and episode > 250:
             eval_reward = evaluate_policy(agent, env)
             print(f"🎯 Deterministic Eval Reward: {eval_reward:.1f} (best: {best_eval_reward:.1f})")
             
@@ -659,13 +800,25 @@ def main():
                     save_checkpoint(agent, episode, eval_reward, "./models/best_eval_checkpoint.pth")
             
             last_eval_reward = eval_reward
+        '''
+        # 4. ADAPTIVE LEARNING RATE DECAY (NEW)
+        if total_steps > Config.START_TIMESTEPS and episode % 100 == 0:
+            # Check if TD error is rising - if so, reduce learning rates
+            if hasattr(agent, 'last_critic_loss') and agent.last_critic_loss > 2.0:
+                print(f"⚠️ High TD error detected ({agent.last_critic_loss:.3f}) - reducing learning rates")
+                for param_group in agent.actor_optimizer.param_groups:
+                    param_group['lr'] *= 0.8  # 20% reduction
+                for param_group in agent.critic_optimizer.param_groups:
+                    param_group['lr'] *= 0.8  # 20% reduction
+                print(f"🔧 Actor LR: {agent.actor_optimizer.param_groups[0]['lr']:.2e}")
+                print(f"🔧 Critic LR: {agent.critic_optimizer.param_groups[0]['lr']:.2e}")
         
-        # 4. ADAPTIVE NOISE DECAY
+        # 5. ADAPTIVE NOISE DECAY
         if total_steps > Config.START_TIMESTEPS:
             # Decay noise as agent gets better
-            if episode % 100 == 0 and avg_reward > 1000:
+            if episode % 100 == 0 and avg_reward > 100:  # Lowered threshold
                 exploration_noise *= 0.95
-                exploration_noise = max(exploration_noise, 0.05)  # Min noise
+                exploration_noise = max(exploration_noise, 0.02)  # Reduced min noise
                 print(f"🔧 Exploration noise reduced to: {exploration_noise:.3f}")
         
         # 5. CRITIC LOSS MONITORING 
@@ -681,12 +834,14 @@ def main():
                 # Temporarily reduce learning rates
                 for param_group in agent.critic_optimizer.param_groups:
                     param_group['lr'] *= 0.8
-
+        '''
     # Training finished
     print(f"\nTraining completed after {total_steps} steps!")
     agent.save("./models/td3_final")
     learning_curve.save()
     learning_curve.close()
+    simple_rewards.save()
+    simple_rewards.close()
     env.close()
 
 if __name__ == "__main__":

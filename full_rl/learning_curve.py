@@ -1,10 +1,11 @@
 import matplotlib.pyplot as plt
+import numpy as np
 import threading
 
 # --- Learning Curve Monitor ---
 class LearningCurveMonitor:
     """Monitors and plots the learning curve (reward vs episode) during training."""
-    def __init__(self, plot_interval=10, save_interval=20, save_path="./plots/learning_curve3.png"):
+    def __init__(self, plot_interval=10, save_interval=20, save_path="./plots/learning_curve5.png"):
         self.episode_rewards = []
         self.episodes = []
         self.avg_rewards = []
@@ -35,7 +36,6 @@ class LearningCurveMonitor:
                 self.save()
 
     def plot(self):
-        import numpy as np
         if self._fig is None or self._ax is None:
             self._fig, self._ax = plt.subplots()
         self._ax.clear()
@@ -71,5 +71,68 @@ class LearningCurveMonitor:
         self._fig.savefig(self.save_path, dpi=150, bbox_inches="tight")
 
     def close(self):
+        if self._fig is not None:
+            plt.close(self._fig)
+
+
+# --- Simple Reward Per Episode Monitor ---
+class SimpleRewardMonitor:
+    """Simple monitor that plots raw reward per episode without smoothing."""
+    def __init__(self, plot_interval=10, save_interval=20, save_path="./plots/simple_rewards.png"):
+        self.episode_rewards = []
+        self.episodes = []
+        self.plot_interval = plot_interval
+        self.save_interval = save_interval
+        self.save_path = save_path
+        self._lock = threading.Lock()
+        self._fig = None
+        self._ax = None
+
+    def add(self, episode, reward):
+        """Add episode number and reward."""
+        with self._lock:
+            self.episodes.append(episode)
+            self.episode_rewards.append(reward)
+            
+            # Plot at specified intervals
+            if episode % self.plot_interval == 0:
+                self.plot()
+            
+            # Save at specified intervals
+            if episode % self.save_interval == 0:
+                self.save()
+
+    def plot(self):
+        """Plot raw episode rewards."""
+        if len(self.episode_rewards) == 0:
+            return
+            
+        if self._fig is None or self._ax is None:
+            plt.ion()
+            self._fig, self._ax = plt.subplots(figsize=(10, 6))
+            
+        self._ax.clear()
+        
+        # Plot raw rewards only
+        self._ax.plot(self.episodes, self.episode_rewards, 'b-', alpha=0.7, linewidth=1, label='Episode Reward')
+        
+        self._ax.set_xlabel("Episode")
+        self._ax.set_ylabel("Reward")
+        self._ax.set_title("Episode Rewards (Raw)")
+        self._ax.grid(True, alpha=0.3)
+        self._ax.legend()
+        plt.pause(0.001)
+
+    def save(self):
+        """Save the current plot."""
+        import os
+        if self._fig is None:
+            self.plot()
+        # Ensure the directory exists
+        os.makedirs(os.path.dirname(self.save_path), exist_ok=True)
+        self._fig.savefig(self.save_path, dpi=150, bbox_inches="tight")
+
+    def close(self):
+        """Close the plot."""
         if self._fig is not None:
             plt.close(self._fig)
