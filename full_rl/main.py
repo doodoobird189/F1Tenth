@@ -66,6 +66,85 @@ def reset_env_start_centerline(env, centerline):
     obs, _ = env.reset(options={"poses": pose})
     return obs
 
+def get_current_map(training_episode):
+    """
+    Get the current map based on the curriculum phase and training episode count.
+    training_episode: Episode count after exploration warmup phase.
+    """
+    import random
+    
+    if training_episode <= Config.MAP_CURRICULUM['phase1_episodes']:
+        # Phase 1: Single easiest map
+        return random.choice(Config.MAP_CURRICULUM['phase1_maps'])
+    
+    elif training_episode <= (Config.MAP_CURRICULUM['phase1_episodes'] + 
+                             Config.MAP_CURRICULUM['phase2_episodes']):
+        # Phase 2: Single Austin map
+        return random.choice(Config.MAP_CURRICULUM['phase2_maps'])
+    
+    elif training_episode <= (Config.MAP_CURRICULUM['phase1_episodes'] + 
+                             Config.MAP_CURRICULUM['phase2_episodes'] + 
+                             Config.MAP_CURRICULUM['phase3_episodes']):
+        # Phase 3: Rotate across maps every N episodes
+        phase3_start = Config.MAP_CURRICULUM['phase1_episodes'] + Config.MAP_CURRICULUM['phase2_episodes']
+        episodes_in_phase3 = training_episode - phase3_start
+        rotation_interval = Config.MAP_CURRICULUM['phase3_rotation_interval']
+        
+        map_index = (episodes_in_phase3 - 1) // rotation_interval
+        available_maps = Config.MAP_CURRICULUM['phase3_maps']
+        selected_map = available_maps[map_index % len(available_maps)]
+        return selected_map
+    
+    else:
+        # Phase 4: Random sampling from all maps
+        return random.choice(Config.MAP_CURRICULUM['phase4_maps'])
+
+
+def print_curriculum_info(training_episode, current_map):
+    """Print information about the current curriculum phase."""
+    phase1_end = Config.MAP_CURRICULUM['phase1_episodes']
+    phase2_end = phase1_end + Config.MAP_CURRICULUM['phase2_episodes']
+    phase3_end = phase2_end + Config.MAP_CURRICULUM['phase3_episodes']
+    
+    if training_episode <= phase1_end:
+        phase = 1
+        progress = f"{training_episode}/{phase1_end}"
+    elif training_episode <= phase2_end:
+        phase = 2
+        progress = f"{training_episode - phase1_end}/{Config.MAP_CURRICULUM['phase2_episodes']}"
+    elif training_episode <= phase3_end:
+        phase = 3
+        progress = f"{training_episode - phase2_end}/{Config.MAP_CURRICULUM['phase3_episodes']}"
+    else:
+        phase = 4
+        progress = f"{training_episode - phase3_end}+"
+    
+    print(f"\n\n  🗺️ Curriculum Phase {phase} ({progress}) - Map: {current_map}")
+
+
+def create_env_with_map(map_name):
+    """Create F1TENTH environment with specified map"""
+    map_path = f'f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map'
+    env = gym.make(
+        'f110_gym:f110-v0',
+        map=map_path,
+        num_agents=1,
+        timestep=0.01,
+        integrator=Integrator.RK4,
+        render_mode=None  # Disable rendering to avoid pyglet conflicts
+    )
+    return env
+
+
+def load_centerline_for_map(map_name):
+    """Load centerline CSV for the specified map"""
+    centerline_path = os.path.join(
+        os.path.dirname(__file__),
+        f'f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_centerline.csv'
+    )
+    return pd.read_csv(centerline_path, header=0, sep=',')
+
+
 def create_env():
     """Create F1TENTH environment"""
     # map_path = os.path.join(os.path.dirname(__file__), f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_map')
@@ -101,9 +180,10 @@ def get_state(obs, last_action=None):
     scan = (scan - MIN_LIDAR_RANGE) / (MAX_LIDAR_RANGE - MIN_LIDAR_RANGE)
 
     # velocity and dynamics
-    vx = obs.get('linear_vels_x', [0.0])[0] / 6.0  # Normalize by max speed (6 m/s)
-    vy = obs.get('linear_vels_y', [0.0])[0] / 3.0  # Normalize by expected max lateral speed
-    yaw_rate = obs.get('ang_vels_z', [0.0])[0] / 4.0  # Normalize by actual max yaw rate (4.0 rad/s)
+    # Velocity (dynamic)
+    vx = obs.get('linear_vels_x', [0.0])[0] / 8.0  # Normalize by max speed (8 m/s)
+    vy = obs.get('linear_vels_y', [0.0])[0] / 8.0  # Normalize by max speed
+    yaw_rate = obs.get('ang_vels_z', [0.0])[0] / 3.0  # Normalize by reasonable max yaw rate
     
     # Use last action's steering instead of poses_theta (which is heading, not steering)
     if last_action is not None:
@@ -122,7 +202,7 @@ def get_state(obs, last_action=None):
     
     return state.astype(np.float32)
 
-def compute_reward_normalized(prev_obs, obs, action, done, max_speed=6.0, dt=0.01, prev_steering=None):
+def compute_reward_normalized(prev_obs, obs, action, done, max_speed=8.0, dt=0.01, prev_steering=None):
     """
     Normalized reward for TD3 driving task.
     Key features:
@@ -167,9 +247,9 @@ def compute_reward_normalized(prev_obs, obs, action, done, max_speed=6.0, dt=0.0
     # --- Combine terms ---
     reward = (
         0.6 * vx_norm +               # forward progress
-        0.4 * clearance_norm -        # keep distance
+        0.3 * clearance_norm -        # keep distance
         0.2 * steering_pen -          # penalize sharp steering
-        0.1 * smooth_pen              # penalize jerks
+        0.3 * smooth_pen              # penalize jerks
     )
 
     # --- Crash penalty (bounded) ---
@@ -252,7 +332,7 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
     safe_speed_term = speed_cmd * clearance
 
     # --- Progress proxy ---
-    progress = np.clip(vx, 0.0, 6.0)
+    progress = np.clip(vx, 0.0, 8.0)
 
     # --- Weights ---
     w_progress = 2.5
@@ -287,7 +367,7 @@ def compute_reward(prev_obs, obs, action, done, dt=0.01):
 
     return reward
 
-def compute_reward_smooth(prev_obs, obs, action, done, max_speed=6.0, dt=0.01, prev_steering=None):
+def compute_reward_smooth(prev_obs, obs, action, done, max_speed=8.0, dt=0.01, prev_steering=None):
     """
     Reward for steering + speed task.
     Components:
@@ -334,7 +414,7 @@ def compute_reward_smooth(prev_obs, obs, action, done, max_speed=6.0, dt=0.01, p
     # FIXED: Return steering value for next iteration instead of corrupting obs
     return reward, steering
 
-def compute_reward_stable(prev_obs, obs, action, done, max_speed=6.0, prev_steering=None):
+def compute_reward_stable(prev_obs, obs, action, done, max_speed=8.0, prev_steering=None):
     """
     Stable reward for F1TENTH TD3 with side LiDAR awareness:
       - Encourages forward progress
@@ -458,7 +538,7 @@ def compute_reward_stable(prev_obs, obs, action, done, max_speed=6.0, prev_steer
 
 # ----- Sticky exploration settings (REFINED FOR STABILITY) -----
 EXPL_STEER_RANGE = 0.6         # Reduced from 0.8 for smoother exploration
-EXPL_SPEED_MIN, EXPL_SPEED_MAX = 2.0, 5.0  # Narrower racing speed range for stability
+EXPL_SPEED_MIN, EXPL_SPEED_MAX = 1.0, 8.0  # Narrower racing speed range for stability
 EXPL_HOLD_STEER_STEPS = 8       # Reduced hold time for faster adaptation
 EXPL_HOLD_SPEED_STEPS = 10      # Longer speed hold for steadier learning
 EXPL_SMOOTH_ALPHA = 0.9         # Higher smoothing for less noise
@@ -505,7 +585,7 @@ def sticky_exploration(prev_action, counters):
 
     # Clip to action bounds
     action[0] = np.clip(action[0], -0.8, 0.8)   # Steering: [-0.8, 0.8] (reduced from ±1.0)
-    action[1] = np.clip(action[1],  1.0, 6.0)   # Speed: [1.0, 6.0] m/s
+    action[1] = np.clip(action[1],  1.0, 8.0)   # Speed: [1.0, 8.0] m/s
 
     return action, counters
 
@@ -514,15 +594,11 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
     
-    # Austin track initial bearing (car direction aligned with centerline)
-    # Calculated from first centerline points: -0.652 radians (-37.4 degrees)
-    INITIAL_BEARING = -0.652
-    
     # Create environment
     env = create_env()
     
-    # Get dimensions with proper initial pose
-    obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
+    # Get dimensions with default reset
+    obs, _ = env.reset()
     state_dim = len(get_state(obs))
     action_dim = 2  # [steering, speed]
     max_action = 0.8
@@ -530,7 +606,7 @@ def main():
     print(f"State dim: {state_dim}, Action dim: {action_dim}")
     
     # Initialize agent with prioritized replay
-    agent = TD3(state_dim, action_dim, max_action, training_device=device, use_prioritized=True)
+    agent = TD3(state_dim, action_dim, max_action, training_device=device, use_prioritized=False)
     
     # Initialize the replay buffer after agent creation
     agent.init_replay_buffer(state_dim, action_dim)
@@ -539,7 +615,7 @@ def main():
     buffer = agent.replay_buffer
 
     learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=25)
-    simple_rewards = SimpleRewardMonitor(plot_interval=15, save_interval=30, save_path="./plots/raw_rewards.png")
+    simple_rewards = SimpleRewardMonitor(plot_interval=15, save_interval=30, save_path="./plots/raw_rewards6.png")
     
     # ===== NEW: SAFEGUARD SYSTEM =====
     def save_checkpoint(agent, episode, reward, filepath):
@@ -569,7 +645,7 @@ def main():
         print(f"📂 Checkpoint loaded: {filepath} (reward: {checkpoint['reward']:.1f})")
         return checkpoint['episode'], checkpoint['reward'], checkpoint.get('total_steps', 0)
     
-    def evaluate_policy(agent, env, episodes=3):
+    def evaluate_policy(agent, env, centerline, episodes=3):
         """Deterministic evaluation without exploration noise"""
         total_reward = 0
         for _ in range(episodes):
@@ -580,7 +656,7 @@ def main():
             for step in range(1000):  # Max steps per episode
                 # NO NOISE - deterministic policy
                 action = agent.actor(torch.FloatTensor(state).unsqueeze(0).to(agent.device)).cpu().data.numpy().flatten()
-                action = np.clip(action, [-0.8, 1.0], [0.8, 6.0])
+                action = np.clip(action, [-0.8, 1.0], [0.8, 8.0])
                 
                 control_inputs = np.array([[action[0], action[1]]])
                 next_obs, _, done, truncated, _ = env.step(control_inputs)
@@ -610,7 +686,10 @@ def main():
     # Training variables
     total_steps = 0
     episode = 0
+    training_episode = 0  # Episodes after exploration warmup
     episode_rewards = []
+    current_map = Config.MAP_NAME  # Start with default map
+    current_env = env  # Start with default environment
     
     while total_steps < Config.MAX_STEPS:
 
@@ -620,14 +699,29 @@ def main():
         episode_steps = 0
         episode_actions = []  # Track actions for diagnostics
         
-        # Load centerline once per episode
-        centerline_path = os.path.join(
-            os.path.dirname(__file__),
-            f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_centerline.csv'
-        )
-        centerline = pd.read_csv(centerline_path, header=0, sep=',')
+        # Map curriculum logic (only after exploration warmup)
+        if total_steps >= Config.START_TIMESTEPS:
+            training_episode += 1
+            new_map = get_current_map(training_episode)
+            
+            # Switch environment if map changed
+            if new_map != current_map:
+                print(f"🗺️ Switching from {current_map} to {new_map}")
+                current_map = new_map
+                current_env = create_env_with_map(current_map)
+            
+            # Load centerline for current map
+            centerline = load_centerline_for_map(current_map)
+            print_curriculum_info(training_episode, current_map)
+        else:
+            # During exploration warmup, use default map
+            centerline_path = os.path.join(
+                os.path.dirname(__file__),
+                f'f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_centerline.csv'
+            )
+            centerline = pd.read_csv(centerline_path, header=0, sep=',')
 
-        obs = reset_env_random_centerline(env, centerline)
+        obs = reset_env_random_centerline(current_env, centerline)
 
         state = get_state(obs)  # No last action at start
         done = False
@@ -636,7 +730,7 @@ def main():
         # FIXED: Reset steering state for each episode
         prev_steering = None
         
-        print(f"\nEpisode {episode}")
+        print(f"Episode {episode}")
         # Per-episode exploration/policy smoothing state
         expl_prev_action = None
         expl_counters = None
@@ -645,21 +739,20 @@ def main():
         exploration_just_ended = False  # Track if exploration just ended this episode
         
         # training loop
-        while not done and episode_steps < 4000: 
+        while not done and episode_steps < 3000: 
             
             # Check if exploration just ended and reset car to starting position
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
                 print(f"  🔄 Resetting car to starting position...")
-                # obs, _ = env.reset(options={'poses': np.array([[0.0, 0.0, INITIAL_BEARING]])})
                 
-                obs = reset_env_random_centerline(env, centerline)
+                obs = reset_env_random_centerline(current_env, centerline)
 
                 # Reset and get new state without last action
                 state = get_state(obs)
                 last_action = None
-                prev_steering = None  # FIXED: Reset steering state on position reset
+                prev_steering = None  
                 exploration_just_ended = True
-                episode_steps = 0  # Reset episode step counter
+                episode_steps = 0  
                 print(f"  ✅ Car reset to starting position for TD3 policy training")
             
             # Choose action
@@ -670,25 +763,17 @@ def main():
                 if episode_steps % 50 == 0:
                     print(f"  Step {episode_steps}: Exploration (sticky) steer={action[0]:.2f}, speed={action[1]:.2f}")
             else:
-                # TD3 policy with exploration noise
                 action = agent.select_action(state)
                 
-                # SIMPLIFIED: Single clipping to match actor output range
                 action[0] = np.clip(action[0], -0.8, 0.8)   # Matches actor scaling
-                action[1] = np.clip(action[1], 1.0, 6.0)   # Speed bounds
-                
-                # FIXED: Removed action smoothing to prevent off-policy mismatch
-                # Light smoothing only
-                # if policy_prev_action is not None:
-                #     action = 0.8 * policy_prev_action + 0.2 * action  # Lighter smoothing
-                # policy_prev_action = action
-                
+                action[1] = np.clip(action[1], 1.0, 8.0)   # Speed bounds
+
                 if episode_steps % 100 == 0:
                     print(f"  Step {episode_steps}: Policy steer={action[0]:.2f}, speed={action[1]:.2f}")
             
             # Execute action (reshape to 2D for environment)
             action_2d = action.reshape(1, -1)
-            next_obs, reward, terminated, truncated, info = env.step(action_2d)
+            next_obs, reward, terminated, truncated, info = current_env.step(action_2d)
             done = terminated or truncated
             
             # Compute reward with proper steering state management - FIXED: Handle new return format
@@ -700,7 +785,6 @@ def main():
 
             buffer.add(state, action, next_state, reward, done)
             
-
             episode_reward += reward
             state = next_state
             obs = next_obs
@@ -734,6 +818,8 @@ def main():
         simple_rewards.add(episode, episode_reward)
 
         print(f"Episode {episode} finished:")
+        if total_steps >= Config.START_TIMESTEPS:
+            print(f"  Training Episode: {training_episode} | Map: {current_map}")
         print(f"  Reward: {episode_reward:.1f}")
         print(f"  Avg (last 10): {avg_reward:.1f}")
         print(f"  Steps: {episode_steps}")
@@ -780,7 +866,7 @@ def main():
         
         # 3. DETERMINISTIC EVALUATION EVERY 50 EPISODES
         if episode % 25 == 0 and episode > 250:
-            eval_reward = evaluate_policy(agent, env)
+            eval_reward = evaluate_policy(agent, current_env, centerline)
             print(f"🎯 Deterministic Eval Reward: {eval_reward:.1f} (best: {best_eval_reward:.1f})")
             
             # Check for collapse
@@ -800,41 +886,7 @@ def main():
                     save_checkpoint(agent, episode, eval_reward, "./models/best_eval_checkpoint.pth")
             
             last_eval_reward = eval_reward
-        '''
-        # 4. ADAPTIVE LEARNING RATE DECAY (NEW)
-        if total_steps > Config.START_TIMESTEPS and episode % 100 == 0:
-            # Check if TD error is rising - if so, reduce learning rates
-            if hasattr(agent, 'last_critic_loss') and agent.last_critic_loss > 2.0:
-                print(f"⚠️ High TD error detected ({agent.last_critic_loss:.3f}) - reducing learning rates")
-                for param_group in agent.actor_optimizer.param_groups:
-                    param_group['lr'] *= 0.8  # 20% reduction
-                for param_group in agent.critic_optimizer.param_groups:
-                    param_group['lr'] *= 0.8  # 20% reduction
-                print(f"🔧 Actor LR: {agent.actor_optimizer.param_groups[0]['lr']:.2e}")
-                print(f"🔧 Critic LR: {agent.critic_optimizer.param_groups[0]['lr']:.2e}")
-        
-        # 5. ADAPTIVE NOISE DECAY
-        if total_steps > Config.START_TIMESTEPS:
-            # Decay noise as agent gets better
-            if episode % 100 == 0 and avg_reward > 100:  # Lowered threshold
-                exploration_noise *= 0.95
-                exploration_noise = max(exploration_noise, 0.02)  # Reduced min noise
-                print(f"🔧 Exploration noise reduced to: {exploration_noise:.3f}")
-        
-        # 5. CRITIC LOSS MONITORING 
-        if hasattr(agent, 'last_critic_loss'):
-            critic_loss_history.append(agent.last_critic_loss)
-            if len(critic_loss_history) > 100:
-                critic_loss_history.pop(0)
-            
-            # Check for critic instability
-            recent_loss = np.mean(critic_loss_history[-20:]) if len(critic_loss_history) >= 20 else 0
-            if recent_loss > 2.0 and len(critic_loss_history) >= 20:
-                print(f"⚠️ High critic loss detected: {recent_loss:.3f} - reducing learning rates")
-                # Temporarily reduce learning rates
-                for param_group in agent.critic_optimizer.param_groups:
-                    param_group['lr'] *= 0.8
-        '''
+
     # Training finished
     print(f"\nTraining completed after {total_steps} steps!")
     agent.save("./models/td3_final")

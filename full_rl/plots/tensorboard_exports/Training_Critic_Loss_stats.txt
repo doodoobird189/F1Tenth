@@ -1,0 +1,9 @@
+Statistics for Training/Critic_Loss
+==================================================
+Total data points: 5954
+Min value: 0.003954
+Max value: 1.418561
+Mean value: 0.314903
+Std deviation: 0.216156
+Final value: 0.071462
+Final 10 mean: 0.077518

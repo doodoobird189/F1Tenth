@@ -25,7 +25,7 @@ def soft_update(source, target, tau):
 
 class TD3:
 
-    def __init__(self, state_dim, action_dim, max_action, training_device=None, log_dir="./logs", use_prioritized=True):
+    def __init__(self, state_dim, action_dim, max_action, training_device=None, log_dir="./logs", use_prioritized=False):
         # Set device - use provided device or default to global device
         if training_device is not None:
             self.device = training_device
@@ -112,13 +112,13 @@ class TD3:
 
         # Add constant exploration noise to steering only
         noise = np.zeros_like(action)
-        noise[0] = np.random.normal(0, 0.1)
-        noise[1] = np.random.normal(0, 0.3)
+        noise[0] = np.random.normal(0, 0.1)  # Steering noise (unchanged)
+        noise[1] = np.random.normal(0, 0.42) # Speed noise (increased from 0.3 to 0.42 for 8 m/s max)
 
         action = action + noise
         # Clip steering and speed separately
         action[0] = np.clip(action[0], -0.8, 0.8)   # Steering
-        action[1] = np.clip(action[1], 1.0, 6.0)    # Speed
+        action[1] = np.clip(action[1], 1.0, 8.0)    # Speed
         return action
 
 
@@ -156,14 +156,14 @@ class TD3:
 
         # Print some done and not_done values for debugging every 1000 steps
         if self.total_it % 1000 == 0:
-            print(f"[TD3 Debug] Step {self.total_it} | not_done sample:", not_done[:5].flatten().cpu().numpy())
-            print(f"[TD3 Debug] Step {self.total_it} | reward sample:", reward[:5].flatten().cpu().numpy())
+            #print(f"[TD3 Debug] Step {self.total_it} | not_done sample:", not_done[:5].flatten().cpu().numpy())
+            #print(f"[TD3 Debug] Step {self.total_it} | reward sample:", reward[:5].flatten().cpu().numpy())
             
             # Log prioritized replay stats
             if self.use_prioritized:
                 stats = replay_buffer.get_stats()
-                print(f"[PER Debug] Step {self.total_it} | Buffer size: {stats['size']}, Beta: {stats['beta']:.3f}")
-                print(f"[PER Debug] Step {self.total_it} | Elite count: {stats['elite_count']}, Max priority: {stats['max_priority']:.3f}")
+                #print(f"[PER Debug] Step {self.total_it} | Buffer size: {stats['size']}, Beta: {stats['beta']:.3f}")
+                #print(f"[PER Debug] Step {self.total_it} | Elite count: {stats['elite_count']}, Max priority: {stats['max_priority']:.3f}")
             
             # Log basic training stats to TensorBoard
             if self.writer:
@@ -186,16 +186,16 @@ class TD3:
         # not_done = torch.FloatTensor(not_done).to(self.device)
 
         with torch.no_grad():
-            # FIXED: Use original dimension-specific noise values that were working
+            # FIXED: Use proportionally scaled noise values for 8 m/s max speed
             noise = torch.zeros_like(action)
-            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1   # Steering noise (original working value)
-            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.3   # Speed noise (original working value)
+            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1   # Steering noise (unchanged)
+            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.42  # Speed noise (scaled from 0.3 to 0.42 for 8 m/s)
             noise = noise.clamp(-Config.NOISE_CLIP, Config.NOISE_CLIP)
 
             # Target action with noise
             target_action = self.actor_target(next_state) + noise
             target_action[:, 0] = target_action[:, 0].clamp(-0.8, 0.8)
-            target_action[:, 1] = target_action[:, 1].clamp(1.0, 6.0)
+            target_action[:, 1] = target_action[:, 1].clamp(1.0, 8.0)
 
             # Target Q
             target_Q1, target_Q2 = self.critic_target(next_state, target_action)
@@ -228,6 +228,7 @@ class TD3:
 
         # Print Q-values and critic loss for debugging every 500 steps
         if self.total_it % 500 == 0:
+            '''
             print(f"[TD3 Debug] Step {self.total_it} | Q1 mean: {current_Q1.mean().item():.3f}, Q2 mean: {current_Q2.mean().item():.3f}")
             print(f"[TD3 Debug] Step {self.total_it} | Target Q mean: {target_Q.mean().item():.3f}, std: {target_Q.std().item():.3f}")
             print(f"[TD3 Debug] Step {self.total_it} | Critic loss: {critic_loss.item():.6f}")
@@ -238,6 +239,7 @@ class TD3:
                 print(f"[TD3 Debug] Step {self.total_it} | TD error mean: {td_errors.mean():.6f}, max: {td_errors.max():.6f}")
                 print(f"[TD3 Debug] Step {self.total_it} | Weight range: [{weights.min().item():.3f}, {weights.max().item():.3f}]")
             
+            '''
             # Log to TensorBoard
             if self.writer:
                 # Q-value analysis
@@ -257,12 +259,13 @@ class TD3:
                 self.writer.add_histogram('Critic/Q2_Distribution', current_Q2, self.total_it)
                 self.writer.add_histogram('Critic/Target_Q_Distribution', target_Q, self.total_it)
             
+            '''
             # Check for potential explosions
             if current_Q1.max().item() > 1e6 or current_Q2.max().item() > 1e6:
                 print(f"[TD3 WARNING] Q-values exploding! Q1_max: {current_Q1.max().item()}, Q2_max: {current_Q2.max().item()}")
             if critic_loss.item() > 1e6:
                 print(f"[TD3 WARNING] Critic loss exploding! Loss: {critic_loss.item()}")
-
+            '''
         self.critic_optimizer.zero_grad()
         critic_loss.backward()
         
@@ -277,11 +280,12 @@ class TD3:
         self.last_critic_loss = critic_loss.item()
         
         if self.total_it % 500 == 0:
+            '''
             print(f"[TD3 Debug] Step {self.total_it} | Critic grad norm: {critic_grad_norm:.6f}")
             print(f"[TD3 Debug] Step {self.total_it} | Critic loss: {critic_loss.item():.6f}")
             print(f"[TD3 Debug] Step {self.total_it} | Q1 range: [{current_Q1.min().item():.1f}, {current_Q1.max().item():.1f}]")
             print(f"[TD3 Debug] Step {self.total_it} | Q2 range: [{current_Q2.min().item():.1f}, {current_Q2.max().item():.1f}]")
-            
+            '''
             # Log critic training metrics to TensorBoard
             if self.writer:
                 self.writer.add_scalar('Training/Critic_Loss', critic_loss.item(), self.total_it)
@@ -294,6 +298,7 @@ class TD3:
                     self.writer.add_scalar('PER/Weight_Range_Min', weights.min().item(), self.total_it)
                     self.writer.add_scalar('PER/Weight_Range_Max', weights.max().item(), self.total_it)
             
+            '''
             # Check for potential explosions
             if current_Q1.max().item() > 1e6 or current_Q2.max().item() > 1e6:
                 print(f"[TD3 WARNING] Q-values exploding! Q1_max: {current_Q1.max().item()}, Q2_max: {current_Q2.max().item()}")
@@ -301,6 +306,7 @@ class TD3:
                 print(f"[TD3 WARNING] High critic loss! Loss: {critic_loss.item()}")
             if critic_grad_norm > 5.0:  # Lower threshold  
                 print(f"[TD3 WARNING] Large critic gradients detected! Norm: {critic_grad_norm}")
+                '''
         
         self.critic_optimizer.step()
 
@@ -309,9 +315,10 @@ class TD3:
             # Compute actor loss - Use Q1 only as per TD3 paper (PER weights NOT applied to actor)
             actor_actions = self.actor(state)
             actor_loss = -self.critic.Q1(state, actor_actions).mean()  # Standard TD3 - no PER weights
-
+            
             # Print actor loss for debugging every policy update
             if self.total_it % (Config.POLICY_FREQ * 250) == 0:  # Every 250 policy updates (500 steps if POLICY_FREQ=2)
+                '''
                 print(f"[TD3 Debug] Step {self.total_it} | Actor loss: {actor_loss.item():.6f}")
                 
                 # Check for potential explosions
@@ -321,7 +328,7 @@ class TD3:
                 # Monitor action statistics (reuse actor_actions for efficiency)
                 print(f"[TD3 Debug] Step {self.total_it} | Action stats - Steer mean: {actor_actions[:, 0].mean().item():.3f}, std: {actor_actions[:, 0].std().item():.3f}")
                 print(f"[TD3 Debug] Step {self.total_it} | Action stats - Speed mean: {actor_actions[:, 1].mean().item():.3f}, std: {actor_actions[:, 1].std().item():.3f}")
-                
+                '''
                 # Log to TensorBoard
                 if self.writer:
                     self.writer.add_scalar('Training/Actor_Loss', actor_loss.item(), self.total_it)
@@ -351,7 +358,7 @@ class TD3:
                 
                 # Now clip gradients
                 actor_grad_norm = torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=5.0)
-                print(f"[TD3 Debug] Step {self.total_it} | Actor grad norm (raw): {raw_grad_norm:.6f}, (clipped): {actor_grad_norm:.6f}")
+                #print(f"[TD3 Debug] Step {self.total_it} | Actor grad norm (raw): {raw_grad_norm:.6f}, (clipped): {actor_grad_norm:.6f}")
                 
                 # Log to TensorBoard
                 if self.writer:
@@ -372,15 +379,17 @@ class TD3:
             for param, target_param in zip(self.actor.parameters(), self.actor_target.parameters()):
                 target_param.data.copy_(Config.TAU * param.data + (1 - Config.TAU) * target_param.data)
             
+            '''
             # Monitor target network updates
             if self.total_it % (Config.POLICY_FREQ * 500) == 0:  # Every 500 policy updates
                 print(f"[TD3 Debug] Step {self.total_it} | Target networks updated with TAU={Config.TAU}")
-                
+            '''
+            '''
         # Additional monitoring every 1000 steps regardless of policy updates
         if self.total_it % 1000 == 0:
             print(f"[TD3 Debug] Step {self.total_it} | Training summary complete")
             print("-" * 60)
-        
+        '''
         # Return training metrics
         metrics = {
             "critic_loss": critic_loss.item(),

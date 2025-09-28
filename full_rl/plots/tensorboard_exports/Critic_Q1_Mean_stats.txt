@@ -1,0 +1,9 @@
+Statistics for Critic/Q1_Mean
+==================================================
+Total data points: 5954
+Min value: 0.198181
+Max value: 68.063118
+Mean value: 58.395909
+Std deviation: 8.714765
+Final value: 66.486374
+Final 10 mean: 67.192178

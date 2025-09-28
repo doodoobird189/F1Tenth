@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "Austin"
+map_name = "Shanghai"
 
 def create_env():
     map_path = os.path.join(
@@ -37,10 +37,10 @@ def test_policy(model_path, episodes=1):
     state_dim = len(get_state(obs))
     action_dim = 2
     max_action = 0.8  # Match training configuration
-    agent = TD3(state_dim, action_dim, max_action, training_device=device, use_prioritized=True)
+    agent = TD3(state_dim, action_dim, max_action, training_device=device, use_prioritized=False)
     
     # Handle different checkpoint formats
-    if "best_checkpoint.pth" in model_path or "checkpoint_ep_" in model_path:
+    if "best_checkpoint.pth" in model_path or "checkpoint_ep_" in model_path or "best_eval_checkpoint.pth" in model_path:
         # New checkpoint format with full model state
         checkpoint = torch.load(model_path, map_location=device, weights_only=False)
         agent.actor.load_state_dict(checkpoint['actor_state_dict'])
@@ -64,9 +64,9 @@ def test_policy(model_path, episodes=1):
         total_reward = 0
         steps = 0
         while not done:
-            action = agent.select_action(state)  # Remove steps parameter
+            action = agent.select_action(state)
             action[0] = np.clip(action[0], -0.8, 0.8)
-            action[1] = np.clip(action[1], 1.0, 6.0)
+            action[1] = np.clip(action[1], 1.0, 8.0)
             action_2d = action.reshape(1, -1)
             next_obs, reward, terminated, truncated, info = env.step(action_2d)
             done = terminated or truncated
@@ -80,6 +80,6 @@ def test_policy(model_path, episodes=1):
 
 if __name__ == "__main__":
     # model_path = "./models/td3_episode_2150_actor.pth"
-    model_path = "./models/best_checkpoint.pth"  # Use the best checkpoint (reward: 5603.67)
+    model_path = "./models/td3_final_actor.pth"  # Use the best checkpoint (reward: 5603.67)
     #5200
     test_policy(model_path, episodes=5)

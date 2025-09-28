@@ -1,0 +1,9 @@
+Statistics for Critic/Q2_Std
+==================================================
+Total data points: 5954
+Min value: 0.241727
+Max value: 25.432213
+Mean value: 10.415206
+Std deviation: 4.843974
+Final value: 6.591204
+Final 10 mean: 5.722935

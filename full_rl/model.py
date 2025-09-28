@@ -72,8 +72,8 @@ class Actor(nn.Module):
         # Steering: raw [-inf, inf] -> tanh [-1, 1] -> rescale to [-0.8, 0.8]
         steer = 0.8 * torch.tanh(steer_raw)
         
-        # Speed: raw [-inf, inf] -> tanh [-1, 1] -> rescale to [1, 6]
-        speed = 3.5 + 2.5 * torch.tanh(speed_raw)  # [1, 6]
+        # Speed: raw [-inf, inf] -> tanh [-1, 1] -> rescale to [1, 8]
+        speed = 4.5 + 3.5 * torch.tanh(speed_raw)  # [1, 8]
         
         return torch.cat([steer, speed], dim=1)
 

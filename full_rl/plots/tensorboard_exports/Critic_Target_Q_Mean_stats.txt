@@ -1,0 +1,9 @@
+Statistics for Critic/Target_Q_Mean
+==================================================
+Total data points: 5954
+Min value: 0.201725
+Max value: 68.010025
+Mean value: 58.381702
+Std deviation: 8.722626
+Final value: 66.473526
+Final 10 mean: 67.198857

@@ -1,8 +1,28 @@
 class Config:
     ENV_NAME = "f110-v0"
-    MAP_NAME = "Austin"
+    MAP_NAME = "Austin"  # Default/starting map
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
+
+    # Map curriculum configuration (episodes count after exploration warmup)
+    MAP_CURRICULUM = {
+        # Phase 1: Single easiest map
+        'phase1_episodes': 100,
+        'phase1_maps': ["IMS"],
+        
+        # Phase 2: Single Austin map
+        'phase2_episodes': 200,  # Episodes 100-300 (200 episodes total)
+        'phase2_maps': ["Austin"],
+        
+        # Phase 3: Rotate across 2-3 maps every N episodes
+        'phase3_episodes': 600,  # Episodes 300-900 (600 episodes total)
+        'phase3_maps': ["Austin", "Nuerburgring", "Silverstone"],
+        'phase3_rotation_interval': 10,  # Switch map every 10 episodes
+        
+        # Phase 4: Random sampling from all maps
+        'phase4_episodes': float('inf'),  # Episodes 900+ (unlimited)
+        'phase4_maps': ["Austin", "Catalunya", "Silverstone", "Nuerburgring", "YasMarina", "Sepang"],
+    }
 
     # Discounting / target network
     GAMMA = 0.99

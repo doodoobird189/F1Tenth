@@ -1,0 +1,12 @@
+source;share/f1tenth_td3/hook/path.ps1
+source;share/f1tenth_td3/hook/path.dsv
+source;share/f1tenth_td3/hook/path.sh
+source;share/f1tenth_td3/hook/pythonpath.ps1
+source;share/f1tenth_td3/hook/pythonpath.dsv
+source;share/f1tenth_td3/hook/pythonpath.sh
+source;share/f1tenth_td3/hook/pythonscriptspath.ps1
+source;share/f1tenth_td3/hook/pythonscriptspath.dsv
+source;share/f1tenth_td3/hook/pythonscriptspath.sh
+source;share/f1tenth_td3/hook/ament_prefix_path.ps1
+source;share/f1tenth_td3/hook/ament_prefix_path.dsv
+source;share/f1tenth_td3/hook/ament_prefix_path.sh
