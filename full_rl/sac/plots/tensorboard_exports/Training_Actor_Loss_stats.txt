@@ -1,0 +1,9 @@
+Statistics for Training/Actor_Loss
+==================================================
+Total data points: 5950
+Min value: -69.637466
+Max value: -0.461615
+Mean value: -65.366357
+Std deviation: 5.768938
+Final value: -67.839401
+Final 10 mean: -68.117519

@@ -1,0 +1,9 @@
+Statistics for Training/Episode_Done_Rate
+==================================================
+Total data points: 2975
+Min value: 0.000000
+Max value: 0.019531
+Mean value: 0.000503
+Std deviation: 0.001742
+Final value: 0.000000
+Final 10 mean: 0.000000
