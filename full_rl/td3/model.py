@@ -28,17 +28,17 @@ class Actor(nn.Module):
         # Fixed conv output size after pooling
         conv_out_size = 32 * 16  # 32 channels * 16 length = 512 features
 
-        # Dynamics encoder (vx, vy, yaw_rate, steering)
-        self.dyn_fc = nn.Sequential(
-            nn.Linear(dyn_dim, 32),
+                # Dynamics encoder - direct input processing
+        self.dynamics_encoder = nn.Sequential(
+            nn.Linear(dyn_dim, 16),
             nn.ReLU(),
-            nn.Linear(32, 32),
+            nn.Linear(16, 16),
             nn.ReLU()
         )
 
         # Fusion + action head - REDUCED for stability
         self.fc = nn.Sequential(
-            nn.Linear(conv_out_size + 32, 128),  # Reduced: 256->128
+            nn.Linear(conv_out_size + 16, 128),  # 512 + 16 = 528 input features
             nn.ReLU(),
             nn.Linear(128, 64),                  # Reduced: 256->64
             nn.ReLU(),
@@ -59,7 +59,7 @@ class Actor(nn.Module):
         
         lidar = lidar.unsqueeze(1)  # [B, 1, 1080]
         lidar_feat = self.lidar_conv(lidar).view(lidar.size(0), -1)
-        dyn_feat = self.dyn_fc(dynamics)
+        dyn_feat = self.dynamics_encoder(dynamics)
         x = torch.cat([lidar_feat, dyn_feat], dim=1)
         out = self.fc(x)
 
@@ -70,8 +70,8 @@ class Actor(nn.Module):
 
         steer = 0.8 * torch.tanh(steer_raw)
         
-        # Speed: raw [-inf, inf] -> tanh [-1, 1] -> rescale to [1, 8]
-        speed = 4.5 + 3.5 * torch.tanh(speed_raw)  # [1, 8]
+        # Speed: raw [-inf, inf] -> tanh [-1, 1] -> rescale to [1, 10]
+        speed = 5.5 + 4.5 * torch.tanh(speed_raw)  # [1, 10]
         
         return torch.cat([steer, speed], dim=1)
 
@@ -82,7 +82,7 @@ class Critic(nn.Module):
         
         # Determine split for LiDAR and dynamics
         lidar_dim = 1080
-        dyn_dim = state_dim - lidar_dim  # Usually 4 (vx, vy, yaw_rate, steering)
+        dyn_dim = state_dim - lidar_dim  # Usually 4 (vx, yaw_rate, steering)
         
         self.lidar_dim = lidar_dim
         self.dyn_dim = dyn_dim
@@ -103,15 +103,15 @@ class Critic(nn.Module):
         conv_out_size = 32 * 16  # 512 features
 
         self.dyn_fc = nn.Sequential(
-            nn.Linear(dyn_dim, 32),
+            nn.Linear(dyn_dim, 16),
             nn.ReLU(),
-            nn.Linear(32, 32),
+            nn.Linear(16, 16),
             nn.ReLU()
         )
 
         def build_q():
             return nn.Sequential(
-                nn.Linear(conv_out_size + 32 + action_dim, 128),  # Reduced: 256->128
+                nn.Linear(conv_out_size + 16 + action_dim, 128),  # 512 + 16 + 2 = 530 input features
                 nn.ReLU(),
                 nn.Linear(128, 64),                               # Reduced: 256->64
                 nn.ReLU(),

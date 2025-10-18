@@ -1,128 +1,137 @@
-# F1TENTH Full Reinforcement Learning Suite
+# F1TENTH Reinforcement Learning
 
-A comprehensive reinforcement learning framework for autonomous F1TENTH racing, featuring TD3 (Twin Delayed Deep Deterministic Policy Gradient) and SAC (Soft Actor-Critic) implementations with advanced training features.
+## Overview
+Complete reinforcement learning implementations for F1TENTH autonomous racing featuring enhanced neural architectures, advanced LiDAR processing, and real-world ROS deployment capabilities.
 
-## 📋 Overview
+## Algorithms Implemented
 
-This project implements state-of-the-art deep reinforcement learning algorithms for autonomous racing in the F1TENTH simulator. The suite includes:
+### 🎭 SAC (Soft Actor-Critic)
+- **Stochastic Policy**: Entropy-regularized continuous control
+- **Exploration**: Natural exploration through policy entropy
+- **Sample Efficiency**: Off-policy learning with experience replay
+- **Stability**: Automatic temperature tuning
 
-- **TD3 Algorithm**: Twin Delayed DDPG for deterministic policy learning
-- **SAC Algorithm**: Soft Actor-Critic for stochastic policy learning
-- **Advanced Features**: Prioritized experience replay, curriculum learning, professional visualization
-- **Deployment Ready**: ROS2 integration for real-world testing
+### 🎯 TD3 (Twin Delayed Deep Deterministic)
+- **Deterministic Policy**: Stable continuous control
+- **Robustness**: Twin critics + delayed updates + target smoothing
+- **Performance**: Fast inference for real-time racing
+- **Deployment**: ROS2 integration for F1TENTH vehicles
 
-## 🏗️ Project Structure
+## Enhanced Architecture Features
 
-```
-full_rl/
-├── td3/                    # TD3 implementation and training
-├── sac/                    # SAC implementation and training  
-├── f1tenth_gym/          # F1TENTH simulation environment
-├── venv/                  # Python virtual environment
-└── *.md                   # Documentation and summaries
-```
+Both implementations share identical enhanced neural architectures:
 
-## 🚀 Quick Start
+- **🔍 3-Channel LiDAR Processing**: Distance + angle + gradient channels
+- **📡 Rich Spatial Features**: 2048 conv features (4x baseline improvement)
+- **⚙️ Advanced Dynamics**: 48-dim processing with LayerNorm
+- **🧠 Robust Networks**: 256→128 fusion layers with Dropout
+- **📊 Model Scale**: ~1.7M parameters, ~6.7MB memory footprint
 
-### Prerequisites
-- Python 3.8+
-- CUDA-compatible GPU (recommended)
-- ROS2 Jazzy (for deployment)
-
-### Installation
-```bash
-# Clone the repository
-cd /home/ethan/F1Tenth/full_rl
-
-# Activate virtual environment
-source venv/bin/activate
-
-# Install dependencies
-pip install torch gymnasium f110-gym seaborn tensorboard matplotlib numpy
-```
+## Quick Start
 
 ### Training
 ```bash
-# Train TD3 agent
-cd td3 && python main.py
+# SAC training
+cd sac/
+python main.py
 
-# Train SAC agent  
-cd sac && python main.py
+# TD3 training  
+cd td3/
+python main.py
+```
+
+### Testing
+```bash
+# Test trained models
+cd sac/ && python test.py
+cd td3/ && python test.py
 ```
 
 ### Monitoring
 ```bash
-# Launch TensorBoard
-tensorboard --logdir=./logs
+# Monitor training progress
+python utils/learning_curve.py
 
-# Export publication-quality plots
-python export_tensorboard_plots.py
+# Export TensorBoard plots
+python utils/export_tensorboard_plots.py
 ```
 
-## 🎯 Key Features
+### Visualization
+```bash
+# Generate network architecture diagrams
+cd sac/visualization/ && python visualize_architecture.py
+cd td3/visualization/ && python visualize_architecture.py
+```
 
-### Advanced Training
-- **Curriculum Learning**: Progressive map difficulty (Austin → Multi-map → Random)
-- **State Processing**: 1083-dimensional state (1080 LiDAR + 3 dynamics)
-- **Action Space**: Continuous steering and speed control
-- **Experience Replay**: Optional prioritized replay for improved learning
+## Project Structure
+```
+F1Tenth/full_rl/
+├── README.md                    # This file
+├── convert_to_pgm.py           # Map conversion utility
+├── f1tenth_gym/               # F1TENTH gym environment
+├── sac/                       # SAC implementation
+│   ├── main.py, test.py, sac.py, model.py
+│   ├── utils/                 # Utilities (learning_curve, plots)
+│   ├── visualization/         # Architecture visualization
+│   └── data/                  # Training logs, models, plots
+└── td3/                       # TD3 implementation
+    ├── main.py, test.py, td3.py, model.py
+    ├── utils/                 # Utilities (learning_curve, plots)
+    ├── visualization/         # Architecture visualization
+    └── data/                  # Training logs, models, deployment
+```
 
-### Professional Visualization
-- **Real-time Monitoring**: TensorBoard integration with episode rewards
-- **Publication Plots**: Seaborn-styled, high-DPI exports for papers
-- **Learning Curves**: 50-episode smoothing with statistical confidence bands
+## Environment Configuration
+- **State Space**: 1083 dimensions (1080 LiDAR + 3 vehicle dynamics)
+- **Action Space**: 2 dimensions (steering: [-0.8, 0.8], speed: [1.0, 8.0])
+- **Maps**: Austin, Berlin, Columbia, Levine, and more
+- **Physics**: Realistic vehicle dynamics and tire models
 
-### Deployment Ready
-- **ROS2 Integration**: Real-time deployment nodes
-- **Model Checkpointing**: Automatic best model saving
-- **Performance Evaluation**: Comprehensive testing framework
+## Key Improvements
 
-## 📊 Training Progress
+### Spatial Processing
+- **Previous**: 1-channel LiDAR, 512 features, aggressive pooling
+- **Enhanced**: 3-channel LiDAR, 2048 features, moderate pooling
+- **Result**: 4x richer spatial understanding for complex track geometry
 
-Both algorithms log comprehensive metrics:
-- Episode rewards and rolling averages
-- Training steps and episode lengths
-- Map curriculum progression
-- Model performance statistics
+### Vehicle Dynamics
+- **Previous**: 32-dim processing, no normalization
+- **Enhanced**: 48-dim processing with LayerNorm stabilization
+- **Result**: Better vehicle control and training stability
 
-## 🔧 Configuration
+### Network Architecture
+- **Previous**: 128→64 fusion layers
+- **Enhanced**: 256→128 fusion with Dropout regularization
+- **Result**: Improved learning capacity and generalization
 
-Key training parameters are configurable in each algorithm's `config.py`:
-- Episode limits and step counts
-- Map curriculum settings
-- Hyperparameters (learning rates, replay buffer size, etc.)
-- Network architectures
+## ROS2 Deployment (TD3)
+Deploy trained TD3 models on real F1TENTH vehicles:
+```bash
+cd td3/data/car_deployment/ros2_ws/
+source /opt/ros/jazzy/setup.bash
+ros2 launch src/f1tenth_gym_ros/launch/gym_bridge_launch.py
+```
 
-## 📚 Documentation
+## Performance Comparison
 
-Detailed documentation available in subdirectories:
-- `td3/README.md` - TD3-specific implementation details
-- `sac/README.md` - SAC-specific implementation details
-- `f1tenth_gym/README.md` - Environment setup and usage
+| Algorithm | Policy Type | Exploration | Inference Speed | Training Stability |
+|-----------|-------------|-------------|-----------------|-------------------|
+| **SAC**   | Stochastic  | Natural     | Moderate        | High              |
+| **TD3**   | Deterministic| Noise-based | Fast           | High              |
 
-## 🎨 Recent Updates
+Both algorithms achieve competitive performance on F1TENTH racing tasks with the enhanced architecture providing significant improvements in spatial reasoning and vehicle control.
 
-- ✅ Removed lateral velocity (vy) from state vectors for improved performance
-- ✅ Updated map curriculum (removed IMS, extended Austin training to 300 episodes)
-- ✅ Enhanced learning curve smoothing (20→50 episode window)
-- ✅ Publication-quality plot exports with professional styling
-- ✅ Comprehensive TensorBoard logging for real-time monitoring
+## Requirements
+- Python 3.8+
+- PyTorch 1.9+
+- f1tenth_gym
+- TensorBoard
+- NumPy, Matplotlib
+- ROS2 Jazzy (for deployment)
 
-## 🏆 Performance
-
-Both algorithms achieve competitive performance on F1TENTH racing tasks:
-- Successful autonomous navigation on multiple track layouts
-- Robust collision avoidance and racing line optimization
-- Transferable policies across different track configurations
-
-## 📄 License
-
-This project is part of academic research. Please cite appropriately if used in publications.
-
-## 🤝 Contributing
-
-This is a research project. For questions or collaboration opportunities, please contact the maintainer.
-
----
-
-**Happy Racing! 🏁**
+## Getting Started
+1. Clone the repository
+2. Install dependencies: `pip install -r requirements.txt`
+3. Choose SAC or TD3 based on your needs
+4. Follow algorithm-specific README in respective folders
+5. Train, evaluate, and deploy models

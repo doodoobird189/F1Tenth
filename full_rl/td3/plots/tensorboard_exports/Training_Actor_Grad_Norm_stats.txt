@@ -1,9 +1,0 @@
-Statistics for Training/Actor_Grad_Norm
-==================================================
-Total data points: 5954
-Min value: 0.022349
-Max value: 6.265492
-Mean value: 0.738894
-Std deviation: 0.462966
-Final value: 0.118216
-Final 10 mean: 0.413182

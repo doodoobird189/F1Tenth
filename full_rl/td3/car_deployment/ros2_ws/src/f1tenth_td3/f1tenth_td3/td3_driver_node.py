@@ -216,6 +216,9 @@ class TD3DriverNode(Node):
             steering = np.clip(action[0] * self.max_steering, -self.max_steering, self.max_steering)
             speed = np.clip(action[1] * self.max_speed, 0.1, self.max_speed)  # Min speed 0.1 m/s
             
+            # SAFETY: Clip speed to 3 m/s for testing purposes (model trained for 8 m/s)
+            speed = np.clip(speed, 0.1, 3.0)  # Testing speed limit for safety
+            
             # Create and publish drive command
             drive_msg = AckermannDriveStamped()
             drive_msg.header.stamp = self.get_clock().now().to_msg()

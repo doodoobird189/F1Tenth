@@ -4,20 +4,24 @@ class Config:
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
+    MAX_SPEED = 10.0
+
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
-        # Phase 1: Single Austin map
-        'phase1_episodes': 300,  # Episodes 0-300 (300 episodes total)
+
+        # Phase 2: Austin map only
+        'phase1_episodes': 300,  # Episodes 201-400 (200 episodes total)
         'phase1_maps': ["Austin"],
+        'phase1_rotation_interval': 200,  # Single map for entire phase
         
-        # Phase 2: Rotate across 2-3 maps every N episodes
-        'phase2_episodes': 600,  # Episodes 300-900 (600 episodes total)
-        'phase2_maps': ["Austin", "Nuerburgring", "Silverstone"],
+        # Phase 3: Rotate across multiple maps every 10 episodes
+        'phase2_episodes': 400,  # Episodes 401-800 (400 episodes total)
+        'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
         
-        # Phase 3: Random sampling from all maps
-        'phase3_episodes': float('inf'),  # Episodes 900+ (unlimited)
-        'phase3_maps': ["Austin", "Catalunya", "Silverstone", "Nuerburgring", "YasMarina", "Sepang"],
+        # Phase 4: Random sampling from all maps
+        'phase2_episodes': float('inf'),  # Episodes 801+ (unlimited)
+        'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya", "YasMarina", "Sepang"],
     }
 
     # Discounting / target network

@@ -29,10 +29,19 @@ car_deployment/
 ### Prerequisites
 - ROS2 Jazzy installed and sourced
 - F1TENTH gym_ros package
-- Trained TD3 model checkpoint
+- **⚠️ Need to train new TD3 model with enhanced architecture!**
 - Gazebo (for simulation testing)
 
-### 1. Environment Setup
+### 1. Train TD3 model first!
+
+> **Important:** All existing models were cleared. Train a new TD3 model with the enhanced 3-channel LiDAR architecture.
+
+```bash
+cd /home/ethan/F1Tenth/full_rl/td3
+python main.py  # Train with new architecture (richer LiDAR features)
+```
+
+### 2. Environment Setup
 ```bash
 # Source ROS2
 source /opt/ros/jazzy/setup.bash

@@ -36,7 +36,7 @@ class TD3DriverNode(Node):
         super().__init__('td3_driver')
         
         # Parameters
-        self.declare_parameter('model_path', '/home/ethan/F1Tenth/full_rl/car_deployment/checkpoint_ep_1500.pth')
+        self.declare_parameter('model_path', '/home/ethan/F1Tenth/full_rl/car_deployment/best_checkpoint.pth')
         self.declare_parameter('device', 'cuda')  # or 'cpu'
         self.declare_parameter('max_speed', 8.0)
         self.declare_parameter('max_steering', 0.8)
@@ -56,9 +56,9 @@ class TD3DriverNode(Node):
             self.get_logger().info("Using CPU")
         
         # Initialize TD3 agent
-        state_dim = 1084  # 1080 LiDAR + 4 dynamics (vx, vy, yaw_rate, steering)
+        state_dim = 1083  # 1080 LiDAR + 3 dynamics (vx, yaw_rate, steering) - updated for new architecture
         action_dim = 2    # steering, speed
-        max_action = 1.0  # actions are normalized
+        max_action = 1.0  # TD3 internal parameter (not used for action scaling)
         
         self.agent = TD3(state_dim, action_dim, max_action, training_device=self.device)
         
@@ -158,21 +158,19 @@ class TD3DriverNode(Node):
         # Extract velocity and dynamics from odometry
         twist = self.current_odom.twist.twist
         vx = twist.linear.x / self.max_speed    # Normalize by max speed
-        vy = twist.linear.y / self.max_speed    # Normalize by max speed  
         yaw_rate = twist.angular.z / 3.0        # Normalize by reasonable max yaw rate
         
         # Use last action's steering (or 0.0 if first step)
         if self.last_action is not None:
-            steering_angle = self.last_action[0]  # Already normalized in [-1, 1]
+            steering_angle = self.last_action[0] / self.max_steering  # Normalize to [-1, 1]
         else:
             steering_angle = 0.0
         
-        # Combine all features (matching training format)
+        # Combine all features (matching training format: LiDAR + vx + yaw_rate + steering)
         state = np.concatenate([
             scan,                    # LiDAR readings [0, 1] - 1080 dims
             [vx],                   # Forward velocity [-1, 1]
-            [vy],                   # Lateral velocity [-1, 1]
-            [yaw_rate],             # Yaw rate [-1, 1]
+            [yaw_rate],             # Yaw rate [-1, 1]  
             [steering_angle]        # Steering angle [-1, 1]
         ])
         
@@ -203,11 +201,11 @@ class TD3DriverNode(Node):
             # Get action from TD3 policy
             action = self.select_action_deterministic(state)
             
-            # Convert normalized action to actual control commands
-            # action[0] = steering [-1, 1] -> [-max_steering, max_steering]
-            # action[1] = speed [-1, 1] -> [0, max_speed] (clamp to positive)
-            steering = np.clip(action[0] * self.max_steering, -self.max_steering, self.max_steering)
-            speed = np.clip(action[1] * self.max_speed, 0.1, self.max_speed)  # Min speed 0.1 m/s
+            # TD3 agent outputs actions in actual ranges (not normalized):
+            # action[0] = steering [-0.8, 0.8] 
+            # action[1] = speed [1.0, 8.0]
+            steering = np.clip(action[0], -self.max_steering, self.max_steering)
+            speed = np.clip(action[1], 1.0, 3.0)
             
             # Create and publish drive command
             drive_msg = AckermannDriveStamped()

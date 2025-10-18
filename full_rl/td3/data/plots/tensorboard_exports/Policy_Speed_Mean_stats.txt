@@ -1,0 +1,9 @@
+Statistics for Policy/Speed_Mean
+==================================================
+Total data points: 5950
+Min value: 5.650383
+Max value: 7.999893
+Mean value: 7.824108
+Std deviation: 0.194920
+Final value: 7.967236
+Final 10 mean: 7.911104

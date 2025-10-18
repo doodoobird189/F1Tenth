@@ -1,9 +1,0 @@
-Statistics for Critic/TD_Error
-==================================================
-Total data points: 5954
-Min value: 0.041303
-Max value: 1.031771
-Mean value: 0.382045
-Std deviation: 0.158562
-Final value: 0.196004
-Final 10 mean: 0.189008

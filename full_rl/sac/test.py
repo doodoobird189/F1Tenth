@@ -74,7 +74,7 @@ def test_policy(model_path, episodes=1, deterministic=True):
             # Use deterministic policy for evaluation (no exploration noise)
             action = agent.select_action(state, evaluate=deterministic)
             action[0] = np.clip(action[0], -0.8, 0.8)
-            action[1] = np.clip(action[1], 1.0, 8.0)
+            action[1] = np.clip(action[1], 1.0, 6.0)
             
             action_2d = action.reshape(1, -1)
             next_obs, reward, terminated, truncated, info = env.step(action_2d)
@@ -93,9 +93,9 @@ def test_policy(model_path, episodes=1, deterministic=True):
 
 if __name__ == "__main__":
     # Choose which model to test
-    # model_path = "./models/best_checkpoint.pth"  # Best training checkpoint
-    # model_path = "./models/best_eval_checkpoint.pth"  # Best evaluation checkpoint
-    model_path = "./models/sac_final_actor.pth"  # Final model after all training
+    # model_path = "./data/models/best_checkpoint.pth"  # Best training checkpoint
+    # model_path = "./data/models/best_eval_checkpoint.pth"  # Best evaluation checkpoint
+    model_path = "./data/models/sac_final_actor.pth"  # Final model after all training
     
     # Test with deterministic policy (no exploration noise)
     test_policy(model_path, episodes=5, deterministic=True)

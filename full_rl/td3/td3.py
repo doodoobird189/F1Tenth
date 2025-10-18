@@ -25,7 +25,7 @@ def soft_update(source, target, tau):
 
 class TD3:
 
-    def __init__(self, state_dim, action_dim, max_action, training_device=None, log_dir="./logs", use_prioritized=False):
+    def __init__(self, state_dim, action_dim, max_action, training_device=None, log_dir="./data/logs", use_prioritized=False):
         # Set device - use provided device or default to global device
         if training_device is not None:
             self.device = training_device
@@ -95,20 +95,31 @@ class TD3:
             self.replay_buffer = ReplayBuffer(state_dim, action_dim, int(1e6))
             print(f"✅ Standard replay buffer initialized: {state_dim}D state, {action_dim}D action")
 
-    def select_action(self, state):
+    def select_action(self, state, step=0, max_steps=None):
         state = torch.FloatTensor(state.reshape(1, -1)).to(self.device)
         with torch.no_grad():
             action = self.actor(state).cpu().data.numpy().flatten()
 
-        # Add constant exploration noise to steering only
+        # Add annealed exploration noise
         noise = np.zeros_like(action)
-        noise[0] = np.random.normal(0, 0.1)  # Steering noise (unchanged)
-        noise[1] = np.random.normal(0, 0.42) # Speed noise (increased from 0.3 to 0.42 for 8 m/s max)
+        if max_steps is not None and max_steps > 0:
+            # Anneal noise from 0.5 to 0.1 over training
+            noise_scale = max(0.1, 0.5 * (1 - step / max_steps))
+            noise[0] = np.random.normal(0, 0.1 * noise_scale)     # Steering noise
+            noise[1] = np.random.normal(0, 0.525 * noise_scale)   # Speed noise
+            
+            # Log noise scale periodically for monitoring
+            if step % 10000 == 0 and self.writer is not None:
+                self.writer.add_scalar('Training/Noise_Scale', noise_scale, step)
+        else:
+            # Fallback to constant noise if no annealing info provided
+            noise[0] = np.random.normal(0, 0.1)    # Steering noise
+            noise[1] = np.random.normal(0, 0.525)  # Speed noise
 
         action = action + noise
         # Clip steering and speed separately
         action[0] = np.clip(action[0], -0.8, 0.8)   # Steering
-        action[1] = np.clip(action[1], 1.0, 8.0)    # Speed
+        action[1] = np.clip(action[1], 1.0, Config.MAX_SPEED)    # Speed
         return action
 
 
@@ -169,13 +180,13 @@ class TD3:
             # FIXED: Use proportionally scaled noise values for 8 m/s max speed
             noise = torch.zeros_like(action)
             noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1   # Steering noise (unchanged)
-            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.42  # Speed noise (scaled from 0.3 to 0.42 for 8 m/s)
+            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.525  # Speed noise (scaled proportionally for 8 m/s)
             noise = noise.clamp(-Config.NOISE_CLIP, Config.NOISE_CLIP)
 
             # Target action with noise
             target_action = self.actor_target(next_state) + noise
             target_action[:, 0] = target_action[:, 0].clamp(-0.8, 0.8)
-            target_action[:, 1] = target_action[:, 1].clamp(1.0, 8.0)
+            target_action[:, 1] = target_action[:, 1].clamp(1.0, Config.MAX_SPEED)
 
             # Target Q
             target_Q1, target_Q2 = self.critic_target(next_state, target_action)

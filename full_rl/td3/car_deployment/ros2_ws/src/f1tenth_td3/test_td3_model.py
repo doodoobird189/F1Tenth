@@ -80,7 +80,7 @@ def test_model_loading(model_path):
         
         # Convert to physical units (as in ROS node)
         max_steering = 0.8
-        max_speed = 8.0
+        max_speed = 6.0
         steering_phys = np.clip(action[0] * max_steering, -max_steering, max_steering)
         speed_phys = np.clip(action[1] * max_speed, 0.1, max_speed)
         

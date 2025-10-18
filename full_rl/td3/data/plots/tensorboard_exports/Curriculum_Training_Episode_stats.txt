@@ -1,0 +1,9 @@
+Statistics for Curriculum/Training_Episode
+==================================================
+Total data points: 967
+Min value: 0.000000
+Max value: 966.000000
+Mean value: 483.000000
+Std deviation: 279.148706
+Final value: 966.000000
+Final 10 mean: 961.500000

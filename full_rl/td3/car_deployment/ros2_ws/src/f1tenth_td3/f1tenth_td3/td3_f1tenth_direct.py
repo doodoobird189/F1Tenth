@@ -57,7 +57,7 @@ class TD3F1TenthNode(Node):
         self.declare_parameter('model_path', '/home/ethan/F1Tenth/full_rl/models/best_eval_checkpoint.pth')
         self.declare_parameter('map_name', 'Nuerburgring')
         self.declare_parameter('device', 'cuda')
-        self.declare_parameter('max_speed', 8.0)
+        self.declare_parameter('max_speed', 6.0)
         self.declare_parameter('max_steering', 0.8)
         self.declare_parameter('control_frequency', 50.0)
         

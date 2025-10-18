@@ -1,0 +1,9 @@
+Statistics for Curriculum/Current_Map
+==================================================
+Total data points: 967
+Min value: 14.000000
+Max value: 98.000000
+Mean value: 77.844881
+Std deviation: 14.651439
+Final value: 24.000000
+Final 10 mean: 52.000000

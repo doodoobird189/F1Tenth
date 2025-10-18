@@ -38,7 +38,7 @@ class SAC:
       - If your Actor does not implement `sample`, the code falls back to treating actor(state)
         as deterministic and uses a small Gaussian for exploration in select_action only.
     """
-    def __init__(self, state_dim, action_dim, max_action, training_device=None, log_dir="./logs", use_prioritized=False):
+    def __init__(self, state_dim, action_dim, max_action, training_device=None, log_dir="./data/logs", use_prioritized=False):
         # Device
         self.device = training_device if training_device is not None else device
 
@@ -184,7 +184,7 @@ class SAC:
             # we keep it similar but small. Use clamp to avoid pushing out of action bounds.
             noise = torch.zeros_like(next_actions)
             noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.05
-            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.1
+            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.1  # Speed noise (scaled proportionally for 8 m/s)
             noise = noise.clamp(-Config.NOISE_CLIP, Config.NOISE_CLIP)
             next_actions = (next_actions + noise)
             # clamp action components to environment bounds if your actor doesn't already squash

@@ -42,15 +42,15 @@ class Actor(nn.Module):
 
         # Dynamics encoder (same)
         self.dyn_fc = nn.Sequential(
-            nn.Linear(dyn_dim, 32),
+            nn.Linear(dyn_dim, 16),
             nn.ReLU(),
-            nn.Linear(32, 32),
+            nn.Linear(16, 16),
             nn.ReLU()
         )
 
         # Fusion head now outputs mean and log_std for each action -> 2 * action_dim
         self.fc_shared = nn.Sequential(
-            nn.Linear(conv_out_size + 32, 128),
+            nn.Linear(conv_out_size + 16, 128),
             nn.ReLU(),
             nn.Linear(128, 64),
             nn.ReLU()
@@ -169,15 +169,15 @@ class Critic(nn.Module):
         conv_out_size = 32 * 16  # 512 features
 
         self.dyn_fc = nn.Sequential(
-            nn.Linear(dyn_dim, 32),
+            nn.Linear(dyn_dim, 16),
             nn.ReLU(),
-            nn.Linear(32, 32),
+            nn.Linear(16, 16),
             nn.ReLU()
         )
 
         def build_q():
             return nn.Sequential(
-                nn.Linear(conv_out_size + 32 + action_dim, 128),  # Reduced: 256->128
+                nn.Linear(conv_out_size + 16 + action_dim, 128),  # Reduced: 256->128
                 nn.ReLU(),
                 nn.Linear(128, 64),                               # Reduced: 256->64
                 nn.ReLU(),

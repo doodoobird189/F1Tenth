@@ -1,0 +1,9 @@
+Statistics for Training/Critic_Grad_Norm
+==================================================
+Total data points: 5950
+Min value: 0.177223
+Max value: 232.932800
+Mean value: 14.711087
+Std deviation: 12.387603
+Final value: 3.794851
+Final 10 mean: 11.270601

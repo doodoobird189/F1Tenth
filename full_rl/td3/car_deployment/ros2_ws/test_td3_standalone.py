@@ -98,7 +98,7 @@ try:
         action = agent.actor(state_tensor).cpu().numpy().flatten()
     
     steering = action[0] * 0.8  # denormalize
-    speed = action[1] * 8.0
+    speed = action[1] * 6.0
     
     print(f"   ✓ Inference successful")
     print(f"   Output: steering={steering:.3f} rad, speed={speed:.3f} m/s")
