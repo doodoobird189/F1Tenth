@@ -106,7 +106,7 @@ class TD3:
             # Anneal noise from 0.5 to 0.1 over training
             noise_scale = max(0.1, 0.5 * (1 - step / max_steps))
             noise[0] = np.random.normal(0, 0.1 * noise_scale)     # Steering noise
-            noise[1] = np.random.normal(0, 0.525 * noise_scale)   # Speed noise
+            noise[1] = np.random.normal(0, 0.4 * noise_scale)   # Speed noise
             
             # Log noise scale periodically for monitoring
             if step % 10000 == 0 and self.writer is not None:
@@ -114,7 +114,7 @@ class TD3:
         else:
             # Fallback to constant noise if no annealing info provided
             noise[0] = np.random.normal(0, 0.1)    # Steering noise
-            noise[1] = np.random.normal(0, 0.525)  # Speed noise
+            noise[1] = np.random.normal(0, 0.4)  # Speed noise
 
         action = action + noise
         # Clip steering and speed separately

@@ -4,29 +4,23 @@ class Config:
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
-    MAX_SPEED = 8.0  # Reduced from 10.0 to 8.0 for better cornering control
-
+    MAX_SPEED = 6.0  # Reduced from 10.0 to 8.0 for better cornering control
+    
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
-
-        # Phase 1: IMS map only
-        'phase1_episodes': 100,  # Episodes 201-400 (200 episodes total)
-        'phase1_maps': ["IMS"],
-        'phase1_rotation_interval': 100,  # Single map for entire phase
+        # Phase 1: Austin map only
+        'phase1_episodes': 300,  # Episodes 1-2000 (2000 episodes total)
+        'phase1_maps': ["Austin"],
+        'phase1_rotation_interval': 300,  # Single map for entire phase
         
-        # Phase 2: Austin map only
-        'phase2_episodes': 1000,  # Episodes 401-600 (200 episodes total)
-        'phase2_maps': ["Austin"],
-        'phase2_rotation_interval': 1000,  # Single map for entire phase
+        # Phase 2: Rotate across multiple maps every 10 episodes  
+        'phase2_episodes': 500,  # Episodes 2001-2700 (700 episodes total)
+        'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
+        'phase2_rotation_interval': 10,  # Switch map every 10 episodes
         
-        # Phase 3: Rotate across multiple maps every 10 episodes
-        'phase3_episodes': 700,  # Episodes 601-900 (300 episodes total)
-        'phase3_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
-        'phase3_rotation_interval': 10,  # Switch map every 10 episodes
-        
-        # Phase 4: Random sampling from all maps
-        'phase4_episodes': float('inf'),  # Episodes 901+ (unlimited)
-        'phase4_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya", "YasMarina", "Sepang"],
+        # Phase 3: Random sampling from all maps
+        'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
+        'phase3_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya", "YasMarina", "Sepang"],
     }
 
     # Discounting / target network
