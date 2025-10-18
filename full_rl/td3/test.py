@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "Austin"
+map_name = "IMS"
 
 def create_env():
     map_path = os.path.join(
@@ -53,7 +53,9 @@ def test_policy(model_path, episodes=1):
         os.path.dirname(__file__),
         f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_centerline.csv'
     )
-    centerline = pd.read_csv(centerline_path, header=0, sep=',')
+    # Skip the comment line and provide column names
+    centerline = pd.read_csv(centerline_path, skiprows=1, sep=',', 
+                           names=['x_m', 'y_m', 'w_tr_right_m', 'w_tr_left_m'])
 
     obs = reset_env_start_centerline(env, centerline)
     for ep in range(episodes):
@@ -67,7 +69,7 @@ def test_policy(model_path, episodes=1):
             # For testing, use minimal noise (step=max_steps results in minimum noise scale)
             action = agent.select_action(state, step=1000000, max_steps=1000000)
             action[0] = np.clip(action[0], -0.8, 0.8)
-            action[1] = np.clip(action[1], 1.0, 10.0)
+            action[1] = np.clip(action[1], 1.0, 8.0)
 
             action_2d = action.reshape(1, -1)
             next_obs, reward, terminated, truncated, info = env.step(action_2d)
@@ -86,7 +88,7 @@ def test_policy(model_path, episodes=1):
     env.close()
 
 if __name__ == "__main__":
-    # model_path = "./models/td3_episode_2150_actor.pth"
-    model_path = "./data/models/checkpoint_ep_1600.pth"  # Use the best checkpoint (reward: 5603.67)
+    #model_path = "./data/models/best_eval_checkpoint.pth"
+    model_path = "./data/models/checkpoint_ep_400.pth"  # Use the best checkpoint (reward: 5603.67)
     #5200
     test_policy(model_path, episodes=5)

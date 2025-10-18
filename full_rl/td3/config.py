@@ -1,27 +1,32 @@
 class Config:
     ENV_NAME = "f110-v0"
-    MAP_NAME = "Austin"  # Default/starting map
+    MAP_NAME = "Austin"  # Defau/starting map
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
-    MAX_SPEED = 10.0
+    MAX_SPEED = 8.0  # Reduced from 10.0 to 8.0 for better cornering control
 
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
 
+        # Phase 1: IMS map only
+        'phase1_episodes': 100,  # Episodes 201-400 (200 episodes total)
+        'phase1_maps': ["IMS"],
+        'phase1_rotation_interval': 100,  # Single map for entire phase
+        
         # Phase 2: Austin map only
-        'phase1_episodes': 300,  # Episodes 201-400 (200 episodes total)
-        'phase1_maps': ["Austin"],
-        'phase1_rotation_interval': 200,  # Single map for entire phase
+        'phase2_episodes': 1000,  # Episodes 401-600 (200 episodes total)
+        'phase2_maps': ["Austin"],
+        'phase2_rotation_interval': 1000,  # Single map for entire phase
         
         # Phase 3: Rotate across multiple maps every 10 episodes
-        'phase2_episodes': 400,  # Episodes 401-800 (400 episodes total)
-        'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
-        'phase2_rotation_interval': 10,  # Switch map every 10 episodes
+        'phase3_episodes': 700,  # Episodes 601-900 (300 episodes total)
+        'phase3_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
+        'phase3_rotation_interval': 10,  # Switch map every 10 episodes
         
         # Phase 4: Random sampling from all maps
-        'phase2_episodes': float('inf'),  # Episodes 801+ (unlimited)
-        'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya", "YasMarina", "Sepang"],
+        'phase4_episodes': float('inf'),  # Episodes 901+ (unlimited)
+        'phase4_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya", "YasMarina", "Sepang"],
     }
 
     # Discounting / target network
@@ -56,3 +61,13 @@ class Config:
     # Optional caps
     MAX_TD_ERROR = 100.0    # cap TD error in priority updates
     MAX_IS_WEIGHT = 10.0    # cap importance sampling weight
+
+    # Lap completion parameters (improved system)
+    LAP_COMPLETION = {
+        'min_lap_distance': 1200.0,    # Minimum distance to travel (meters)
+        'return_threshold': 25.0,      # Maximum distance from start for completion (meters)
+        'min_progress': 0.8,           # Minimum track progress required (80%)
+    }
+    
+    # Reward function selection
+    USE_MINIMAL_REWARD = True  # True = minimal reward, False = complex reward
