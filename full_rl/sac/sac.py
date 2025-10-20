@@ -115,7 +115,11 @@ class SAC:
         - If evaluate=True, we use mean (deterministic).
         - Otherwise, we sample from the policy (no manual additive Gaussian noise needed).
         """
-        state_tensor = torch.FloatTensor(state.reshape(1, -1)).to(self.device)
+        # Handle state tensor creation with device compatibility
+        if isinstance(state, torch.Tensor):
+            state_tensor = state.reshape(1, -1).to(self.device)
+        else:
+            state_tensor = torch.FloatTensor(state.reshape(1, -1)).to(self.device)
         with torch.no_grad():
             # Preferred API: actor.sample(state) -> action, log_pi, mean
             if hasattr(self.actor, "sample"):
@@ -153,19 +157,32 @@ class SAC:
                 return {"critic_loss": 0, "actor_loss": 0, "alpha_loss": 0, "alpha": 0, "entropy": 0}
             state, action, next_state, reward, not_done, idxs, weights = sample_result
             replay_buffer.update_beta()
-            weights = torch.FloatTensor(weights).to(self.device).view(-1, 1)
+            # Handle weights tensor creation with device compatibility
+            if isinstance(weights, torch.Tensor):
+                weights = weights.to(self.device).view(-1, 1)
+            else:
+                weights = torch.FloatTensor(weights).to(self.device).view(-1, 1)
             idxs_for_update = idxs
         else:
             state, action, next_state, reward, not_done = replay_buffer.sample(batch_size)
             weights = torch.ones((batch_size, 1), device=self.device)
             idxs_for_update = None
 
-        # tensors
-        state = torch.FloatTensor(state).to(self.device)
-        action = torch.FloatTensor(action).to(self.device)
-        next_state = torch.FloatTensor(next_state).to(self.device)
-        reward = torch.FloatTensor(reward).to(self.device).unsqueeze(1)
-        not_done = torch.FloatTensor(not_done).to(self.device).unsqueeze(1)
+        # tensors - handle device compatibility
+        if isinstance(state, torch.Tensor):
+            # Already tensors from buffer
+            state = state.to(self.device)
+            action = action.to(self.device)
+            next_state = next_state.to(self.device)
+            reward = reward.to(self.device).unsqueeze(1) if reward.dim() == 1 else reward.to(self.device)
+            not_done = not_done.to(self.device).unsqueeze(1) if not_done.dim() == 1 else not_done.to(self.device)
+        else:
+            # Convert from numpy arrays
+            state = torch.FloatTensor(state).to(self.device)
+            action = torch.FloatTensor(action).to(self.device)
+            next_state = torch.FloatTensor(next_state).to(self.device)
+            reward = torch.FloatTensor(reward).to(self.device).unsqueeze(1)
+            not_done = torch.FloatTensor(not_done).to(self.device).unsqueeze(1)
 
         # ---------- get current alpha ----------
         alpha = self.log_alpha.exp()
@@ -287,8 +304,8 @@ class SAC:
                 self.writer.add_scalar('Policy/Steering_Std', actor_actions[:, 0].std().item(), self.total_it)
                 self.writer.add_scalar('Policy/Speed_Mean', actor_actions[:, 1].mean().item(), self.total_it)
                 self.writer.add_scalar('Policy/Speed_Std', actor_actions[:, 1].std().item(), self.total_it)
-                self.writer.add_histogram('Policy/Steering_Distribution', actor_actions[:, 0].cpu().numpy(), self.total_it)
-                self.writer.add_histogram('Policy/Speed_Distribution', actor_actions[:, 1].cpu().numpy(), self.total_it)
+                self.writer.add_histogram('Policy/Steering_Distribution', actor_actions[:, 0].detach().cpu().numpy(), self.total_it)
+                self.writer.add_histogram('Policy/Speed_Distribution', actor_actions[:, 1].detach().cpu().numpy(), self.total_it)
 
             if self.use_prioritized:
                 stats = replay_buffer.get_stats()

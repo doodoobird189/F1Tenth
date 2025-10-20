@@ -95,10 +95,10 @@ class Actor(nn.Module):
         log_std = self.min_log_std + 0.5 * (self.max_log_std - self.min_log_std) * (log_std + 1)
         std = log_std.exp()
 
-        # deterministic action = tanh(mean) scaled to env ranges (match TD3 scaling)
+        # deterministic action = tanh(mean) scaled to env ranges (corrected scaling)
         mean_tanh = torch.tanh(mean)
         steer = 0.8 * mean_tanh[:, 0:1]                         # [-0.8, 0.8]
-        speed = 1.0 + 7.0 * torch.sigmoid(mean_tanh[:, 1:2])   # [1.0, 8.0] with sigmoid like TD3
+        speed = 4.5 + 3.5 * mean_tanh[:, 1:2]                  # [1.0, 8.0] - corrected from sigmoid
         return torch.cat([steer, speed], dim=1)
 
     def sample(self, state):
@@ -136,15 +136,15 @@ class Actor(nn.Module):
         # corrected log_prob
         log_pi = log_prob_u - log_det
 
-        # Scale actions to your environment range (match TD3 scaling)
+        # Scale actions to your environment range (corrected scaling)
         steer = 0.8 * a[:, 0:1]                                  # [-0.8, 0.8]
-        speed = 1.0 + 7.0 * torch.sigmoid(a[:, 1:2])            # [1.0, 8.0] with sigmoid like TD3
+        speed = 4.5 + 3.5 * a[:, 1:2]                           # [1.0, 8.0] - corrected linear scaling
         action_scaled = torch.cat([steer, speed], dim=1)
 
         # Also compute deterministic mean action (for evaluation)
         mean_tanh = torch.tanh(mean)
         mean_steer = 0.8 * mean_tanh[:, 0:1]
-        mean_speed = 1.0 + 7.0 * torch.sigmoid(mean_tanh[:, 1:2])  # Match TD3 sigmoid scaling
+        mean_speed = 4.5 + 3.5 * mean_tanh[:, 1:2]              # Corrected linear scaling
         mean_action_scaled = torch.cat([mean_steer, mean_speed], dim=1)
 
         return action_scaled, log_pi, mean_action_scaled

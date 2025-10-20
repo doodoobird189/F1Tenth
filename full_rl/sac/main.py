@@ -494,8 +494,8 @@ def main():
             cumulative_distance_eval = 0.0
             
             for step in range(3000):  # Enough steps for lap completion
-                # NO NOISE - deterministic policy
-                action = agent.actor(torch.FloatTensor(state).unsqueeze(0).to(agent.device)).cpu().data.numpy().flatten()
+                # Deterministic policy evaluation for SAC
+                action = agent.select_action(state, evaluate=True)
                 action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
                 
                 control_inputs = np.array([[action[0], action[1]]])
@@ -647,8 +647,10 @@ def main():
                 if episode_steps % 50 == 0:
                     print(f"  Step {episode_steps}: Exploration (sticky) steer={action[0]:.2f}, speed={action[1]:.2f}")
             else:
-                action = agent.select_action(state, step=total_steps, max_steps=Config.MAX_STEPS)
+                # SAC uses stochastic policy with entropy (no manual noise scheduling needed)
+                action = agent.select_action(state, evaluate=False)
                 
+                # SAC actor already handles clipping internally, but double-check bounds
                 action[0] = np.clip(action[0], -0.8, 0.8)   # Matches actor scaling
                 action[1] = np.clip(action[1], 1.0, Config.MAX_SPEED)   # Speed bounds
 
