@@ -4,7 +4,7 @@ class Config:
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
-    MAX_SPEED = 6.0  # Reduced from 10.0 to 8.0 for better cornering control
+    MAX_SPEED = 8.0  # Reduced from 10.0 to 8.0 for better cornering control
     
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
@@ -14,7 +14,7 @@ class Config:
         'phase1_rotation_interval': 300,  # Single map for entire phase
         
         # Phase 2: Rotate across multiple maps every 10 episodes  
-        'phase2_episodes': 500,  # Episodes 2001-2700 (700 episodes total)
+        'phase2_episodes': 700,  # Episodes 2001-2700 (700 episodes total)
         'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
         

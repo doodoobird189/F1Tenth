@@ -36,30 +36,34 @@ from utils.learning_curve import LearningCurveMonitor, SimpleRewardMonitor
 
 def reset_env_random_centerline(env, centerline):
     idx = random.randint(0, len(centerline) - 1)
-    x = centerline.iloc[idx, 0]
-    y = centerline.iloc[idx, 1]
-    # Add Gaussian noise to x, y
+    x = centerline.iloc[idx]['x_m']
+    y = centerline.iloc[idx]['y_m']
+    
+    # Calculate track direction using centerline points BEFORE adding noise
+    idx_next = (idx + 1) % len(centerline)
+    x_next = centerline.iloc[idx_next]['x_m']
+    y_next = centerline.iloc[idx_next]['y_m']
+    dx = x_next - x  # Use original centerline points
+    dy = y_next - y  # Use original centerline points
+    yaw = np.arctan2(dy, dx)  # Track direction
+    
+    # Add Gaussian noise to car position AFTER calculating track direction
     x += np.random.normal(0, 0.2)  # 0.2m stddev, adjust as needed
     y += np.random.normal(0, 0.2)
-    idx_next = (idx + 1) % len(centerline)
-    x_next = centerline.iloc[idx_next, 0]
-    y_next = centerline.iloc[idx_next, 1]
-    dx = x_next - x
-    dy = y_next - y
-    yaw = np.arctan2(dy, dx)
-    # Add Gaussian noise to yaw
+    # Add small noise to yaw for variation but keep it mostly aligned with track
     yaw += np.random.normal(0, 0.1)  # 0.1 rad stddev, adjust as needed
+    
     pose = np.array([[x, y, yaw]])
     obs, _ = env.reset(options={"poses": pose})
     return obs
 
 def reset_env_start_centerline(env, centerline):
     idx = 0
-    x = centerline.iloc[idx, 0]
-    y = centerline.iloc[idx, 1]
+    x = centerline.iloc[idx]['x_m']
+    y = centerline.iloc[idx]['y_m']
     idx_next = (idx + 1) % len(centerline)
-    x_next = centerline.iloc[idx_next, 0]
-    y_next = centerline.iloc[idx_next, 1]
+    x_next = centerline.iloc[idx_next]['x_m']
+    y_next = centerline.iloc[idx_next]['y_m']
     dx = x_next - x
     dy = y_next - y
     yaw = np.arctan2(dy, dx)
@@ -67,64 +71,55 @@ def reset_env_start_centerline(env, centerline):
     obs, _ = env.reset(options={"poses": pose})
     return obs
 
-def get_current_map(training_episode):
+def select_map_for_episode(training_episode):
     """
-    Get the current map based on the curriculum phase and training episode count.
-    training_episode: Episode count after exploration warmup phase.
+    Select map based on curriculum phase.
+    training_episode: current training episode (starts from 1)
     """
     import random
     
-    if training_episode <= Config.MAP_CURRICULUM['phase1_episodes']:
-        # Phase 1: IMS map only
+    phase1_end = Config.MAP_CURRICULUM['phase1_episodes']
+    phase2_end = Config.MAP_CURRICULUM['phase2_episodes']
+    
+    if training_episode <= phase1_end:
+        # Phase 1: Austin map only
         return random.choice(Config.MAP_CURRICULUM['phase1_maps'])
     
-    elif training_episode <= (Config.MAP_CURRICULUM['phase1_episodes'] + 
-                             Config.MAP_CURRICULUM['phase2_episodes']):
-        # Phase 2: Austin map only
-        return random.choice(Config.MAP_CURRICULUM['phase2_maps'])
-    
-    elif training_episode <= (Config.MAP_CURRICULUM['phase1_episodes'] + 
-                             Config.MAP_CURRICULUM['phase2_episodes'] + 
-                             Config.MAP_CURRICULUM['phase3_episodes']):
-        # Phase 3: Rotate across multiple maps every 10 episodes
-        phase3_start = Config.MAP_CURRICULUM['phase1_episodes'] + Config.MAP_CURRICULUM['phase2_episodes']
-        episodes_in_phase3 = training_episode - phase3_start
-        rotation_interval = Config.MAP_CURRICULUM['phase3_rotation_interval']
+    elif training_episode <= phase2_end:
+        # Phase 2: Rotate across maps every N episodes
+        phase2_start = phase1_end
+        episodes_in_phase2 = training_episode - phase2_start
+        rotation_interval = Config.MAP_CURRICULUM['phase2_rotation_interval']
         
-        map_index = (episodes_in_phase3 - 1) // rotation_interval
-        available_maps = Config.MAP_CURRICULUM['phase3_maps']
+        map_index = (episodes_in_phase2 - 1) // rotation_interval
+        available_maps = Config.MAP_CURRICULUM['phase2_maps']
         selected_map = available_maps[map_index % len(available_maps)]
         return selected_map
     
     else:
-        # Phase 4: Random sampling from all maps
-        return random.choice(Config.MAP_CURRICULUM['phase4_maps'])
+        # Phase 3: Random sampling from all maps
+        return random.choice(Config.MAP_CURRICULUM['phase3_maps'])
 
 
 def print_curriculum_info(training_episode, current_map):
     """Print information about the current curriculum phase."""
     phase1_end = Config.MAP_CURRICULUM['phase1_episodes']
-    phase2_end = phase1_end + Config.MAP_CURRICULUM['phase2_episodes']
-    phase3_end = phase2_end + Config.MAP_CURRICULUM['phase3_episodes']
+    phase2_end = Config.MAP_CURRICULUM['phase2_episodes'] 
     
     if training_episode <= phase1_end:
         phase = 1
         progress = f"{training_episode}/{phase1_end}"
-        phase_desc = "IMS Only"
+        phase_description = "Austin only"
     elif training_episode <= phase2_end:
         phase = 2
-        progress = f"{training_episode - phase1_end}/{Config.MAP_CURRICULUM['phase2_episodes']}"
-        phase_desc = "Austin Only"
-    elif training_episode <= phase3_end:
-        phase = 3
-        progress = f"{training_episode - phase2_end}/{Config.MAP_CURRICULUM['phase3_episodes']}"
-        phase_desc = "Rotation Every 10"
+        progress = f"{training_episode - phase1_end}/{phase2_end - phase1_end}"
+        phase_description = "Multi-map rotation"
     else:
-        phase = 4
-        progress = f"{training_episode - phase3_end}+"
-        phase_desc = "Random All Maps"
+        phase = 3
+        progress = f"{training_episode - phase2_end}+"
+        phase_description = "Random sampling"
     
-    print(f"\n\n  🗺️ Curriculum Phase {phase} ({progress}) - {phase_desc} - Map: {current_map}")
+    print(f"\n\n  🗺️ Curriculum Phase {phase} ({progress}) - {phase_description} - Map: {current_map}")
 
 
 def create_env_with_map(map_name):
@@ -147,7 +142,9 @@ def load_centerline_for_map(map_name):
         os.path.dirname(__file__),
         f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_centerline.csv'
     )
-    return pd.read_csv(centerline_path, header=0, sep=',')
+    # Skip the comment line and provide column names
+    return pd.read_csv(centerline_path, skiprows=1, sep=',', 
+                      names=['x_m', 'y_m', 'w_tr_right_m', 'w_tr_left_m'])
 
 
 def create_env():
@@ -167,350 +164,196 @@ def create_env():
 
 def get_state(obs, last_action=None):
     """
-    Extract and normalize state vector from observations
+    Extract and normalize state vector from observations including previous action
     LiDAR range: [0.259861, 30.040707] -> normalized to [0, 1]
-    State includes: LiDAR scan + velocity/dynamics information
+    State includes: LiDAR scan + velocity/dynamics + previous action for smoothness
     
-    Note: F1TENTH gym doesn't provide steering angle in observations,
-    so we track the last action's steering command instead.
+    Including previous action helps the network learn smooth control transitions.
     """
 
     # lidar
     scan = np.array(obs['scans'][0]).astype(np.float32)
-    MAX_LIDAR_RANGE = 30.0
-    MIN_LIDAR_RANGE = 0.0
+    MAX_LIDAR_RANGE = 30.040707
+    MIN_LIDAR_RANGE = 0.259861
 
     # Clip outliers and normalize to [0, 1] range
     scan = np.clip(scan, MIN_LIDAR_RANGE, MAX_LIDAR_RANGE)
     scan = (scan - MIN_LIDAR_RANGE) / (MAX_LIDAR_RANGE - MIN_LIDAR_RANGE)
 
     # velocity and dynamics
-    # Velocity (dynamic) - REMOVED vy (lateral velocity)
-    vx = obs.get('linear_vels_x', [0.0])[0] / 8.0  # Normalize by max speed (8 m/s)
+    vx = obs.get('linear_vels_x', [0.0])[0] / Config.MAX_SPEED  # Normalize by max speed
     yaw_rate = obs.get('ang_vels_z', [0.0])[0] / 3.0  # Normalize by reasonable max yaw rate
     
-    # Use last action's steering instead of poses_theta (which is heading, not steering)
-    if last_action is not None:
-        steering_angle = last_action[0] / 0.8  # Normalize by max steering [-0.8, 0.8] -> [-1, 1]
+    # Previous action components for smooth control
+    if last_action is not None and len(last_action) >= 2:
+        prev_steering = last_action[0] / 0.8  # Normalize by max steering [-0.8, 0.8] -> [-1, 1]
+        # Correctly map speed range [1.0, 8.0] -> [-1, 1]
+        prev_speed = 2.0 * (last_action[1] - 1.0) / (Config.MAX_SPEED - 1.0) - 1.0
     else:
-        steering_angle = 0.0  # Default when no previous action
+        prev_steering = 0.0  # Default when no previous action
+        prev_speed = 0.0     # Default speed command
 
-    # Combine all features (REMOVED vy)
+    # Combine all features including previous action
     state = np.concatenate([
-        scan,                    # LiDAR readings [0, 1]
-        [vx],                   # Forward velocity [-1, 1]
-        [yaw_rate],             # Yaw rate [-1, 1]
-        [steering_angle]        # Steering angle [-1, 1]
+        scan,                    # LiDAR readings [0, 1] - 1080 values
+        [vx],                   # Forward velocity [0, 1] - 1 value
+        [yaw_rate],             # Yaw rate [-1, 1] - 1 value  
+        [prev_steering],        # Previous steering [-1, 1] - 1 value
+        [prev_speed]            # Previous speed command [-1, 1] - 1 value
     ])
     
     return state.astype(np.float32)
 
 
-def compute_reward_enhanced(obs, action, done, max_speed=8.0, dt=0.01, prev_steering=None, heading_to_goal=0.0):
+def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, lap_count=0, current_action=None, prev_action=None):
     """
-    Enhanced reward for TD3 driving task.
-    Adds:
-      - Side LiDAR sectors for early turn awareness
-      - Heading alignment reward (relative goal)
-    Existing features kept:
-      - Forward progress
-      - Clearance (front sector)
-      - Steering + smoothness penalties
-      - Crash penalties
+    SAC-OPTIMIZED paper-style reward function with stability improvements.
+    
+    From the paper: "st denotes the progress along the centerline expressed
+    in Frenet coordinates. Progress along the centerline is used as an
+    effective proxy that provides denser feedback."
+    
+    Improvements for SAC stability:
+      - Reward clipping to prevent TD error spikes
+      - Adaptive steering smoothness penalty  
+      - Track-optimized velocity scaling for long straights + tight corners
+      - Higher crash penalty to discourage reckless behavior
+      
+    Reward range: [-5.0, 5.0] - bounded for SAC stability
     """
+    if done:
+        return -1.0, prev_progress, lap_count  # Higher crash penalty to discourage reckless behavior
+    
+    # Calculate current position along centerline
+    car_x = obs.get('poses_x', [0.0])[0]
+    car_y = obs.get('poses_y', [0.0])[0]
+    
+    distances = np.sqrt((centerline['x_m'] - car_x)**2 + (centerline['y_m'] - car_y)**2)
+    closest_idx = np.argmin(distances)
+    centerline_len = len(centerline)
+    
+    # Base progress from start position
+    progress_from_start = (closest_idx - start_idx) % centerline_len
+    base_progress = progress_from_start / centerline_len
+    
+    # Add completed laps to get continuous progress
+    current_progress = base_progress + lap_count
+    
+    # Calculate progress delta for reward
+    progress_delta = current_progress - prev_progress
+    
+    # Detect lap completion (progress went from ~1.0 back to ~0.0)
+    new_lap_count = lap_count
+    if prev_progress > 0.9 and base_progress < 0.1 and progress_delta < -0.5:
+        new_lap_count += 1
+        current_progress = base_progress + new_lap_count
+        progress_delta = current_progress - prev_progress  # Recalculate with new lap
+    
+    # Handle backwards movement (but not lap completion)
+    elif progress_delta > 0.5:  # Going backwards significantly
+        progress_delta -= 1.0
+    elif progress_delta < -0.5 and new_lap_count == lap_count:  # Large backward jump (not lap completion)
+        progress_delta += 1.0
+    
+    # Core progress reward with track-optimized velocity scaling
+    # Austin/F1TENTH tracks: long straights (5-6 m/s optimal) + tight corners (1-3 m/s)
+    vx = obs['linear_vels_x'][0] / Config.MAX_SPEED
+    vx = np.clip(vx, 0.0, 1.0)
+    velocity_scaling = 1.0 - 0.1 * max(0, (vx - 0.85))**2  # Penalty only above 85% max speed (5.1 m/s)
+    reward = progress_delta * 100.0 * velocity_scaling
+    
+    # Optional lateral offset penalty to encourage staying near racing line
+    lateral_distance = np.min(distances)  # Distance to closest centerline point
 
-    # --- Forward velocity ---
-    vx = obs.get('linear_vels_x', [0.0])[0]
-    vx_norm = np.clip(vx / max_speed, 0.0, 1.0)  # [0,1]
+    # Centerline adherence incentive (for 2.2m-wide track)
+    track_half_width = 1.1
+    normalized_offset = lateral_distance / track_half_width  # 0 = center, 1 = track edge
 
-    # --- LiDAR clearance ---
-    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
-    n = len(scan)
-    mid = n // 2
+    # Gaussian bonus for staying near center (peaks at center, fades by 0.5m)
+    centerline_bonus = np.exp(- (normalized_offset / 0.45) ** 2)  # 0.45 ~ 0.5m stddev
+    reward *= (0.8 + 0.2 * centerline_bonus)  # scales progress reward smoothly
 
-    # Front sector (20%)
-    sector_front = scan[mid - n//10 : mid + n//10]
-    front_min = float(np.min(sector_front))
-    front_median = float(np.median(sector_front))
-    front_mean = float(np.mean(sector_front))
-    clearance_front = 0.3*front_min + 0.4*front_median + 0.3*front_mean
-    clearance_front_norm = np.tanh(clearance_front / 5.0)
+    # Extra penalty if nearing edge (>80% of half-width)
+    if normalized_offset > 0.8:
+        excess = normalized_offset - 0.8
+        reward -= 0.8 * (excess ** 2)
 
-    # Side sectors (±45° from front) for wide-map turn awareness
-    side_range = n // 8  # ~45° on each side
-    sector_left = scan[mid - n//8 : mid - n//10]
-    sector_right = scan[mid + n//10 : mid + n//8]
-    left_min = float(np.min(sector_left))
-    right_min = float(np.min(sector_right))
-    side_clearance = np.tanh(min(left_min, right_min) / 5.0)  # [0,1]
+    
+    # Adaptive steering smoothness penalty
+    smoothness_penalty = compute_steering_smoothness_reward(current_action, prev_action)
+    reward += smoothness_penalty
+    
+    reward = np.clip(reward, -5.0, 5.0)
+    
+    return float(reward), current_progress, new_lap_count
 
-    # --- Steering penalty ---
-    steering = float(action[0])
-    steering_pen = abs(steering) / 1.0  # [0,1]
+def compute_steering_smoothness_reward(current_action, prev_action):
+    """
+    Adaptive steering smoothness penalty for SAC stability.
+    Stronger penalty for large steering changes.
+    """
+    if current_action is None or prev_action is None:
+        return 0.0
 
-    # --- Smoothness penalty ---
-    if prev_steering is not None:
-        delta_steer = steering - prev_steering
-        smooth_pen = abs(delta_steer) / 1.0
+    # Steering difference between timesteps
+    delta_steer = abs(current_action[0] - prev_action[0])  # Use absolute value
+    
+    # Adaptive penalty - stronger for large changes
+    if delta_steer < 0.3:
+        smoothness_penalty = -0.05 * (delta_steer ** 2)  # Small penalty for minor changes
     else:
-        smooth_pen = 0.0
-
-    # --- Heading alignment reward ---
-    # heading_to_goal = angle to next waypoint (radians)
-    # reward = 1.0 when facing goal, 0.0 when 90° off
-    heading_reward = np.cos(heading_to_goal)  # [-1,1] -> clamp below
-    heading_reward = np.clip(heading_reward, 0.0, 1.0)
-
-    # --- Combine terms ---
-    reward = (
-        0.6 * vx_norm +              # forward progress
-        0.25 * clearance_front_norm +# front clearance
-        0.15 * side_clearance +      # side clearance for wide maps
-        0.2 * heading_reward -        # heading toward goal
-        0.2 * steering_pen -          # sharp steering penalty
-        0.2 * smooth_pen              # jerk penalty
-    )
-
-    # --- Crash penalty ---
-    if done and front_min < 0.5:
-        reward -= 5.0
-        speed_crash_penalty = 2.0 * vx_norm
-        reward -= speed_crash_penalty
-
-    # --- Early warning for close obstacles ---
-    if front_min < 1.0:
-        risk_penalty = 0.3 * (1.0 - front_min)
-        reward -= risk_penalty
-
-    # --- Bound reward ---
-    reward = float(np.clip(reward, -10.0, 1.0))
-
-    return reward, steering
-
-def compute_reward_enhanced2(obs, action, done,
-                            max_speed=8.0, dt=0.01,
-                            prev_steering=None, heading_to_goal=0.0):
-    """
-    Enhanced reward with LiDAR smoothing (via np.convolve)
-    and expanded side sectors for better turn anticipation.
-    """
-
-    # --- Forward velocity ---
-    vx = obs.get('linear_vels_x', [0.0])[0]
-    vx_norm = np.clip(vx / max_speed, 0.0, 1.0)
-
-    # --- LiDAR preprocessing ---
-    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
-    if len(scan) == 0:
-        return -1.0, 0.0  # safety fallback
-
-    # Smooth LiDAR using 1D convolution (simple moving average)
-    kernel_size = 5  # smoothing window (tune 3–7)
-    kernel = np.ones(kernel_size) / kernel_size
-    scan_smooth = np.convolve(scan, kernel, mode='same')
-
-    n = len(scan_smooth)
-    mid = n // 2
-
-    # --- Front sector (20%) --- with safety checks
-    sector_front = scan_smooth[mid - n//10 : mid + n//10]
-    if len(sector_front) > 0:
-        front_min = float(np.min(sector_front))
-        front_median = float(np.median(sector_front))
-        front_mean = float(np.mean(sector_front))
-        clearance_front = 0.3*front_min + 0.4*front_median + 0.3*front_mean
-    else:
-        clearance_front = 1.0  # Default safe value
-    clearance_front_norm = np.tanh(clearance_front / 5.0)
-
-    # --- Expanded side sectors (~30° each side) --- with safety checks
-    sector_left  = scan_smooth[mid - n//6 : mid - n//10]
-    sector_right = scan_smooth[mid + n//10 : mid + n//6]
-
-    left_min = float(np.min(sector_left)) if len(sector_left) > 0 else 1.0
-    right_min = float(np.min(sector_right)) if len(sector_right) > 0 else 1.0
-    side_clearance = np.tanh(min(left_min, right_min) / 5.0)
-
-    # --- Steering + smoothness penalties ---
-    steering = float(action[0])
-    steering_pen = abs(steering)
-    smooth_pen = abs(steering - prev_steering) if prev_steering is not None else 0.0
-
-    # --- Heading alignment reward ---
-    heading_reward = np.clip(np.cos(heading_to_goal), 0.0, 1.0)
-
-    # --- Combine ---
-    reward = (
-        0.6 * vx_norm +
-        0.25 * clearance_front_norm +
-        0.15 * side_clearance +
-        0.2  * heading_reward -
-        0.2  * steering_pen -
-        0.2  * smooth_pen
-    )
-
-    # --- Crash penalty ---
-    if done and front_min < 0.5:
-        reward -= (5.0 + 2.0 * vx_norm)
-
-    # --- Risk penalty for close obstacles ---
-    if front_min < 1.0:
-        reward -= 0.3 * (1.0 - front_min)
-
-    # --- Clip reward range ---
-    reward = float(np.clip(reward, -10.0, 1.0))
-
-    return reward, steering
-
-
-def compute_reward_openmap(obs, action, done,
-                           max_speed=8.0, dt=0.01,
-                           prev_steering=None):
-    """
-    Simplified reward function optimized for large, open maps with long straights.
-    Focus: High-speed driving with balanced front/side awareness.
-    """
-    vx = obs.get('linear_vels_x', [0.0])[0]
-    vx_norm = np.clip(vx / max_speed, 0.0, 1.0)
-
-    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
-    if len(scan) == 0:
-        return -1.0, 0.0
-
-    # Light LiDAR smoothing for noise reduction
-    kernel = np.ones(3) / 3  # Reduced kernel size for better responsiveness
-    scan_smooth = np.convolve(scan, kernel, mode='same')
-
-    n = len(scan_smooth)
-    mid = n // 2
-
-    # CORRECTED: Front 20% each side = ±36° (72° total), then turn detection
-    # Front: ±36° (20% each side of LiDAR, good coverage for aggressive speed)
-    sector_front = scan_smooth[mid - n//5 : mid + n//5]
-    # Sides: ±36° to ±54° (for early turn detection beyond speed sector)
-    sector_side_left  = scan_smooth[max(0, mid - n//3) : mid - n//5]
-    sector_side_right = scan_smooth[mid + n//5 : min(n, mid + n//3)]
-
-    # Safety checks with defaults
-    front_min = float(np.min(sector_front)) if len(sector_front) > 0 else 5.0
-    side_left_min = float(np.min(sector_side_left)) if len(sector_side_left) > 0 else 5.0
-    side_right_min = float(np.min(sector_side_right)) if len(sector_side_right) > 0 else 5.0
-
-    # REVERTED: Focus on narrow front clearance for aggressive speed
-    clearance_front = np.tanh(front_min / 8.0)  # More tolerant for narrow front sector
+        smoothness_penalty = -0.1 * (delta_steer ** 2)   # Larger penalty for jerky steering
     
-    # Side sectors only for turn detection - detect upcoming narrow sections
-    turn_warning = 0.0
-    if min(side_left_min, side_right_min) < 3.0:  # Detect turns/narrow sections early
-        turn_warning = 0.1 * (3.0 - min(side_left_min, side_right_min)) / 3.0
+    return smoothness_penalty
 
-    # Control penalties - minimal for open maps
-    steering = float(action[0])
-    steering_pen = abs(steering) * 0.6  # Reduced penalty for dynamic driving
-    smooth_pen = abs(steering - prev_steering) if prev_steering is not None else 0.0
-
-    # Aggressive speed reward - the key to good performance
-    speed_base = np.tanh(2.0 * vx_norm)  # Very strong speed incentive
-    speed_bonus = 0.15 * (vx_norm ** 2)  # Extra bonus for very high speeds (7-8 m/s)
-    speed_term = speed_base + speed_bonus
-
-    # SIMPLIFIED reward - focus on speed with minimal penalties
-    reward = (
-        0.9 * speed_term +          # MAXIMUM speed emphasis
-        0.15 * clearance_front +    # Minimal front clearance check (narrow sector)
-        0.03 -                      # Small alive bonus
-        0.08 * steering_pen -       # Minimal steering penalty
-        0.05 * smooth_pen -         # Minimal smoothness penalty  
-        turn_warning                # Early turn detection penalty
-    )
-
-    # Crash penalty
-    if done and front_min < 0.5:
-        reward -= (5.0 + 2.0 * vx_norm)
-
-    # Progressive risk shaping - NEW: Gradual penalties for approaching obstacles
-    if front_min < 2.0:
-        risk_penalty = 0.1 * (2.0 - front_min) / 2.0  # Linear penalty from 0 to 0.1
-        reward -= risk_penalty
-
-    # Clip and return
-    reward = float(np.clip(reward, -10.0, 1.2))  # Slightly higher max for speed bonuses
-    return reward, steering
-
-def compute_reward_normalized(prev_obs, obs, action, done, max_speed=8.0, dt=0.01, prev_steering=None):
+def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, current_progress, lap_count=0,
+                        min_lap_distance=None, return_threshold=None, min_progress=None):
     """
-    Normalized reward for TD3 driving task.
-    Key features:
-      - Forward progress (normalized by max_speed)
-      - Clearance (from LiDAR, normalized and squashed)
-      - Small steering + smoothness penalties
-      - Bounded crash penalty
+    IMPROVED lap completion logic that works with continuous progress tracking.
     
-    FIXED: No longer modifies obs - uses prev_steering parameter instead
+    Args:
+        car_x, car_y: Current car position
+        start_x, start_y: Original spawn position 
+        cumulative_distance: Total distance traveled since spawn
+        current_progress: Current progress (can be >1.0 with continuous tracking)
+        lap_count: Number of completed laps from progress tracker
+        min_lap_distance: Minimum distance to travel (None = use config)
+        return_threshold: Maximum distance from start position (None = use config)
+        min_progress: Minimum track progress required (None = use config)
+    
+    Returns:
+        bool: True if lap completed
     """
-
-    # --- Forward velocity ---
-    vx = obs.get('linear_vels_x', [0.0])[0]
-    vx_norm = np.clip(vx / max_speed, 0.0, 1.0)  # [0,1]
-
-    # --- LiDAR clearance - FIXED: Wider sector and smoothing ---
-    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
-    n = len(scan)
-    mid = n // 2
-    # FIXED: Widen from 10% to 20% front sector for less noise sensitivity
-    sector = scan[mid - n//10 : mid + n//10]  # 20% front (was 10%)
-    front_min = float(np.min(sector))
-    front_mean = float(np.mean(sector))
-    # FIXED: Use median for better noise robustness
-    front_median = float(np.median(sector))
-
-    # FIXED: Blend min, median, and mean for smoother clearance metric
-    clearance = 0.3 * front_min + 0.4 * front_median + 0.3 * front_mean
-    clearance_norm = np.tanh(clearance / 5.0)  # smooth [0,1)
-
-    # --- Steering penalty (normalized) ---
-    steering = float(action[0])
-    steering_pen = abs(steering) / 1.0  # ~[0,1]
-
-    # --- Smoothness penalty (delta steering) - FIXED: Use parameter instead of obs corruption ---
-    if prev_steering is not None:
-        delta_steer = steering - prev_steering
-        smooth_pen = abs(delta_steer) / 1.0
-    else:
-        smooth_pen = 0.0
-
-    # --- Combine terms ---
-    reward = (
-        0.6 * vx_norm +               # forward progress
-        0.3 * clearance_norm -        # keep distance
-        0.2 * steering_pen -          # penalize sharp steering
-        0.3 * smooth_pen              # penalize jerks
-    )
-
-    # --- Crash penalty (bounded) ---
-    if done and front_min < 0.5:
-        reward -= 5.0  # FIXED: Increased from 1.0 to 5.0 for stronger discouragement
+    # Use config defaults if not specified
+    if min_lap_distance is None:
+        min_lap_distance = Config.LAP_COMPLETION['min_lap_distance']
+    if return_threshold is None:
+        return_threshold = Config.LAP_COMPLETION['return_threshold']  
+    if min_progress is None:
+        min_progress = Config.LAP_COMPLETION['min_progress']
     
-    # --- Early warning penalties for risky behavior ---
-    if front_min < 1.0:
-        risk_penalty = 0.3 * (1.0 - front_min)  # Progressive penalty as clearance decreases
-        reward -= risk_penalty
+    # SIMPLE: If progress tracker detected a completed lap, that's sufficient!
+    if lap_count >= 1:
+        return True
     
-    # --- Speed-based crash penalty (riskier at high speed) ---
-    if done and front_min < 0.5:
-        speed_crash_penalty = 2.0 * vx_norm  # Additional penalty based on speed
-        reward -= speed_crash_penalty
-
-    # --- Bound reward to [-10,1] to allow stronger penalties ---
-    reward = float(np.clip(reward, -10.0, 1.0))
-
-    # FIXED: Return steering value for next iteration instead of corrupting obs
-    return reward, steering
-
+    # Fallback: Original criteria for when progress tracker hasn't detected lap yet
+    distance_from_start = np.sqrt((car_x - start_x)**2 + (car_y - start_y)**2)
+    
+    # Use base progress (without lap count) for traditional check
+    base_progress = current_progress - lap_count if current_progress >= 1.0 else current_progress
+    
+    # All criteria must be met for lap completion
+    distance_criterion = cumulative_distance >= min_lap_distance
+    progress_criterion = base_progress >= min_progress
+    position_criterion = distance_from_start <= return_threshold
+    
+    lap_completed = distance_criterion and progress_criterion and position_criterion
+    
+    return lap_completed
 
 # ----- Sticky exploration settings (REFINED FOR STABILITY) -----
 EXPL_STEER_RANGE = 0.6         # Reduced from 0.8 for smoother exploration
-EXPL_SPEED_MIN, EXPL_SPEED_MAX = 1.0, 8.0  # Extended racing speed range for higher performance
+EXPL_SPEED_MIN, EXPL_SPEED_MAX = 1.0, Config.MAX_SPEED  # Use updated max speed (8.0)
 EXPL_HOLD_STEER_STEPS = 8       # Reduced hold time for faster adaptation
 EXPL_HOLD_SPEED_STEPS = 10      # Longer speed hold for steadier learning
 EXPL_SMOOTH_ALPHA = 0.9         # Higher smoothing for less noise
@@ -520,7 +363,7 @@ def sticky_exploration(prev_action, counters):
     if counters is None:
         counters = {'steer': 0, 'speed': 0}
     if prev_action is None:
-        prev_action = np.array([0.0, 4.0], dtype=np.float32)  # Updated default speed (mid-range for 8 m/s)
+        prev_action = np.array([0.0, 2.5], dtype=np.float32)  # Updated default speed (mid-range)
 
     # Decide steering
     if counters['steer'] <= 0:
@@ -557,7 +400,7 @@ def sticky_exploration(prev_action, counters):
 
     # Clip to action bounds
     action[0] = np.clip(action[0], -0.8, 0.8)   # Steering: [-0.8, 0.8] (reduced from ±1.0)
-    action[1] = np.clip(action[1],  1.0, 8.0)   # Speed: [1.0, 8.0] m/s
+    action[1] = np.clip(action[1],  1.0, Config.MAX_SPEED)   # Speed: [1.0, 8.0] m/s
 
     return action, counters
 
@@ -577,8 +420,8 @@ def main():
     
     print(f"State dim: {state_dim}, Action dim: {action_dim}")
     
-    # Initialize SAC agent
-    agent = SAC(state_dim, action_dim, max_action, training_device=device, log_dir="./data/logs", use_prioritized=False)
+    # Initialize agent with prioritized replay
+    agent = SAC(state_dim, action_dim, max_action, training_device=device, use_prioritized=False)
     
     # Initialize the replay buffer after agent creation
     agent.init_replay_buffer(state_dim, action_dim)
@@ -592,8 +435,8 @@ def main():
     # For backward compatibility, keep buffer reference
     buffer = agent.replay_buffer
 
-    learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=25)
-    simple_rewards = SimpleRewardMonitor(plot_interval=15, save_interval=30, save_path="./data/plots/raw_rewards_sac.png")
+    learning_curve = LearningCurveMonitor(plot_interval=10, save_interval=25, save_path="./data/plots/learning_curve.png")
+    simple_rewards = SimpleRewardMonitor(plot_interval=15, save_interval=30, save_path="./data/plots/raw_rewards.png")
     
     # ===== NEW: SAFEGUARD SYSTEM =====
     def save_checkpoint(agent, episode, reward, filepath):
@@ -628,34 +471,70 @@ def main():
     def evaluate_policy(agent, env, centerline, episodes=3):
         """Deterministic evaluation without exploration noise"""
         total_reward = 0
+        laps_completed = 0
+        
         for _ in range(episodes):
-            obs = reset_env_random_centerline(env, centerline)
+            obs = reset_env_start_centerline(env, centerline)  # Start at beginning for consistent evaluation
             state = get_state(obs)
             episode_reward = 0
-            prev_steering = None  # Track steering for smoothness penalty
             
-            for step in range(1000):  # Max steps per episode
+            # Track starting position for relative progress
+            car_x_start = obs.get('poses_x', [0.0])[0]
+            car_y_start = obs.get('poses_y', [0.0])[0]
+            distances_start = np.sqrt((centerline['x_m'] - car_x_start)**2 + (centerline['y_m'] - car_y_start)**2)
+            start_idx = np.argmin(distances_start)
+            
+            prev_progress_eval = 0.0
+            lap_count_eval = 0  # Track completed laps for evaluation
+            lap_completed_eval = False
+            prev_action_eval = None  # Track previous action for smoothness
+            
+            # Lap completion tracking for evaluation (NEW SYSTEM)
+            prev_x_eval, prev_y_eval = None, None
+            cumulative_distance_eval = 0.0
+            
+            for step in range(3000):  # Enough steps for lap completion
                 # NO NOISE - deterministic policy
                 action = agent.actor(torch.FloatTensor(state).unsqueeze(0).to(agent.device)).cpu().data.numpy().flatten()
-                action = np.clip(action, [-0.8, 1.0], [0.8, 8.0])
+                action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
                 
                 control_inputs = np.array([[action[0], action[1]]])
                 next_obs, _, done, truncated, _ = env.step(control_inputs)
                 next_state = get_state(next_obs, last_action=action)
 
-                reward, current_steering = compute_reward_normalized(obs, next_obs, action, done or truncated, prev_steering=prev_steering)
-                prev_steering = current_steering  # Update for next iteration
+                # Use paper-style reward function
+                reward, current_progress_eval, lap_count_eval = compute_reward_paper_style(next_obs, done or truncated, centerline, prev_progress_eval, start_idx, lap_count_eval, action, prev_action_eval)
+                # Still need position tracking for evaluation
+                car_x_eval = next_obs.get('poses_x', [0.0])[0]
+                car_y_eval = next_obs.get('poses_y', [0.0])[0]
+                if prev_x_eval is not None and prev_y_eval is not None:
+                    distance_traveled = np.sqrt((car_x_eval - prev_x_eval)**2 + (car_y_eval - prev_y_eval)**2)
+                    cumulative_distance_eval += distance_traveled
+                
+                # Check for lap completion (IMPROVED: position + distance + progress based)
+                if not lap_completed_eval:
+                    lap_completed_eval = check_lap_completion(car_x_eval, car_y_eval, car_x_start, car_y_start, 
+                                                            cumulative_distance_eval, current_progress_eval, lap_count_eval)
+                    if lap_completed_eval:
+                        laps_completed += 1
+                
+                # Update tracking variables
+                prev_progress_eval = current_progress_eval
+                prev_x_eval, prev_y_eval = car_x_eval, car_y_eval
+                prev_action_eval = action  # Track action for next iteration smoothness
                 episode_reward += reward
                 
-                if done or truncated:
+                if done or truncated or lap_completed_eval:
                     break
                     
                 obs = next_obs
                 state = next_state
                 
             total_reward += episode_reward
-            
-        return total_reward / episodes
+        
+        avg_reward = total_reward / episodes
+        print(f"  📊 Evaluation: {laps_completed}/{episodes} laps completed")
+        return avg_reward
     
     # Safeguard variables
     best_reward = -float('inf')
@@ -684,7 +563,7 @@ def main():
         # Map curriculum logic (only after exploration warmup)
         if total_steps >= Config.START_TIMESTEPS:
             training_episode += 1
-            new_map = get_current_map(training_episode)
+            new_map = select_map_for_episode(training_episode)
             
             # Switch environment if map changed
             if new_map != current_map:
@@ -697,20 +576,29 @@ def main():
             print_curriculum_info(training_episode, current_map)
         else:
             # During exploration warmup, use default map
-            centerline_path = os.path.join(
-                os.path.dirname(__file__),
-                f'../f1tenth_gym/gym/f110_gym/envs/maps/{Config.MAP_NAME}/{Config.MAP_NAME}_centerline.csv'
-            )
-            centerline = pd.read_csv(centerline_path, header=0, sep=',')
+            centerline = load_centerline_for_map(Config.MAP_NAME)
 
+        # Reset using random centerline position for better learning diversity
         obs = reset_env_random_centerline(current_env, centerline)
+        
+        # Track starting position for relative progress calculation
+        car_x_start = obs.get('poses_x', [0.0])[0]
+        car_y_start = obs.get('poses_y', [0.0])[0]
+        distances_start = np.sqrt((centerline['x_m'] - car_x_start)**2 + (centerline['y_m'] - car_y_start)**2)
+        start_idx = np.argmin(distances_start)  # Remember where we started
 
         state = get_state(obs)  # No last action at start
         done = False
         last_action = None  # Track last action for state normalization
         
-        # FIXED: Reset steering state for each episode
-        prev_steering = None
+        # Progress tracking variables
+        prev_progress = 0.0  # Start at beginning of track
+        lap_count = 0  # Track completed laps for continuous progress
+        lap_completed = False
+        
+        # Lap completion tracking variables (NEW SYSTEM)
+        prev_x, prev_y = None, None  # Previous position for distance calculation
+        cumulative_distance = 0.0  # Total distance traveled since spawn
         
         print(f"Episode {episode}")
         # Per-episode exploration/policy smoothing state
@@ -720,22 +608,36 @@ def main():
         safety_msg_count = 0  # Reset safety message counter per episode
         exploration_just_ended = False  # Track if exploration just ended this episode
         
-        # training loop
-        while not done and episode_steps < 4000: 
+        # training loop - end when lap completed or crashed
+        max_steps = 2000 if total_steps < Config.START_TIMESTEPS else 5000  # More steps for lap completion
+        while not done and not lap_completed: 
             
-            # Check if exploration just ended and reset car to starting position
+            # Check if exploration just ended and reset car to random position for diverse learning
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
-                print(f"  🔄 Resetting car to starting position...")
+                print(f"  🔄 Resetting car to random position for diverse learning...")
                 
                 obs = reset_env_random_centerline(current_env, centerline)
+                
+                # Track new starting position for relative progress calculation
+                car_x_start = obs.get('poses_x', [0.0])[0]
+                car_y_start = obs.get('poses_y', [0.0])[0]
+                distances_start = np.sqrt((centerline['x_m'] - car_x_start)**2 + (centerline['y_m'] - car_y_start)**2)
+                start_idx = np.argmin(distances_start)
 
                 # Reset and get new state without last action
                 state = get_state(obs)
                 last_action = None
-                prev_steering = None  
+                prev_progress = 0.0  # Reset progress tracking (now relative to new start)
+                lap_count = 0  # Reset lap count for new episode start
+                lap_completed = False
+                
+                # Reset lap completion tracking variables (NEW SYSTEM)
+                prev_x, prev_y = None, None  # Reset previous position
+                cumulative_distance = 0.0  # Reset distance counter
+                
                 exploration_just_ended = True
                 episode_steps = 0  
-                print(f"  ✅ Car reset to starting position for SAC policy training")
+                print(f"  ✅ Car reset to random position for SAC policy training")
             
             # Choose action
             if total_steps < Config.START_TIMESTEPS:
@@ -745,10 +647,10 @@ def main():
                 if episode_steps % 50 == 0:
                     print(f"  Step {episode_steps}: Exploration (sticky) steer={action[0]:.2f}, speed={action[1]:.2f}")
             else:
-                action = agent.select_action(state)
+                action = agent.select_action(state, step=total_steps, max_steps=Config.MAX_STEPS)
                 
                 action[0] = np.clip(action[0], -0.8, 0.8)   # Matches actor scaling
-                action[1] = np.clip(action[1], 1.0, 8.0)   # Speed bounds
+                action[1] = np.clip(action[1], 1.0, Config.MAX_SPEED)   # Speed bounds
 
                 if episode_steps % 100 == 0:
                     print(f"  Step {episode_steps}: Policy steer={action[0]:.2f}, speed={action[1]:.2f}")
@@ -757,11 +659,31 @@ def main():
             action_2d = action.reshape(1, -1)
             next_obs, reward, terminated, truncated, info = current_env.step(action_2d)
             done = terminated or truncated
-            
-            # Compute reward with proper steering state management - FIXED: Handle new return format
-            reward, current_steering = compute_reward_enhanced2(next_obs, action, done, prev_steering=prev_steering)
-            prev_steering = current_steering  # Update for next iteration
 
+            reward, current_progress, lap_count = compute_reward_paper_style(next_obs, done, centerline, prev_progress, start_idx, lap_count, action, last_action)
+            # Still need position tracking for lap completion
+            car_x = next_obs.get('poses_x', [0.0])[0]
+            car_y = next_obs.get('poses_y', [0.0])[0]
+            if prev_x is not None and prev_y is not None:
+                distance_traveled = np.sqrt((car_x - prev_x)**2 + (car_y - prev_y)**2)
+                cumulative_distance += distance_traveled
+            
+            # Check for lap completion (IMPROVED: position + distance + progress based)
+            if not lap_completed:
+                lap_completed = check_lap_completion(car_x, car_y, car_x_start, car_y_start, 
+                                                   cumulative_distance, current_progress, lap_count)
+                if lap_completed:
+                    print(f"  🏁 LAP COMPLETED at step {episode_steps}! Distance: {cumulative_distance:.1f}m, Progress: {current_progress:.1%}")
+                
+                # Debug info every 1000 steps to monitor progress
+                if episode_steps > 0 and episode_steps % 1000 == 0:
+                    distance_from_start = np.sqrt((car_x - car_x_start)**2 + (car_y - car_y_start)**2)
+                    print(f"  📊 Step {episode_steps}: Progress {current_progress:.1%}, Distance {cumulative_distance:.0f}m, From start {distance_from_start:.1f}m")
+            
+            # Update tracking variables
+            prev_progress = current_progress
+            prev_x, prev_y = car_x, car_y  # Update position for next iteration
+            
             # transitions (FIXED FOR BIAS)
             next_state = get_state(next_obs, last_action=action)
 
@@ -796,13 +718,15 @@ def main():
         episode_rewards.append(episode_reward)
         avg_reward = np.mean(episode_rewards[-10:])  # Last 10 episodes average
         
-        # TensorBoard logging (x-axis will show episode numbers)
-        writer.add_scalar('Training/Episode_Reward', episode_reward, episode)
-        writer.add_scalar('Training/Average_Reward', avg_reward, episode)
-        writer.add_scalar('Training/Episode_Length', episode_steps, episode)
+        # TensorBoard logging
+        writer.add_scalar('Episode/Reward', episode_reward, episode)
+        writer.add_scalar('Episode/Average_Reward_10', avg_reward, episode)
+        writer.add_scalar('Episode/Steps', episode_steps, episode)
         if total_steps >= Config.START_TIMESTEPS:
-            writer.add_scalar('Curriculum/Training_Episode', training_episode, episode)
-            writer.add_scalar('Curriculum/Current_Map', hash(current_map) % 100, episode)
+            writer.add_scalar('Training/Episode', training_episode, episode)
+            writer.add_scalar('Training/Map', hash(current_map) % 100, episode)  # Simple map encoding
+            writer.add_scalar('Training/Progress', prev_progress, episode)
+            writer.add_scalar('Training/Lap_Completed', 1.0 if lap_completed else 0.0, episode)
         
         # Update learning curve monitor with episode and episode_reward
         learning_curve.add(episode, episode_reward)
@@ -811,32 +735,15 @@ def main():
         print(f"Episode {episode} finished:")
         if total_steps >= Config.START_TIMESTEPS:
             print(f"  Training Episode: {training_episode} | Map: {current_map}")
+            if lap_completed:
+                print(f"  🏁 LAP COMPLETED! Progress: {prev_progress:.3f}")
+            else:
+                print(f"  ❌ Lap not completed. Progress: {prev_progress:.3f} ({prev_progress*100:.1f}%)")
         print(f"  Reward: {episode_reward:.1f}")
         print(f"  Avg (last 10): {avg_reward:.1f}")
         print(f"  Steps: {episode_steps}")
         print(f"  Avg reward per step {(episode_reward/episode_steps):.4f}")
         print(f"  Total steps: {total_steps}")
-
-        # ===== DIAGNOSTIC LOGGING FOR COLLAPSE DETECTION =====
-        if episode % 10 == 0 and episode > 50:
-            # Action statistics for the last episode
-            if 'episode_actions' in locals():
-                actions_array = np.array(episode_actions)
-                steering_std = np.std(actions_array[:, 0])
-                speed_mean = np.mean(actions_array[:, 1])
-                print(f"  🔍 Action Stats - Steering σ: {steering_std:.3f}, Speed μ: {speed_mean:.2f}")
-                
-                # Detect potential collapse indicators
-                if steering_std > 0.7:  # High steering variance
-                    print(f"  ⚠️ High steering variance detected: {steering_std:.3f}")
-                if speed_mean < 2.0:  # Very low speeds
-                    print(f"  ⚠️ Low speed behavior detected: {speed_mean:.2f}")
-                    
-        # Track reward components for analysis
-        if hasattr(agent, 'last_critic_loss') and episode % 25 == 0:
-            print(f"  🎯 Training - Critic Loss: {agent.last_critic_loss:.4f}")
-            if agent.last_critic_loss > 5.0:
-                print(f"  🚨 High TD error - potential collapse warning!")
 
         if total_steps < Config.START_TIMESTEPS:
             progress = total_steps / Config.START_TIMESTEPS * 100
@@ -849,38 +756,27 @@ def main():
         # 1. CHECKPOINT ON PEAKS
         if episode_reward > best_reward:
             best_reward = episode_reward
-            save_checkpoint(agent, episode, episode_reward, "./models/best_checkpoint.pth")
-        
+            save_checkpoint(agent, episode, episode_reward, "./data/models/best_checkpoint.pth")
+
         # 2. REGULAR CHECKPOINTS
-        if episode % 50 == 0 and episode > 200:
-            save_checkpoint(agent, episode, episode_reward, f"./models/checkpoint_ep_{episode}.pth")
-        
+        if episode % 50 == 0 and episode > 250:
+            save_checkpoint(agent, episode, episode_reward, f"./data/models/checkpoint_ep_{episode}.pth")
+
         # 3. DETERMINISTIC EVALUATION EVERY 50 EPISODES
         if episode % 25 == 0 and episode > 250:
             eval_reward = evaluate_policy(agent, current_env, centerline)
-            print(f"🎯 Deterministic Eval Reward: {eval_reward:.1f} (best: {best_eval_reward:.1f})")
+            best_display = "N/A" if best_eval_reward == -float('inf') else f"{best_eval_reward:.1f}"
+            print(f"🎯 Deterministic Eval Reward: {eval_reward:.1f} (best: {best_display})")
             
-            # Check for collapse
-            if eval_reward < best_eval_reward * 0.3 and best_eval_reward > 1000:
-                collapse_counter += 1
-                print(f"🚨 POLICY COLLAPSE DETECTED! ({collapse_counter}/3)")
-                
-                if collapse_counter >= 3:
-                    print("💀 Severe collapse detected - restoring best checkpoint!")
-                    load_checkpoint(agent, "./models/best_checkpoint.pth")
-                    collapse_counter = 0
-                    exploration_noise *= 0.5  # Reduce noise after restore
-            else:
-                collapse_counter = 0
-                if eval_reward > best_eval_reward:
+            if eval_reward > best_eval_reward:
                     best_eval_reward = eval_reward
-                    save_checkpoint(agent, episode, eval_reward, "./models/best_eval_checkpoint.pth")
+                    save_checkpoint(agent, episode, eval_reward, "./data/models/best_eval_checkpoint.pth")
             
             last_eval_reward = eval_reward
 
     # Training finished
     print(f"\nTraining completed after {total_steps} steps!")
-    agent.save("./models/sac_final")
+    agent.save("./data/models/sac_final")
     learning_curve.save()
     learning_curve.close()
     simple_rewards.save()

@@ -1,27 +1,25 @@
 class Config:
     ENV_NAME = "f110-v0"
     MAP_NAME = "Austin"  # Default/starting map
-    MAX_EPISODES = 1500
+    MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
+    MAX_SPEED = 8.0  # Reduced from 10.0 to 8.0 for better cornering control
+    
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
-        # Phase 1: IMS map only
-        #'phase1_episodes': 200,  # Episodes 1-200 (200 episodes total)
-        #'phase1_maps': ["IMS"],
-        
-        # Phase 2: Austin map only
-        'phase1_episodes': 300,  # Episodes 201-400 (200 episodes total)
+        # Phase 1: Austin map only
+        'phase1_episodes': 300,  # Episodes 1-300 (300 episodes total)
         'phase1_maps': ["Austin"],
-        'phase1_rotation_interval': 200,  # Single map for entire phase
+        'phase1_rotation_interval': 300,  # Single map for entire phase
         
-        # Phase 3: Rotate across multiple maps every 10 episodes
-        'phase2_episodes': 500,  # Episodes 401-800 (400 episodes total)
+        # Phase 2: Rotate across multiple maps every 10 episodes  
+        'phase2_episodes': 700,  # Episodes 301-700 (400 episodes total)
         'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
         
-        # Phase 4: Random sampling from all maps
-        'phase3_episodes': float('inf'),  # Episodes 801+ (unlimited)
+        # Phase 3: Random sampling from all maps
+        'phase3_episodes': float('inf'),  # Episodes 701+ (unlimited)
         'phase3_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya", "YasMarina", "Sepang"],
     }
 
@@ -29,14 +27,15 @@ class Config:
     GAMMA = 0.99
     TAU = 0.005          # soft update, keeps target stable
 
-    # Learning rates (SAC-specific)
-    ACTOR_LR = 3e-4      # SAC typically uses higher actor LR than TD3
-    CRITIC_LR = 3e-4     # Same as actor for SAC
-    ALPHA_LR = 3e-4      # Temperature parameter learning rate
+    # Learning rates (SAC-optimized)
+    ACTOR_LR = 3e-4      # Match TD3 for consistency, SAC can handle this well
+    CRITIC_LR = 3e-4     # Match TD3 critic learning rate
+    ALPHA_LR = 3e-4      # Temperature parameter learning rate (SAC-specific)
 
-    # SAC exploration
-    POLICY_NOISE = 0.2   # exploration noise (for action selection)
+    # SAC exploration (match TD3 where applicable)
+    POLICY_NOISE = 0.2   # standard exploration noise (for action selection)
     NOISE_CLIP = 0.3     # clip noise to avoid huge perturbations
+    POLICY_FREQ = 1      # SAC updates actor every step (unlike TD3's delayed updates)
 
     # Replay buffer
     BUFFER_SIZE = int(5e5)    # 500k transitions
@@ -57,3 +56,13 @@ class Config:
     # Optional caps
     MAX_TD_ERROR = 100.0    # cap TD error in priority updates
     MAX_IS_WEIGHT = 10.0    # cap importance sampling weight
+
+    # Lap completion parameters (improved system)
+    LAP_COMPLETION = {
+        'min_lap_distance': 1200.0,    # Minimum distance to travel (meters)
+        'return_threshold': 25.0,      # Maximum distance from start for completion (meters)
+        'min_progress': 0.8,           # Minimum track progress required (80%)
+    }
+    
+    # Reward function selection
+    USE_MINIMAL_REWARD = True  # True = minimal reward, False = complex reward

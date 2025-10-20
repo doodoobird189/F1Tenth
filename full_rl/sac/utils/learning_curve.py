@@ -7,7 +7,7 @@ import threading
 # --- Learning Curve Monitor ---
 class LearningCurveMonitor:
     """Monitors and plots the learning curve (reward vs episode) during training."""
-    def __init__(self, plot_interval=10, save_interval=20, save_path="../data/plots/learning_curve_sac.png"):
+    def __init__(self, plot_interval=10, save_interval=20, save_path="./data/plots/learning_curve.png"):
         self.episode_rewards = []
         self.episodes = []
         self.avg_rewards = []
@@ -62,7 +62,7 @@ class LearningCurveMonitor:
         self._ax.set_title("SAC Learning Curve (Smoothed, Shaded Half Std, window=50)")
         self._ax.grid(True, alpha=0.3)
         self._ax.legend()
-        # Removed plt.pause() - causes issues in non-interactive mode
+        plt.pause(0.001)
 
     def save(self):
         import os
@@ -80,7 +80,7 @@ class LearningCurveMonitor:
 # --- Simple Reward Per Episode Monitor ---
 class SimpleRewardMonitor:
     """Simple monitor that plots raw reward per episode without smoothing."""
-    def __init__(self, plot_interval=10, save_interval=20, save_path="../data/plots/simple_rewards_sac.png"):
+    def __init__(self, plot_interval=10, save_interval=20, save_path="./data/plots/raw_rewards.png"):
         self.episode_rewards = []
         self.episodes = []
         self.plot_interval = plot_interval
@@ -110,7 +110,7 @@ class SimpleRewardMonitor:
             return
             
         if self._fig is None or self._ax is None:
-            # Removed plt.ion() - not needed for non-interactive backend
+            plt.ion()
             self._fig, self._ax = plt.subplots(figsize=(10, 6))
             
         self._ax.clear()
@@ -120,10 +120,10 @@ class SimpleRewardMonitor:
         
         self._ax.set_xlabel("Episode")
         self._ax.set_ylabel("Reward")
-        self._ax.set_title("SAC Episode Rewards (Raw)")
+        self._ax.set_title("Episode Rewards (Raw)")
         self._ax.grid(True, alpha=0.3)
         self._ax.legend()
-        # Removed plt.pause() - causes issues in non-interactive mode
+        plt.pause(0.001)
 
     def save(self):
         """Save the current plot."""

@@ -188,7 +188,8 @@ def get_state(obs, last_action=None):
     # Previous action components for smooth control
     if last_action is not None and len(last_action) >= 2:
         prev_steering = last_action[0] / 0.8  # Normalize by max steering [-0.8, 0.8] -> [-1, 1]
-        prev_speed = (last_action[1] - Config.MAX_SPEED/2) / (Config.MAX_SPEED/2)  # Normalize speed command
+        # Correctly map speed range [1.0, 8.0] -> [-1, 1]
+        prev_speed = 2.0 * (last_action[1] - 1.0) / (Config.MAX_SPEED - 1.0) - 1.0
     else:
         prev_steering = 0.0  # Default when no previous action
         prev_speed = 0.0     # Default speed command
@@ -263,18 +264,25 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
     
     # Optional lateral offset penalty to encourage staying near racing line
     lateral_distance = np.min(distances)  # Distance to closest centerline point
-    max_acceptable_offset = 0.8  # meters - 80% of track boundary (1.1m) for safe racing
-    if lateral_distance > max_acceptable_offset:
-        # Gentle quadratic penalty for excessive drift from centerline
-        excess_offset = lateral_distance - max_acceptable_offset
-        lateral_penalty = -0.05 * (excess_offset ** 2)  # Slightly stronger penalty to stay on track
-        reward += lateral_penalty
+
+    # Centerline adherence incentive (for 2.2m-wide track)
+    track_half_width = 1.1
+    normalized_offset = lateral_distance / track_half_width  # 0 = center, 1 = track edge
+
+    # Gaussian bonus for staying near center (peaks at center, fades by 0.5m)
+    centerline_bonus = np.exp(- (normalized_offset / 0.45) ** 2)  # 0.45 ~ 0.5m stddev
+    reward *= (0.8 + 0.2 * centerline_bonus)  # scales progress reward smoothly
+
+    # Extra penalty if nearing edge (>80% of half-width)
+    if normalized_offset > 0.8:
+        excess = normalized_offset - 0.8
+        reward -= 0.8 * (excess ** 2)
+
     
     # Adaptive steering smoothness penalty
     smoothness_penalty = compute_steering_smoothness_reward(current_action, prev_action)
     reward += smoothness_penalty
     
-    # Clip reward for TD3 stability
     reward = np.clip(reward, -5.0, 5.0)
     
     return float(reward), current_progress, new_lap_count

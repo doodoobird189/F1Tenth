@@ -26,19 +26,28 @@ class Actor(nn.Module):
         # max_action is unused here because we have custom scaling per-dim
         self.max_action = max_action
 
-        # LiDAR encoder (same structure)
+        # LiDAR encoder - Balanced Conv1D for F1TENTH racing (lightweight + rich spatial detail)
         self.lidar_conv = nn.Sequential(
-            nn.Conv1d(1, 16, kernel_size=8, stride=4),
+            # Stage 1: Local obstacle extraction (fine detail)
+            nn.Conv1d(1, 16, kernel_size=7, stride=2, padding=3),   # 1080 → 540
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(64),
-            nn.Conv1d(16, 32, kernel_size=4, stride=2),
+            nn.Conv1d(16, 32, kernel_size=5, stride=1, padding=2),  # 540 → 540
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(32),
-            nn.Conv1d(32, 32, kernel_size=3, stride=1),
+
+            # Stage 2: Medium-scale context (curvature + walls)
+            nn.Conv1d(32, 48, kernel_size=5, stride=2, padding=2),  # 540 → 270
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(16)
+            nn.Conv1d(48, 64, kernel_size=3, stride=1, padding=1),  # 270 → 270
+            nn.ReLU(),
+
+            # Stage 3: High-level compression (track layout)
+            nn.Conv1d(64, 64, kernel_size=3, stride=2, padding=1),  # 270 → 135
+            nn.ReLU(),
+
+            # Stage 4: Final aggregation (keep resolution meaningful)
+            nn.AdaptiveAvgPool1d(64)  # 135 → 64
         )
-        conv_out_size = 32 * 16  # 512 features
+        conv_out_size = 64 * 64  # 4096 features
 
         # Dynamics encoder (same)
         self.dyn_fc = nn.Sequential(
@@ -50,14 +59,14 @@ class Actor(nn.Module):
 
         # Fusion head now outputs mean and log_std for each action -> 2 * action_dim
         self.fc_shared = nn.Sequential(
-            nn.Linear(conv_out_size + 16, 128),
+            nn.Linear(conv_out_size + 16, 256),  # 4096 + 16 = 4112 input features
             nn.ReLU(),
-            nn.Linear(128, 64),
+            nn.Linear(256, 128),                 # Rich capacity for detailed spatial features
             nn.ReLU()
         )
 
-        # final layer outputs both mean and log_std concatenated
-        self.fc_out = nn.Linear(64, 2 * action_dim)
+        # final layer outputs both mean and log_std concatenated  
+        self.fc_out = nn.Linear(128, 2 * action_dim)
 
         # init
         self.min_log_std = -20.0
@@ -86,10 +95,10 @@ class Actor(nn.Module):
         log_std = self.min_log_std + 0.5 * (self.max_log_std - self.min_log_std) * (log_std + 1)
         std = log_std.exp()
 
-        # deterministic action = tanh(mean) scaled to env ranges
+        # deterministic action = tanh(mean) scaled to env ranges (match TD3 scaling)
         mean_tanh = torch.tanh(mean)
-        steer = 0.8 * mean_tanh[:, 0:1]
-        speed = 4.5 + 3.5 * mean_tanh[:, 1:2]
+        steer = 0.8 * mean_tanh[:, 0:1]                         # [-0.8, 0.8]
+        speed = 1.0 + 7.0 * torch.sigmoid(mean_tanh[:, 1:2])   # [1.0, 8.0] with sigmoid like TD3
         return torch.cat([steer, speed], dim=1)
 
     def sample(self, state):
@@ -127,15 +136,15 @@ class Actor(nn.Module):
         # corrected log_prob
         log_pi = log_prob_u - log_det
 
-        # Scale actions to your environment range
-        steer = 0.8 * a[:, 0:1]                        # [-0.8, 0.8]
-        speed = 4.5 + 3.5 * a[:, 1:2]                 # [1, 8]
+        # Scale actions to your environment range (match TD3 scaling)
+        steer = 0.8 * a[:, 0:1]                                  # [-0.8, 0.8]
+        speed = 1.0 + 7.0 * torch.sigmoid(a[:, 1:2])            # [1.0, 8.0] with sigmoid like TD3
         action_scaled = torch.cat([steer, speed], dim=1)
 
         # Also compute deterministic mean action (for evaluation)
         mean_tanh = torch.tanh(mean)
         mean_steer = 0.8 * mean_tanh[:, 0:1]
-        mean_speed = 4.5 + 3.5 * mean_tanh[:, 1:2]
+        mean_speed = 1.0 + 7.0 * torch.sigmoid(mean_tanh[:, 1:2])  # Match TD3 sigmoid scaling
         mean_action_scaled = torch.cat([mean_steer, mean_speed], dim=1)
 
         return action_scaled, log_pi, mean_action_scaled
@@ -153,20 +162,29 @@ class Critic(nn.Module):
         self.lidar_dim = lidar_dim
         self.dyn_dim = dyn_dim
 
-        # LiDAR encoder (same as Actor for consistency) - OPTIMIZED
+        # LiDAR encoder (same as Actor) - Balanced Conv1D for F1TENTH racing
         self.lidar_conv = nn.Sequential(
-            nn.Conv1d(1, 16, kernel_size=8, stride=4),  # Reduced channels
+            # Stage 1: Local obstacle extraction (fine detail)
+            nn.Conv1d(1, 16, kernel_size=7, stride=2, padding=3),   # 1080 → 540
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(64),  # Fixed size pooling
-            nn.Conv1d(16, 32, kernel_size=4, stride=2), # Reduced channels
+            nn.Conv1d(16, 32, kernel_size=5, stride=1, padding=2),  # 540 → 540
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(32),  # Another pooling layer
-            nn.Conv1d(32, 32, kernel_size=3, stride=1), # Reduced channels
+
+            # Stage 2: Medium-scale context (curvature + walls)
+            nn.Conv1d(32, 48, kernel_size=5, stride=2, padding=2),  # 540 → 270
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(16)   # Final pooling to fixed size
+            nn.Conv1d(48, 64, kernel_size=3, stride=1, padding=1),  # 270 → 270
+            nn.ReLU(),
+
+            # Stage 3: High-level compression (track layout)
+            nn.Conv1d(64, 64, kernel_size=3, stride=2, padding=1),  # 270 → 135
+            nn.ReLU(),
+
+            # Stage 4: Final aggregation (keep resolution meaningful)
+            nn.AdaptiveAvgPool1d(64)  # 135 → 64
         )
-        # Fixed conv output size after pooling
-        conv_out_size = 32 * 16  # 512 features
+        # Output: 64 channels * 64 length = 4096 features (balanced detail + efficiency)
+        conv_out_size = 64 * 64  # 4096 features
 
         self.dyn_fc = nn.Sequential(
             nn.Linear(dyn_dim, 16),
@@ -177,11 +195,11 @@ class Critic(nn.Module):
 
         def build_q():
             return nn.Sequential(
-                nn.Linear(conv_out_size + 16 + action_dim, 128),  # Reduced: 256->128
+                nn.Linear(conv_out_size + 16 + action_dim, 256),  # 4096 + 16 + 2 = 4114 input features  
                 nn.ReLU(),
-                nn.Linear(128, 64),                               # Reduced: 256->64
+                nn.Linear(256, 128),                              # Rich capacity for detailed spatial features
                 nn.ReLU(),
-                nn.Linear(64, 1)
+                nn.Linear(128, 1)
             )
 
         self.q1 = build_q()
