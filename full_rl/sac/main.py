@@ -222,7 +222,7 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
     Reward range: [-5.0, 5.0] - bounded for SAC stability
     """
     if done:
-        return -1.0, prev_progress, lap_count  # Higher crash penalty to discourage reckless behavior
+        return -1.0, prev_progress, lap_count  # Reduced crash penalty to encourage exploration
     
     # Calculate current position along centerline
     car_x = obs.get('poses_x', [0.0])[0]
@@ -255,12 +255,16 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
     elif progress_delta < -0.5 and new_lap_count == lap_count:  # Large backward jump (not lap completion)
         progress_delta += 1.0
     
-    # Core progress reward with track-optimized velocity scaling
-    # Austin/F1TENTH tracks: long straights (5-6 m/s optimal) + tight corners (1-3 m/s)
+    # PROGRESS + MINIMAL SPEED INCENTIVE
+    # Primary: Progress reward naturally encourages speed (faster = more progress)
+    # Secondary: Tiny speed bonus to break ties and overcome crash-aversion
     vx = obs['linear_vels_x'][0] / Config.MAX_SPEED
     vx = np.clip(vx, 0.0, 1.0)
-    velocity_scaling = 1.0 - 0.1 * max(0, (vx - 0.85))**2  # Penalty only above 85% max speed (5.1 m/s)
-    reward = progress_delta * 100.0 * velocity_scaling
+    
+    progress_reward = progress_delta * 100.0
+    speed_bonus = 0.1 * vx  # Small bonus: 0.0 at 0 m/s, 0.1 at 8 m/s
+    
+    reward = progress_reward + speed_bonus
     
     # Optional lateral offset penalty to encourage staying near racing line
     lateral_distance = np.min(distances)  # Distance to closest centerline point
@@ -351,9 +355,9 @@ def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, cu
     
     return lap_completed
 
-# ----- Sticky exploration settings (REFINED FOR STABILITY) -----
-EXPL_STEER_RANGE = 0.6         # Reduced from 0.8 for smoother exploration
-EXPL_SPEED_MIN, EXPL_SPEED_MAX = 1.0, Config.MAX_SPEED  # Use updated max speed (8.0)
+# ----- Sticky exploration settings (SPEED-FOCUSED FOR SAC) -----
+EXPL_STEER_RANGE = 0.6         # Reasonable steering range
+EXPL_SPEED_MIN, EXPL_SPEED_MAX = 2.5, Config.MAX_SPEED  # HIGHER minimum speed to encourage faster exploration
 EXPL_HOLD_STEER_STEPS = 8       # Reduced hold time for faster adaptation
 EXPL_HOLD_SPEED_STEPS = 10      # Longer speed hold for steadier learning
 EXPL_SMOOTH_ALPHA = 0.9         # Higher smoothing for less noise
@@ -363,7 +367,7 @@ def sticky_exploration(prev_action, counters):
     if counters is None:
         counters = {'steer': 0, 'speed': 0}
     if prev_action is None:
-        prev_action = np.array([0.0, 2.5], dtype=np.float32)  # Updated default speed (mid-range)
+        prev_action = np.array([0.0, 4.0], dtype=np.float32)  # Higher default speed for faster learning
 
     # Decide steering
     if counters['steer'] <= 0:
@@ -654,7 +658,10 @@ def main():
                 action[0] = np.clip(action[0], -0.8, 0.8)   # Matches actor scaling
                 action[1] = np.clip(action[1], 1.0, Config.MAX_SPEED)   # Speed bounds
 
-                if episode_steps % 100 == 0:
+                # DEBUG: Print speed distribution every 200 steps to monitor learning
+                if episode_steps % 200 == 0:
+                    print(f"  Step {episode_steps}: Policy steer={action[0]:.2f}, speed={action[1]:.2f} | Alpha: {agent.log_alpha.exp().item():.3f}")
+                elif episode_steps % 100 == 0:
                     print(f"  Step {episode_steps}: Policy steer={action[0]:.2f}, speed={action[1]:.2f}")
             
             # Execute action (reshape to 2D for environment)

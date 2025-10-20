@@ -207,22 +207,22 @@ def get_state(obs, last_action=None):
 
 def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, lap_count=0, current_action=None, prev_action=None):
     """
-    TD3-OPTIMIZED paper-style reward function with stability improvements.
+    SAC-OPTIMIZED paper-style reward function with stability improvements.
     
     From the paper: "st denotes the progress along the centerline expressed
     in Frenet coordinates. Progress along the centerline is used as an
     effective proxy that provides denser feedback."
     
-    Improvements for TD3 stability:
+    Improvements for SAC stability:
       - Reward clipping to prevent TD error spikes
       - Adaptive steering smoothness penalty  
       - Track-optimized velocity scaling for long straights + tight corners
       - Higher crash penalty to discourage reckless behavior
       
-    Reward range: [-5.0, 5.0] - bounded for TD3 stability
+    Reward range: [-5.0, 5.0] - bounded for SAC stability
     """
     if done:
-        return -1.0, prev_progress, lap_count  # Higher crash penalty to discourage reckless behavior
+        return -1.0, prev_progress, lap_count  # Reduced crash penalty to encourage exploration
     
     # Calculate current position along centerline
     car_x = obs.get('poses_x', [0.0])[0]
@@ -255,12 +255,16 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
     elif progress_delta < -0.5 and new_lap_count == lap_count:  # Large backward jump (not lap completion)
         progress_delta += 1.0
     
-    # Core progress reward with track-optimized velocity scaling
-    # Austin/F1TENTH tracks: long straights (5-6 m/s optimal) + tight corners (1-3 m/s)
+    # PROGRESS + MINIMAL SPEED INCENTIVE
+    # Primary: Progress reward naturally encourages speed (faster = more progress)
+    # Secondary: Tiny speed bonus to break ties and overcome crash-aversion
     vx = obs['linear_vels_x'][0] / Config.MAX_SPEED
     vx = np.clip(vx, 0.0, 1.0)
-    velocity_scaling = 1.0 - 0.1 * max(0, (vx - 0.85))**2  # Penalty only above 85% max speed (5.1 m/s)
-    reward = progress_delta * 100.0 * velocity_scaling
+    
+    progress_reward = progress_delta * 100.0
+    speed_bonus = 0.1 * vx  # Small bonus: 0.0 at 0 m/s, 0.1 at 8 m/s
+    
+    reward = progress_reward + speed_bonus
     
     # Optional lateral offset penalty to encourage staying near racing line
     lateral_distance = np.min(distances)  # Distance to closest centerline point
