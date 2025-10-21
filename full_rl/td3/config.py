@@ -28,8 +28,8 @@ class Config:
     TAU = 0.005          # soft update, keeps target stable
 
     # Learning rates
-    ACTOR_LR = 1e-4      # slower actor learning for stability
-    CRITIC_LR = 5e-4     # slightly lower than default to reduce Q-value explosions
+    ACTOR_LR = 3e-4      # slower actor learning for stability
+    CRITIC_LR = 1e-3     # slightly lower than default to reduce Q-value explosions
 
     # TD3 noise
     POLICY_NOISE = 0.2   # standard exploration

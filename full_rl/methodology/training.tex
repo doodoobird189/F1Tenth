@@ -14,7 +14,9 @@ The autonomous racing system employs a modular architecture designed for scalabl
 \centering
 % Reference local architecture diagram if available
 % \includegraphics[width=0.9\textwidth]{methodology/figures/system_architecture.png}
-\begin{tikzpicture}[node distance=2cm, auto]
+
+
+\begin{tikzpicture}[node distance=1.7cm, auto]
     % Define styles
     \tikzstyle{component} = [rectangle, draw, fill=blue!20, text width=3cm, text centered, minimum height=1.2cm]
     \tikzstyle{env} = [rectangle, draw, fill=green!20, text width=3cm, text centered, minimum height=1.2cm]
@@ -22,11 +24,12 @@ The autonomous racing system employs a modular architecture designed for scalabl
     
     % Nodes
     \node [env] (sim) {F1TENTH Gym\\Environment};
-    \node [component, right of=sim, xshift=2cm] (drl) {DRL Agents\\(TD3/SAC)};
-    \node [component, below of=drl] (baseline) {Baseline Controllers\\(Pure Pursuit/FTG)};
-    \node [component, right of=drl, xshift=2cm] (ros) {ROS 2\\Integration};
-    \node [env, below of=sim] (buffer) {Replay Buffer\\System};
-    
+    \node [component, right=of sim] (drl) {DRL Agents\\(TD3/SAC)};
+    \node [component, below=of drl] (baseline) {Baseline Controllers\\(Pure Pursuit/FTG)};
+    \node [component, right=of drl] (ros) {ROS 2\\Integration};
+    \node [env, below=of sim] (buffer) {Replay Buffer\\System};
+    \node [env, right=of ros] (realcar) {Real F1TENTH};
+
     % Arrows
     \draw [arrow] (sim) -- node {State, Reward} (drl);
     \draw [arrow] (drl) -- node {Action} (sim);
@@ -35,8 +38,9 @@ The autonomous racing system employs a modular architecture designed for scalabl
     \draw [arrow] (drl) -- (buffer);
     \draw [arrow] (buffer) -- (drl);
     \draw [arrow] (drl) -- (ros);
-    \draw [arrow] (ros) -- node {Real F1TENTH} ++(2,0);
+    \draw [arrow] (ros) -- (realcar);
 \end{tikzpicture}
+
 \caption{High-level system architecture showing interaction between simulation environment, learning agents, and deployment infrastructure}
 \label{fig:system_architecture}
 \end{figure}
@@ -86,7 +90,9 @@ The dynamics model incorporates Ackermann steering geometry to provide realistic
 
 \paragraph{LiDAR Sensor} The primary perception sensor configuration provides 1080 range measurements distributed across a 270° field of view with 0.25° angular resolution per beam. The sensor operates within a range specification of 0.27m to 30.0m and incorporates realistic noise characteristics to simulate actual hardware limitations and environmental effects. The beam distribution allocates 540 beams to the left and 540 beams to the right of the vehicle heading direction, ensuring comprehensive coverage of the racing environment. The sensor maintains a 100 Hz update frequency synchronized with the control loop to provide real-time environmental perception capabilities.
 
-\paragraph{Odometry} Vehicle state information encompasses comprehensive positional and dynamic data essential for autonomous navigation and control. Position data includes (x, y) coordinates referenced to the global frame coordinate system, while orientation information provides yaw angle (θ) measurements with respect to the same global reference frame. Linear velocity components include both forward velocity (v_x) and lateral velocity (v_y) to capture the complete motion state of the vehicle. Angular velocity measurements focus on yaw rate (ω_z) to track rotational motion dynamics, complemented by current steering angle information to provide complete actuator state feedback.
+\paragraph{Odometry} 
+Vehicle state information encompasses comprehensive positional and dynamic data essential for autonomous navigation and control. Position data includes $(x, y)$ coordinates referenced to the global frame coordinate system, while orientation information provides yaw angle ($\theta$) measurements with respect to the same global reference frame. Linear velocity components include both forward velocity ($v_x$) and lateral velocity ($v_y$) to capture the complete motion state of the vehicle. Angular velocity measurements focus on yaw rate ($\omega_z$) to track rotational motion dynamics, complemented by current steering angle information to provide complete actuator state feedback.
+
 
 \subsection{Track Layouts and Curriculum}
 
@@ -179,9 +185,9 @@ Training employs a three-phase curriculum designed to progressively increase tas
 
 \paragraph{Phase 1 (Episodes 1-300): Foundation Learning} The initial phase focuses on single-track training using the Austin circuit, selected for its beginner-friendly characteristics including long straights and moderate cornering requirements. The primary focus during this phase centers on basic steering and speed control skill development, with success metrics based on consistent forward progress without collision incidents. This foundational phase establishes fundamental vehicle control capabilities before introducing additional complexity.
 
-\paragraph{Phase 2 (Episodes 301-600): Multi-Track Adaptation} The intermediate phase introduces track rotation across Austin, Nürburgring, Silverstone, and Catalunya circuits, with rotation occurring every 10 episodes to ensure adequate exposure to each track configuration. The focus shifts to generalization across diverse track geometries and cornering characteristics, with success metrics evaluating adaptation to different corner types and track layouts. This phase develops the agent's ability to transfer learned skills across varying environmental conditions.
+\paragraph{Phase 2 (Episodes 301-700): Multi-Track Adaptation} The intermediate phase introduces track rotation across Austin, Nürburgring, Silverstone, and Catalunya circuits, with rotation occurring every 10 episodes to ensure adequate exposure to each track configuration. The focus shifts to generalization across diverse track geometries and cornering characteristics, with success metrics evaluating adaptation to different corner types and track layouts. This phase develops the agent's ability to transfer learned skills across varying environmental conditions.
 
-\paragraph{Phase 3 (Episodes 601+): Advanced Racing} The final phase implements random track sampling across all six available circuits to maximize exposure to diverse racing scenarios. The focus transitions to optimal racing performance and consistent lap completion across all track configurations, with success metrics emphasizing competitive lap times and consistent performance across multiple evaluation runs. This phase refines the agent's racing capabilities to achieve expert-level performance.
+\paragraph{Phase 3 (Episodes 701+): Advanced Racing} The final phase implements random track sampling across all six available circuits to maximize exposure to diverse racing scenarios. The focus transitions to optimal racing performance and consistent lap completion across all track configurations, with success metrics emphasizing competitive lap times and consistent performance across multiple evaluation runs. This phase refines the agent's racing capabilities to achieve expert-level performance.
 
 \section{Baseline Controllers}
 \label{sec:baseline_controllers}
@@ -307,42 +313,124 @@ Speed Range & 1.0-8.0 m/s & Operating speed envelope \\
 
 The neural network architectures for both TD3 and SAC algorithms are designed specifically for high-dimensional LiDAR processing and precise continuous control in racing scenarios.
 
-\subsection{Network Architecture Design}
+\subsection{Network Architecture Design} \subsubsection{Actor Network} The actor network transforms the 1084-dimensional state vector into 2-dimensional continuous control actions through a hybrid convolutional-fully connected architecture: \paragraph{LiDAR Convolutional Encoder} 
 
-\subsubsection{Actor Network}
-
-The actor network transforms the 1,084-dimensional state vector into 2-dimensional continuous control actions through a hybrid convolutional-fully connected architecture:
-
-\paragraph{LiDAR Convolutional Encoder}
-\begin{align}
-\text{Conv1D Layers:} \quad &\mathbb{R}^{1080} \xrightarrow{\text{Conv1D}} \mathbb{R}^{16 \times 271} \xrightarrow{\text{ReLU}} \mathbb{R}^{16 \times 64} \\
-&\xrightarrow{\text{Conv1D}} \mathbb{R}^{32 \times 32} \xrightarrow{\text{ReLU}} \mathbb{R}^{32 \times 32} \\
-&\xrightarrow{\text{Conv1D}} \mathbb{R}^{32 \times 16} \rightarrow \text{Flatten} \rightarrow \mathbb{R}^{512}
-\end{align}
+\begin{align} \text{Conv1D Layers:} \quad &\mathbb{R}^{1080} \xrightarrow{\text{Conv1D}} \mathbb{R}^{16 \times 271} \xrightarrow{\text{ReLU}} \mathbb{R}^{16 \times 64} \\ &\xrightarrow{\text{Conv1D}} \mathbb{R}^{32 \times 32} \xrightarrow{\text{ReLU}} \mathbb{R}^{32 \times 32} \\ &\xrightarrow{\text{Conv1D}} \mathbb{R}^{32 \times 16} \rightarrow \text{Flatten} \rightarrow \mathbb{R}^{512} \end{align} 
 
 Architecture specifications include Layer 1 implementing 1D convolution with 1 to 16 channels using kernel size 8 and stride 4, followed by adaptive average pooling reducing 271 to 64 features for dimensionality reduction. Layer 2 applies 1D convolution with 16 to 32 channels using kernel size 4 and stride 2, with adaptive average pooling maintaining 32 features. Layer 3 uses 1D convolution with 32 to 32 channels, kernel size 3 and stride 1, concluding with final pooling to reduce 32 to 16 features and yielding 512 total extracted features.
 
-\paragraph{Dynamics Encoder}
-\begin{align}
-\text{Dynamics Processing:} \quad \mathbb{R}^{4} \xrightarrow{\text{Linear}} \mathbb{R}^{16} \xrightarrow{\text{ReLU}} \mathbb{R}^{16}
-\end{align}
+\paragraph{Dynamics Encoder} \begin{align} \text{Dynamics Processing:} \quad \mathbb{R}^{4} \xrightarrow{\text{Linear}} \mathbb{R}^{16} \xrightarrow{\text{ReLU}} \mathbb{R}^{16} \end{align} \paragraph{Fusion and Output Layers} \begin{align} \text{Feature Fusion:} \quad &\mathbb{R}^{512} \oplus \mathbb{R}^{16} = \mathbb{R}^{528} \\ \text{Output Network:} \quad &\mathbb{R}^{528} \xrightarrow{\text{Linear}} \mathbb{R}^{128} \xrightarrow{\text{ReLU}} \mathbb{R}^{64} \xrightarrow{\text{Linear}} \mathbb{R}^{2} \end{align}
 
-\paragraph{Fusion and Output Layers}
-\begin{align}
-\text{Feature Fusion:} \quad &\mathbb{R}^{512} \oplus \mathbb{R}^{16} = \mathbb{R}^{528} \\
-\text{Output Network:} \quad &\mathbb{R}^{528} \xrightarrow{\text{Linear}} \mathbb{R}^{128} \xrightarrow{\text{ReLU}} \mathbb{R}^{64} \xrightarrow{\text{Linear}} \mathbb{R}^{2}
-\end{align}
-
-\subsubsection{Critic Network}
-
-The critic network evaluates state-action value functions Q(s,a) using a parallel dual-network architecture (for TD3 and SAC):
-
-\begin{align}
-\text{Q-Network Input:} \quad &\mathbb{R}^{1084} \oplus \mathbb{R}^{2} = \mathbb{R}^{1086} \\
-\text{Processing Layers:} \quad &\mathbb{R}^{1086} \xrightarrow{\text{Linear}} \mathbb{R}^{256} \xrightarrow{\text{ReLU}} \mathbb{R}^{128} \xrightarrow{\text{Linear}} \mathbb{R}^{1}
-\end{align}
+\subsubsection{Critic Network} The critic network evaluates state-action value functions Q(s,a) using a parallel dual-network architecture (for TD3 and SAC): \begin{align} \text{Q-Network Input:} \quad &\mathbb{R}^{1084} \oplus \mathbb{R}^{2} = \mathbb{R}^{1086} \\ \text{Processing Layers:} \quad &\mathbb{R}^{1086} \xrightarrow{\text{Linear}} \mathbb{R}^{256} \xrightarrow{\text{ReLU}} \mathbb{R}^{128} \xrightarrow{\text{Linear}} \mathbb{R}^{1} \end{align} 
 
 Both Q1 and Q2 networks share identical architecture with separate parameters to implement clipped double Q-learning.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.7cm and 0.2cm,
+    every node/.style={font=\small},
+    encoder/.style={rectangle, rounded corners, draw=blue!50, thick, fill=blue!10, text width=3cm, align=center, minimum height=1cm},
+    fusion/.style={rectangle, rounded corners, draw=orange!70!black, thick, fill=orange!15, text width=3cm, align=center, minimum height=1cm},
+    output/.style={rectangle, rounded corners, draw=green!70!black, thick, fill=green!15, text width=3cm, align=center, minimum height=1cm},
+    critic/.style={rectangle, rounded corners, draw=purple!70!black, thick, fill=purple!10, text width=3cm, align=center, minimum height=1cm},
+    arrow/.style={thick, -{Latex[length=3mm,width=2mm]}}
+]
+
+% LiDAR encoder stack
+\node[encoder] (lidar) {LiDAR Input \\ (1080 rays)};
+\node[encoder, below=of lidar] (conv1) {Conv1D (1→16) \\ Kernel=8, Stride=4};
+\node[encoder, below=of conv1] (conv2) {Conv1D (16→32) \\ Kernel=4, Stride=2};
+\node[encoder, below=of conv2] (conv3) {Conv1D (32→32) \\ Kernel=3, Stride=1};
+\node[encoder, below=of conv3] (flatten) {Flatten + FC → 512-D Feature};
+
+% Dynamics encoder
+\node[encoder, right=4.0cm of lidar] (dyn) {Dynamics Input \\ (v\_x, yaw\_rate, steer, prev\_speed)};
+\node[encoder, below=of dyn] (dynfc1) {Linear → 16 \\ ReLU};
+
+% Fusion
+\node[fusion, below right=1.8cm and 1.5cm of flatten] (fusion) {Feature Fusion \\ (512 + 16 = 528-D)};
+
+% Actor network
+\node[output, below=of fusion] (actor) {Actor Output \\ (Steering, Velocity)};
+
+% Critic networks
+\node[critic, right=2.0cm of actor] (critic1) {Critic Q1 \\ FC Layers};
+\node[critic, below=of critic1] (critic2) {Critic Q2 \\ FC Layers};
+
+% Arrows for LiDAR encoder
+\draw[arrow] (lidar) -- (conv1);
+\draw[arrow] (conv1) -- (conv2);
+\draw[arrow] (conv2) -- (conv3);
+\draw[arrow] (conv3) -- (flatten);
+
+% Arrows for Dynamics encoder
+\draw[arrow] (dyn) -- (dynfc1);
+
+% Fusion arrows
+\draw[arrow] (flatten.east) -| (fusion.north);
+\draw[arrow] (dynfc1.west) -| (fusion.north);
+
+% Actor and critic arrows
+\draw[arrow] (fusion) -- (actor);
+\draw[arrow] (actor.east) -- ++(1.2,0) |- (critic1.west);
+\draw[arrow] (actor.east) -- ++(1.2,0) |- (critic2.west);
+
+% Input annotations
+\node[align=left, above=0.1cm of lidar, font=\footnotesize\bfseries] {LiDAR Encoder};
+\node[align=left, above=0.1cm of dyn, font=\footnotesize\bfseries] {Dynamics Encoder};
+\node[align=center, below=0.1cm of actor, font=\footnotesize\bfseries] {Policy (Actor)};
+\node[align=center, right=0.4cm of critic1, font=\footnotesize\bfseries] {Value (Critic) Networks};
+
+\end{tikzpicture}
+\caption{Hybrid convolutional–fully connected actor–critic network architecture. The LiDAR encoder extracts spatial features, while the dynamics encoder processes vehicle states. Features are fused for control output and Q-value evaluation.}
+\label{fig:network_architecture}
+\end{figure}
+
+
+\subsection{Architectural Advantages and Design Rationale}
+
+The hybrid convolutional–fully connected network architecture employed in this project is specifically designed to exploit the spatial structure and temporal locality inherent in LiDAR data, while still maintaining the flexibility of fully connected layers for integrating non-spatial dynamic features. This design provides several theoretical and empirical advantages over a purely fully connected (MLP) architecture.
+
+\subsubsection{Efficient Spatial Feature Extraction from LiDAR}
+Unlike tabular inputs, 1D LiDAR scans contain rich geometric and spatial correlations between consecutive laser beams. A fully connected network treats each LiDAR ray as an independent feature, leading to inefficient parameter usage and poor inductive bias toward spatial continuity.  
+By contrast, 1D convolutional layers apply shared filters across adjacent LiDAR beams, capturing local geometric structures such as wall boundaries, corridor openings, and obstacle gaps. This parameter sharing drastically reduces the number of trainable weights while preserving spatial coherence.  
+The result is a more compact and generalizable representation that improves both convergence speed and robustness across different track layouts.
+
+\subsubsection{Hierarchical Representation Learning}
+Stacked convolutional layers enable hierarchical feature abstraction: early layers detect low-level geometric edges and local occupancy patterns, while deeper layers encode higher-level free-space configurations, cornering geometry, and obstacle gaps.  
+This hierarchical representation mirrors feature extraction principles in human visual and spatial reasoning systems and provides the actor and critic networks with richer intermediate representations. In contrast, a pure MLP lacks this spatial hierarchy and must learn these relationships through dense weight connections, which often leads to overfitting and slower policy improvement.
+
+\subsubsection{Decoupled Processing of LiDAR and Dynamics}
+The architecture separates high-dimensional LiDAR input ($\mathbb{R}^{1080}$) from low-dimensional vehicle dynamics ($\mathbb{R}^{4}$), processing them through independent encoders before feature fusion.  
+This modular design allows each encoder to specialise:
+\begin{itemize}
+    \item The LiDAR encoder extracts spatial awareness and environmental context.
+    \item The dynamics encoder captures instantaneous motion state (velocity, yaw rate, steering, acceleration).
+\end{itemize}
+By fusing these representations later in the network, the model learns a context-dependent control policy that jointly reasons about geometry and dynamics. This contrasts with a single dense MLP, where high-dimensional sensor features dominate the gradient flow and can obscure the contribution of dynamic states during optimisation.
+
+\subsubsection{Improved Generalisation and Sample Efficiency}
+The convolutional structure promotes translation invariance across sensor scans — a desirable property since the same spatial pattern (e.g., a curve or gap) should yield consistent control behaviour regardless of global position.  
+Empirically, such inductive biases enhance generalisation to unseen environments and reduce the number of interactions required to learn an effective policy.  
+Additionally, parameter sharing in convolutions reduces the effective dimensionality of the learning problem, leading to faster and more stable convergence during off-policy updates in TD3 and SAC.
+
+\subsubsection{Stability in Multi-Map Reinforcement Learning}
+When training across multiple tracks with differing geometric statistics, pure fully connected architectures often exhibit catastrophic forgetting due to their lack of structured priors.  
+The convolutional front-end mitigates this by learning reusable spatial primitives — such as curvature transitions or wall-gap patterns — that transfer between maps. This improves multi-map learning stability, reduces overfitting to a single track layout, and enhances sim-to-real transfer robustness.
+
+\subsubsection{Summary of Advantages}
+\begin{itemize}
+    \item \textbf{Spatial Awareness:} Convolutional layers exploit geometric continuity in LiDAR data.
+    \item \textbf{Parameter Efficiency:} Shared filters reduce redundancy and accelerate convergence.
+    \item \textbf{Modular Representation:} Separate encoders specialise in perception and dynamics.
+    \item \textbf{Hierarchical Abstraction:} Deep convolutional stacks learn multi-level spatial features.
+    \item \textbf{Better Generalisation:} Robust to domain shifts and unseen track geometries.
+    \item \textbf{Multi-Map Robustness:} Shared spatial features improve cross-environment learning.
+\end{itemize}
+
+Overall, this hybrid convolutional architecture introduces an inductive bias well aligned with the structure of the autonomous racing problem: perception-driven control conditioned on spatial geometry and vehicle dynamics. In contrast, a fully connected architecture, though simpler, lacks spatial reasoning capability and requires substantially more data to achieve comparable performance.
+
 
 \subsection{Training Hyperparameters}
 
@@ -462,46 +550,48 @@ The comprehensive training and evaluation process provides quantitative comparis
 
 \subsection{Sample Efficiency Comparison}
 
-\begin{figure}[htbp]
-\centering
-% Reference local learning curve plots if available
-% \includegraphics[width=0.8\textwidth]{methodology/figures/learning_curves.png}
-\begin{tikzpicture}[scale=0.8]
-    \begin{axis}[
-        width=12cm, height=8cm,
-        xlabel={Training Episodes},
-        ylabel={Average Episode Reward},
-        legend pos=south east,
-        grid=major,
-        xmin=0, xmax=600,
-        ymin=-100, ymax=900
-    ]
-    
-    % TD3 learning curve (approximate based on described performance)
-    \addplot[blue, thick, smooth] coordinates {
-        (0,-50) (50,10) (100,150) (150,300) (200,450) 
-        (250,600) (300,720) (350,790) (400,830) (450,850) 
-        (500,845) (550,840) (600,838)
-    };
-    \addlegendentry{TD3}
-    
-    % SAC learning curve  
-    \addplot[red, thick, smooth] coordinates {
-        (0,-45) (50,25) (100,120) (150,250) (200,380) 
-        (250,520) (300,650) (350,730) (400,780) (450,800) 
-        (500,820) (550,815) (600,812)
-    };
-    \addlegendentry{SAC}
-    
-    % Baseline performance levels
-    \addplot[green, thick, dashed] coordinates {(0,650) (600,650)};
-    \addlegendentry{Pure Pursuit}
-    
-    \addplot[orange, thick, dashed] coordinates {(0,580) (600,580)};
-    \addlegendentry{Follow-the-Gap}
-    
-    \end{axis}
-\end{tikzpicture}
+\begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[scale=0.8]
+        \begin{axis}[
+            width=12cm, height=8cm,
+            xlabel={Training Episodes},
+            ylabel={Average Episode Reward},
+            legend pos=south east,
+            grid=major,
+            xmin=0, xmax=600,
+            ymin=-100, ymax=900
+        ]
+        
+        % TD3 learning curve (approximate)
+        \addplot[blue, thick, smooth] coordinates {
+            (0,-50) (50,10) (100,150) (150,300) (200,450) 
+            (250,600) (300,720) (350,790) (400,830) (450,850) 
+            (500,845) (550,840) (600,838)
+        };
+        \addlegendentry{TD3}
+        
+        % SAC learning curve  
+        \addplot[red, thick, smooth] coordinates {
+            (0,-45) (50,25) (100,120) (150,250) (200,380) 
+            (250,520) (300,650) (350,730) (400,780) (450,800) 
+            (500,820) (550,815) (600,812)
+        };
+        \addlegendentry{SAC}
+        
+        % Baseline performance levels
+        \addplot[green, thick, dashed] coordinates {(0,650) (600,650)};
+        \addlegendentry{Pure Pursuit}
+        
+        \addplot[orange, thick, dashed] coordinates {(0,580) (600,580)};
+        \addlegendentry{Follow-the-Gap}
+        
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Learning curves of TD3, SAC, and baseline controllers over training episodes.}
+    \label{fig:learning_curves}
+\end{figure}
+
 \caption{Learning curves comparing TD3 and SAC training progress against baseline controller performance levels}
 \label{fig:learning_curves}
 \end{figure}
