@@ -302,11 +302,11 @@ def compute_steering_smoothness_reward(current_action, prev_action):
     
     # STRONGER adaptive penalty - exponential scaling for large changes
     if delta_steer < 0.2:
-        smoothness_penalty = -0.1 * (delta_steer ** 2)   # Moderate penalty for minor changes
+        smoothness_penalty = -0.2 * (delta_steer ** 2)   # Moderate penalty for minor changes
     elif delta_steer < 0.4:
-        smoothness_penalty = -0.3 * (delta_steer ** 2)   # Strong penalty for medium changes
+        smoothness_penalty = -0.5 * (delta_steer ** 2)   # Strong penalty for medium changes
     else:
-        smoothness_penalty = -0.5 * (delta_steer ** 2)   # Very strong penalty for jerky steering
+        smoothness_penalty = -0.9 * (delta_steer ** 2)   # Very strong penalty for jerky steering
     
     return smoothness_penalty
 

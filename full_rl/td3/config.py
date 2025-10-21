@@ -25,11 +25,11 @@ class Config:
 
     # Discounting / target network
     GAMMA = 0.99
-    TAU = 0.005          # soft update, keeps target stable
+    TAU = 0.01           # soft update, keeps target stable
 
     # Learning rates
-    ACTOR_LR = 1e-4      # slower actor learning for stability
-    CRITIC_LR = 7e-4     # slightly lower than default to reduce Q-value explosions
+    ACTOR_LR = 5e-5      # slower actor learning for stability
+    CRITIC_LR = 3e-4     # slightly lower than default to reduce Q-value explosions
 
     # TD3 noise
     POLICY_NOISE = 0.2   # standard exploration
@@ -62,6 +62,3 @@ class Config:
         'return_threshold': 25.0,      # Maximum distance from start for completion (meters)
         'min_progress': 0.8,           # Minimum track progress required (80%)
     }
-    
-    # Reward function selection
-    USE_MINIMAL_REWARD = True  # True = minimal reward, False = complex reward

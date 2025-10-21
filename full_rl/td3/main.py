@@ -287,14 +287,12 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
     smoothness_penalty = compute_steering_smoothness_reward(current_action, prev_action)
     reward += smoothness_penalty
     
-    reward = np.clip(reward, -5.0, 5.0)
-    
     return float(reward), current_progress, new_lap_count
 
 def compute_steering_smoothness_reward(current_action, prev_action):
     """
-    Adaptive steering smoothness penalty for TD3 stability.
-    Stronger penalty for large steering changes.
+    Adaptive steering smoothness penalty for SAC stability.
+    STRONGER penalty for large steering changes to encourage smoother driving.
     """
     if current_action is None or prev_action is None:
         return 0.0
@@ -302,11 +300,13 @@ def compute_steering_smoothness_reward(current_action, prev_action):
     # Steering difference between timesteps
     delta_steer = abs(current_action[0] - prev_action[0])  # Use absolute value
     
-    # Adaptive penalty - stronger for large changes
-    if delta_steer < 0.3:
-        smoothness_penalty = -0.05 * (delta_steer ** 2)  # Small penalty for minor changes
+    # STRONGER adaptive penalty - exponential scaling for large changes
+    if delta_steer < 0.2:
+        smoothness_penalty = -0.2 * (delta_steer ** 2)   # Moderate penalty for minor changes
+    elif delta_steer < 0.4:
+        smoothness_penalty = -0.5 * (delta_steer ** 2)   # Strong penalty for medium changes
     else:
-        smoothness_penalty = -0.1 * (delta_steer ** 2)   # Larger penalty for jerky steering
+        smoothness_penalty = -0.9 * (delta_steer ** 2)   # Very strong penalty for jerky steering
     
     return smoothness_penalty
 
