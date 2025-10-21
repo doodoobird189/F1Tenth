@@ -29,7 +29,7 @@ class Config:
 
     # Learning rates
     ACTOR_LR = 1e-4      # slower actor learning for stability
-    CRITIC_LR = 5e-4     # slightly lower than default to reduce Q-value explosions
+    CRITIC_LR = 7e-4     # slightly lower than default to reduce Q-value explosions
 
     # TD3 noise
     POLICY_NOISE = 0.2   # standard exploration
