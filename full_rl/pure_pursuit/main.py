@@ -214,13 +214,15 @@ class RacelinePurePursuitPlanner:
         speed = max(speed, 1.0)
 
         return speed, steering_angle
+    
+map_name = "Catalunya"
 
 def main():
     """
     Main function for centerline Pure Pursuit
     """
     # Configuration
-    raceline_csv = "/home/ethan/F1Tenth/full_rl/f1tenth_gym/gym/f110_gym/envs/maps/Sepang/Sepang_raceline.csv"  # Path to raceline CSV
+    raceline_csv = f"/home/ethan/F1Tenth/full_rl/f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_raceline.csv"  # Path to raceline CSV
     wheelbase = 0.33  # F1TENTH wheelbase (meters)
     default_speed = 8.0  # Default speed (m/s)
     lookahead_distance = 1.0  # Lookahead distance (meters)
@@ -239,7 +241,7 @@ def main():
     
     # Create F110 environment
     env = gym.make('f110_gym:f110-v0', 
-                   map='/home/ethan/F1Tenth/full_rl/f1tenth_gym/gym/f110_gym/envs/maps/Sepang/Sepang_map',  # Update with your map
+                   map=f'/home/ethan/F1Tenth/full_rl/f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map',  # Update with your map
                    map_ext='.png', 
                    num_agents=1, 
                    timestep=0.01, 
