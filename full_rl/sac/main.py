@@ -181,8 +181,13 @@ def get_state(obs, last_action=None):
     scan = (scan - MIN_LIDAR_RANGE) / (MAX_LIDAR_RANGE - MIN_LIDAR_RANGE)
 
     # velocity and dynamics
-    vx = obs.get('linear_vels_x', [0.0])[0] / Config.MAX_SPEED  # Normalize by max speed
-    yaw_rate = obs.get('ang_vels_z', [0.0])[0] / 3.0  # Normalize by reasonable max yaw rate
+    vx = obs.get('linear_vels_x', [0.0])[0] / Config.MAX_SPEED  # Normalize by max speed [0, 1]
+    
+    # Yaw rate: Observed range [-3.97, 3.80] rad/s from testing
+    # Clip to ±3.0 (captures 99%+ of values) then normalize to [-1, 1]
+    yaw_rate_raw = obs.get('ang_vels_z', [0.0])[0]
+    #yaw_rate = yaw_rate_raw / 3.0
+    yaw_rate = np.clip(yaw_rate_raw, -3.0, 3.0) / 3.0
     
     # Previous action components for smooth control
     if last_action is not None and len(last_action) >= 2:

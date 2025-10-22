@@ -99,7 +99,7 @@ def test_policy(model_path, episodes=1, deterministic=True):
 if __name__ == "__main__":
     # Choose which model to test
     #model_path = "./data/models/best_eval_checkpoint.pth"  # Best training checkpoint
-    model_path = "./data/models/checkpoint_ep_600.pth"  # Best evaluation checkpoint
+    model_path = "./data/models/checkpoint_ep_650.pth"  # Best evaluation checkpoint
     #model_path = "./data/models/sac_final_actor.pth"  # Final model after all training
     
     # Test with deterministic policy (no exploration noise)
