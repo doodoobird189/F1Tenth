@@ -9,12 +9,12 @@ class Config:
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
         # Phase 1: Austin map only
-        'phase1_episodes': 300,  # Episodes 1-2000 (2000 episodes total)
+        'phase1_episodes': 400,  # Episodes 1-2000 (2000 episodes total)
         'phase1_maps': ["Austin"],
-        'phase1_rotation_interval': 300,  # Single map for entire phase
+        'phase1_rotation_interval': 400,  # Single map for entire phase
         
         # Phase 2: Rotate across multiple maps every 10 episodes  
-        'phase2_episodes': 700,  # Episodes 2001-2700 (700 episodes total)
+        'phase2_episodes': 1000,  # Episodes 2001-2700 (700 episodes total)
         'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
         
@@ -25,11 +25,13 @@ class Config:
 
     # Discounting / target network
     GAMMA = 0.99
-    TAU = 0.01           # soft update, keeps target stable
+    TAU = 0.015           # soft update, keeps target stable
 
     # Learning rates
-    ACTOR_LR = 5e-5      # slower actor learning for stability
-    CRITIC_LR = 3e-4     # slightly lower than default to reduce Q-value explosions
+    ACTOR_LR = 7e-5      # balanced actor learning rate (3x slower than critic)
+    CRITIC_LR = 2e-4     # moderate critic LR for stable Q-value learning
+    
+    # History: tau 0.01→0.015, criticlr 7e-4→3e-4→2e-4, actorlr 1e-4→5e-5→7e-5
 
     # TD3 noise
     POLICY_NOISE = 0.2   # standard exploration
