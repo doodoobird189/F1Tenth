@@ -288,8 +288,8 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
 
     
     # Adaptive steering smoothness penalty
-    smoothness_penalty = compute_steering_smoothness_reward(current_action, prev_action)
-    reward += smoothness_penalty
+    #smoothness_penalty = compute_steering_smoothness_reward(current_action, prev_action)
+    #reward += smoothness_penalty
     
     return float(reward), current_progress, new_lap_count
 

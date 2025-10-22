@@ -192,6 +192,12 @@ class TD3:
             target_Q1, target_Q2 = self.critic_target(next_state, target_action)
             target_Q = torch.min(target_Q1, target_Q2)
             target_Q = reward + not_done * Config.GAMMA * target_Q
+            
+            # CRITICAL: Clip target Q-values to prevent explosive overestimation
+            # Based on reward analysis: per-step reward ~0.5-3.0, episodes ~500 steps
+            # Theoretical max Q ~ 300 (infinite horizon), but empirical rewards suggest much lower
+            # Tight clipping (50.0) prevents bootstrapping from inflated estimates
+            target_Q = torch.clamp(target_Q, min=-20.0, max=50.0)
 
 
         # Critic update with Huber loss (more stable than MSE for outliers)
@@ -226,6 +232,20 @@ class TD3:
                 self.writer.add_scalar('Critic/Q2_Std', current_Q2.std().item(), self.total_it)
                 self.writer.add_scalar('Critic/Target_Q_Mean', target_Q.mean().item(), self.total_it)
                 self.writer.add_scalar('Critic/Target_Q_Std', target_Q.std().item(), self.total_it)
+                
+                # Q-value clipping statistics
+                # Compute unclipped target Q for comparison
+                with torch.no_grad():
+                    target_Q1_unc, target_Q2_unc = self.critic_target(next_state, target_action)
+                    target_Q_unclipped = torch.min(target_Q1_unc, target_Q2_unc)
+                    target_Q_unclipped = reward + not_done * Config.GAMMA * target_Q_unclipped
+                    
+                    clip_upper_pct = (target_Q_unclipped > 50.0).float().mean().item() * 100
+                    clip_lower_pct = (target_Q_unclipped < -20.0).float().mean().item() * 100
+                    
+                    self.writer.add_scalar('Critic/Q_Clipping_Upper_Pct', clip_upper_pct, self.total_it)
+                    self.writer.add_scalar('Critic/Q_Clipping_Lower_Pct', clip_lower_pct, self.total_it)
+                    self.writer.add_scalar('Critic/Target_Q_Unclipped_Mean', target_Q_unclipped.mean().item(), self.total_it)
                 
                 # TD Error analysis (FIXED: consistent with PER computation - Q1 only)
                 td_error = torch.abs(target_Q - current_Q1).mean()
