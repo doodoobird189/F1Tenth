@@ -89,10 +89,6 @@ def test_policy(model_path, episodes=1):
 
 if __name__ == "__main__":
     #model_path = "./data/models/best_checkpoint.pth"
-<<<<<<< HEAD
-    model_path = "./data/models/checkpoint_ep_1150.pth"  # Use the best checkpoint (reward: 5603.67)
-=======
     model_path = "./data/models/checkpoint_ep_550.pth"  # Use the best checkpoint (reward: 5603.67)
->>>>>>> 3a3ecdff95b92879c5ae521f13472f5512b39abc
     #5200
     test_policy(model_path, episodes=5)

@@ -181,22 +181,24 @@ def get_state(obs, last_action=None):
     scan = np.clip(scan, MIN_LIDAR_RANGE, MAX_LIDAR_RANGE)
     scan = (scan - MIN_LIDAR_RANGE) / (MAX_LIDAR_RANGE - MIN_LIDAR_RANGE)
 
-    # velocity and dynamics
-    vx = obs.get('linear_vels_x', [0.0])[0] / Config.MAX_SPEED  # Normalize by max speed [0, 1]
+    # velocity and dynamics - ALL normalized to [0, 1] for consistency
+    # vx: [1.0, 8.0] -> [0, 1]
+    vx = (obs.get('linear_vels_x', [0.0])[0] - 1.0) / (Config.MAX_SPEED - 1.0)
     
     # Yaw rate: Observed range [-3.97, 3.80] rad/s from testing
-    # Clip to ±3.0 (captures 99%+ of values) then normalize to [-1, 1]
+    # Clip to ±3.0 (captures 99%+ of values) then normalize to [0, 1]
     yaw_rate_raw = obs.get('ang_vels_z', [0.0])[0]
-    yaw_rate = np.clip(yaw_rate_raw, -3.0, 3.0) / 3.0
+    yaw_rate = (np.clip(yaw_rate_raw, -3.0, 3.0) + 3.0) / 6.0
     
-    # Previous action components for smooth control
+    # Previous action components for smooth control - normalized to [0, 1]
     if last_action is not None and len(last_action) >= 2:
-        prev_steering = last_action[0] / 0.8  # Normalize by max steering [-0.8, 0.8] -> [-1, 1]
-        # Correctly map speed range [1.0, 8.0] -> [-1, 1]
-        prev_speed = 2.0 * (last_action[1] - 1.0) / (Config.MAX_SPEED - 1.0) - 1.0
+        # prev_steering: [-0.8, 0.8] -> [0, 1]
+        prev_steering = (last_action[0] + 0.8) / 1.6
+        # prev_speed: [1.0, 8.0] -> [0, 1]
+        prev_speed = (last_action[1] - 1.0) / (Config.MAX_SPEED - 1.0)
     else:
-        prev_steering = 0.0  # Default when no previous action
-        prev_speed = 0.0     # Default speed command
+        prev_steering = 0.5  # Center of [0, 1] range (neutral steering)
+        prev_speed = 0.0     # Minimum speed
 
     # Combine all features including previous action
     state = np.concatenate([
