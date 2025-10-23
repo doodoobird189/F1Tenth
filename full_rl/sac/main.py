@@ -289,32 +289,42 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
         reward -= 0.8 * (excess ** 2)
 
     
-    # Adaptive steering smoothness penalty
-    #smoothness_penalty = compute_steering_smoothness_reward(current_action, prev_action)
-    #reward += smoothness_penalty
+    # Tiny steering smoothness penalty - encourages gradual steering changes
+    smoothness_penalty = compute_steering_smoothness_reward(current_action, prev_action)
+    reward += smoothness_penalty
     
     return float(reward), current_progress, new_lap_count
 
-def compute_steering_smoothness_reward(current_action, prev_action):
+def compute_steering_smoothness_reward(current_action, prev_action, lambda_smooth=0.01):
     """
-    Adaptive steering smoothness penalty for SAC stability.
-    STRONGER penalty for large steering changes to encourage smoother driving.
+    Gentle steering smoothness penalty to reduce oscillations.
+    
+    Penalty is scaled to be ~1-3% of typical progress reward (0.05-0.25 per step),
+    so it encourages smooth driving without dominating the main objective.
+    
+    Args:
+        lambda_smooth: Penalty coefficient (0.01 = gentle, 0.02 = moderate, 0.05 = strong)
+    
+    Physics context:
+        - Timestep: 0.01s (100 Hz)
+        - Max speed: 8 m/s → 0.08m per step
+        - Track length: ~60m → progress_delta = 0.08/60 = 0.00133
+        - Progress reward: 0.00133 × 100 = 0.13 per step (fast)
+        - Progress reward: 0.0005 × 100 = 0.05 per step (slow corners)
+    
+    With λ = 0.01:
+        - Small change (0.1 rad): penalty ≈ -0.001 (~0.4-1% of reward)
+        - Medium change (0.3 rad): penalty ≈ -0.003 (~1-3% of reward)
+        - Large change (0.6 rad): penalty ≈ -0.006 (~2-7% of reward)
+    
+    Over a full lap (~100 steps), rough steering costs ~0.1-0.3 cumulative reward.
     """
     if current_action is None or prev_action is None:
         return 0.0
 
-    # Steering difference between timesteps
-    delta_steer = abs(current_action[0] - prev_action[0])  # Use absolute value
-    
-    # STRONGER adaptive penalty - exponential scaling for large changes
-    if delta_steer < 0.2:
-        smoothness_penalty = -0.2 * (delta_steer ** 2)   # Moderate penalty for minor changes
-    elif delta_steer < 0.4:
-        smoothness_penalty = -0.5 * (delta_steer ** 2)   # Strong penalty for medium changes
-    else:
-        smoothness_penalty = -0.9 * (delta_steer ** 2)   # Very strong penalty for jerky steering
-    
-    return smoothness_penalty
+    # Simple linear penalty: -λ * |Δsteer|
+    delta_steer = abs(current_action[0] - prev_action[0])
+    return -lambda_smooth * delta_steer
 
 def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, current_progress, lap_count=0,
                         min_lap_distance=None, return_threshold=None, min_progress=None):

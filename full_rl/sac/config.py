@@ -1,6 +1,6 @@
 class Config:
     ENV_NAME = "f110-v0"
-    MAP_NAME = "Austin"  # Default/starting map
+    MAP_NAME = "IMS"  # Default/starting map
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
@@ -9,18 +9,18 @@ class Config:
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
         # Phase 1: Austin map only
-        'phase1_episodes': 300,  # Episodes 1-300 (300 episodes total)
+        'phase1_episodes': 200,  # Episodes 1-2000 (2000 episodes total)
         'phase1_maps': ["Austin"],
-        'phase1_rotation_interval': 300,  # Single map for entire phase
+        'phase1_rotation_interval': 200,  # Single map for entire phase
         
-        # Phase 2: Rotate across multiple maps every 10 episodes  
-        'phase2_episodes': 700,  # Episodes 301-700 (400 episodes total)
-        'phase2_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"],
-        'phase2_rotation_interval': 10,  # Switch map every 10 episodes
-        
+        # Phase 2: Rotate across multiple maps every 15 episodes
+        'phase2_episodes': 800,  # Episodes 2001-2700 (700 episodes total)
+        'phase2_maps': ["BrandsHatch", "Austin", "Silverstone", "Nuerburgring", "YasMarina"],
+        'phase2_rotation_interval': 15,  # Switch map every 15 episodes
+
         # Phase 3: Random sampling from all maps
-        'phase3_episodes': float('inf'),  # Episodes 701+ (unlimited)
-        'phase3_maps': ["Austin", "Nuerburgring", "Silverstone", "Catalunya", "YasMarina", "Sepang"],
+        'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
+        'phase3_maps': ["BrandsHatch", "Austin", "Silverstone", "Nuerburgring", "YasMarina"],
     }
 
     # Discounting / target network
