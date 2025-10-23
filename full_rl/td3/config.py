@@ -8,19 +8,19 @@ class Config:
     
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
-        # Phase 1: IMS map only
+        # Phase 1: BrandsHatch map only
         'phase1_episodes': 200,  # Episodes 1-2000 (2000 episodes total)
         'phase1_maps': ["BrandsHatch"],
         'phase1_rotation_interval': 200,  # Single map for entire phase
         
         # Phase 2: Rotate across multiple maps every 15 episodes
-        'phase2_episodes': 800,  # Episodes 2001-2700 (700 episodes total)
-        'phase2_maps': ["BrandsHatch", "Austin", "Silverstone", "Nuerburgring", "YasMarina"],
+        'phase2_episodes': 825,  # Episodes 2001-2700 (700 episodes total)
+        'phase2_maps': ["BrandsHatch", "Silverstone", "Nuerburgring"],
         'phase2_rotation_interval': 15,  # Switch map every 15 episodes
 
         # Phase 3: Random sampling from all maps
         'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
-        'phase3_maps': ["BrandsHatch", "Austin", "Silverstone", "Nuerburgring", "YasMarina"],
+        'phase3_maps': ["BrandsHatch", "Silverstone", "Nuerburgring"],
     }
 
     # Discounting / target network

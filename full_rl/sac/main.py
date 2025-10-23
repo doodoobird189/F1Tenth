@@ -47,12 +47,6 @@ def reset_env_random_centerline(env, centerline):
     dy = y_next - y  # Use original centerline points
     yaw = np.arctan2(dy, dx)  # Track direction
     
-    # Add Gaussian noise to car position AFTER calculating track direction
-    x += np.random.normal(0, 0.2)  # 0.2m stddev, adjust as needed
-    y += np.random.normal(0, 0.2)
-    # Add small noise to yaw for variation but keep it mostly aligned with track
-    yaw += np.random.normal(0, 0.1)  # 0.1 rad stddev, adjust as needed
-    
     pose = np.array([[x, y, yaw]])
     obs, _ = env.reset(options={"poses": pose})
     return obs
@@ -279,14 +273,17 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
     track_half_width = 1.1
     normalized_offset = lateral_distance / track_half_width  # 0 = center, 1 = track edge
 
-    # Gaussian bonus for staying near center (peaks at center, fades by 0.5m)
+    # STRENGTHENED: Gaussian bonus for staying near center (peaks at center, fades by 0.5m)
     centerline_bonus = np.exp(- (normalized_offset / 0.45) ** 2)  # 0.45 ~ 0.5m stddev
-    reward *= (0.8 + 0.2 * centerline_bonus)  # scales progress reward smoothly
+    reward *= (0.5 + 0.5 * centerline_bonus)  # STRONGER scaling: 0.5-1.0× (was 0.8-1.0×)
+    
+    # STRENGTHENED: Quadratic penalty for lateral offset to discourage wall-riding
+    reward -= 0.5 * (normalized_offset ** 2)  # Cost increases with distance from center
 
-    # Extra penalty if nearing edge (>80% of half-width)
-    if normalized_offset > 0.8:
-        excess = normalized_offset - 0.8
-        reward -= 0.8 * (excess ** 2)
+    # STRENGTHENED: Harsh penalty if nearing edge (>70% of half-width)
+    if normalized_offset > 0.7:  # Trigger earlier (was 0.8)
+        excess = normalized_offset - 0.7
+        reward -= 3.0 * (excess ** 2)  # Much stronger penalty (was 0.8×)
 
     
     # Tiny steering smoothness penalty - encourages gradual steering changes
@@ -295,15 +292,15 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
     
     return float(reward), current_progress, new_lap_count
 
-def compute_steering_smoothness_reward(current_action, prev_action, lambda_smooth=0.01):
+def compute_steering_smoothness_reward(current_action, prev_action, lambda_smooth=0.02):
     """
-    Gentle steering smoothness penalty to reduce oscillations.
+    Moderate steering smoothness penalty to reduce oscillations and wall-bouncing.
     
-    Penalty is scaled to be ~1-3% of typical progress reward (0.05-0.25 per step),
-    so it encourages smooth driving without dominating the main objective.
+    Penalty is scaled to be ~2-6% of typical progress reward (0.05-0.25 per step),
+    strong enough to discourage jerky wall-avoidance without dominating progress.
     
     Args:
-        lambda_smooth: Penalty coefficient (0.01 = gentle, 0.02 = moderate, 0.05 = strong)
+        lambda_smooth: Penalty coefficient (0.02 = moderate, 0.01 = gentle, 0.05 = strong)
     
     Physics context:
         - Timestep: 0.01s (100 Hz)
@@ -312,12 +309,12 @@ def compute_steering_smoothness_reward(current_action, prev_action, lambda_smoot
         - Progress reward: 0.00133 × 100 = 0.13 per step (fast)
         - Progress reward: 0.0005 × 100 = 0.05 per step (slow corners)
     
-    With λ = 0.01:
-        - Small change (0.1 rad): penalty ≈ -0.001 (~0.4-1% of reward)
-        - Medium change (0.3 rad): penalty ≈ -0.003 (~1-3% of reward)
-        - Large change (0.6 rad): penalty ≈ -0.006 (~2-7% of reward)
+    With λ = 0.02:
+        - Small change (0.1 rad): penalty ≈ -0.002 (~1-2% of reward)
+        - Medium change (0.3 rad): penalty ≈ -0.006 (~2-6% of reward)
+        - Large change (0.6 rad): penalty ≈ -0.012 (~4-12% of reward)
     
-    Over a full lap (~100 steps), rough steering costs ~0.1-0.3 cumulative reward.
+    Over a full lap (~100 steps), rough steering costs ~0.2-0.6 cumulative reward.
     """
     if current_action is None or prev_action is None:
         return 0.0
