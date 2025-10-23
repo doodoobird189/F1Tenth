@@ -2,7 +2,7 @@ class Config:
     ENV_NAME = "f110-v0"
     MAP_NAME = "Austin"  # Defau/starting map
     MAX_EPISODES = 1000
-    MAX_STEPS = 3_000_000
+    MAX_STEPS = 2_000_000
 
     MAX_SPEED = 8.0  # Reduced from 10.0 to 8.0 for better cornering control
     

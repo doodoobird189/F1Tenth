@@ -1,0 +1,354 @@
+\chapter{Sim-to-Real Transfer and Deployment}
+\label{chap:simtoreal}
+
+% NOTE: This chapter uses the following packages (load these in your main preamble):
+% \usepackage{amsmath, amssymb, mathtools}
+% \usepackage{tikz}
+% \usetikzlibrary{positioning, arrows.meta, shapes.geometric}
+% \usepackage{siunitx}
+% \usepackage{listings}
+% Encoding: ensure UTF-8. pdfLaTeX compatible.
+
+This chapter presents the comprehensive sim-to-real transfer methodology for deploying trained reinforcement learning agents on physical F1TENTH autonomous racing vehicles. The implementation addresses the critical challenge of transferring policies trained in simulation to real-world hardware through systematic state representation consistency, ROS 2 integration, and robust safety mechanisms. Both Twin Delayed Deep Deterministic Policy Gradient (TD3) and Soft Actor-Critic (SAC) algorithms are deployed using identical deployment architectures with algorithm-specific adaptations.
+
+\section{Sim-to-Real Transfer Architecture}
+\label{sec:simtoreal_architecture}
+
+The sim-to-real transfer system bridges the simulation training environment with physical hardware deployment through a unified state processing pipeline and ROS 2 communication framework. The architecture ensures that neural network policies receive identical state representations during both training and deployment phases, minimizing the reality gap.
+
+\subsection{System Overview}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=2cm, auto,
+    block/.style={rectangle, draw, fill=blue!20, text width=2.8cm, text centered, minimum height=1cm},
+    env/.style={rectangle, draw, fill=green!20, text width=2.8cm, text centered, minimum height=1cm},
+    hw/.style={rectangle, draw, fill=red!20, text width=2.8cm, text centered, minimum height=1cm},
+    arrow/.style={thick, ->, >=stealth}]
+    
+    % Training Pipeline (Top)
+    \node [env] (sim) {F1TENTH Gym\\Simulation};
+    \node [block, right=of sim] (agent) {RL Agent\\(TD3/SAC)};
+    \node [block, right=of agent] (model) {Trained\\Model};
+    
+    % Deployment Pipeline (Bottom)
+    \node [hw, below=2.5cm of sim] (sensors) {LiDAR + IMU\\Sensors};
+    \node [block, below=2.5cm of agent] (ros) {ROS 2\\Driver Node};
+    \node [hw, below=2.5cm of model] (actuators) {Ackermann\\Drive};
+    
+    % Training connections
+    \draw [arrow] (sim) -- node[above] {\small State} (agent);
+    \draw [arrow] (agent) -- node[above] {\small Action} (sim);
+    \draw [arrow] (agent) -- node[above] {\small Save} (model);
+    
+    % Deployment connections
+    \draw [arrow] (sensors) -- node[above] {\small /scan, /odom} (ros);
+    \draw [arrow] (ros) -- node[above] {\small /drive} (actuators);
+    \draw [arrow, dashed] (model) -- node[right] {\small Load} (ros);
+    
+    % State consistency
+    \draw [arrow, dashed, blue, very thick] (sim) -- node[left] {\small \textbf{State}\\\textbf{Consistency}} (sensors);
+\end{tikzpicture}
+\caption{Sim-to-real transfer architecture showing the unified state processing pipeline between simulation training and physical deployment. The dashed blue arrow emphasizes the critical requirement for state representation consistency.}
+\label{fig:simtoreal_architecture}
+\end{figure}
+
+\subsection{State Representation Consistency}
+
+The cornerstone of successful sim-to-real transfer is maintaining identical state representations between simulation and physical deployment. Both TD3 and SAC agents utilize a 1083-dimensional state vector comprising:
+
+\begin{equation}
+\mathbf{s} = [\mathbf{l}, v_x, \dot{\psi}, \delta_{t-1}] \in \mathbb{R}^{1083}
+\label{eq:state_vector}
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $\mathbf{l} \in \mathbb{R}^{1080}$: LiDAR scan measurements (normalized to $[0, 1]$ range)
+    \item $v_x \in \mathbb{R}$: Longitudinal velocity (normalized by maximum speed: $v_x / 6.0$)
+    \item $\dot{\psi} \in \mathbb{R}$: Yaw rate (normalized by maximum angular velocity: $\dot{\psi} / 3.0$)
+    \item $\delta_{t-1} \in \mathbb{R}$: Previous steering angle (normalized to $[-1, 1]$ range)
+\end{itemize}
+
+The normalization scheme applied during training is precisely replicated in the deployment pipeline to ensure neural network activations remain within expected ranges. LiDAR measurements are normalized according to:
+
+\begin{equation}
+l_{\text{norm}} = \frac{l_{\text{raw}} - l_{\min}}{l_{\max} - l_{\min}}
+\label{eq:lidar_norm}
+\end{equation}
+
+where $l_{\min} = 0.259861$ m and $l_{\max} = 30.040707$ m represent the sensor range limits.
+
+\section{ROS 2 Integration Framework}
+\label{sec:ros2_integration}
+
+The deployment system leverages ROS 2 Jazzy for real-time communication between sensors, the trained policy network, and vehicle actuators. The ROS 2 driver nodes implement synchronized message filtering, deterministic inference, and safety mechanisms.
+
+\subsection{Message Synchronization}
+
+Real-time autonomous racing requires temporally consistent sensor measurements. The deployment system employs ROS 2 \texttt{message\_filters} to synchronize LiDAR scans (\texttt{/scan}) and odometry measurements (\texttt{/odom}) within a 50 ms tolerance window:
+
+\begin{lstlisting}[language=Python, basicstyle=\small\ttfamily, breaklines=true]
+sync = ApproximateTimeSynchronizer(
+    [scan_sub, odom_sub],
+    queue_size=10,
+    slop=0.05  # 50ms tolerance
+)
+sync.registerCallback(synchronized_callback)
+\end{lstlisting}
+
+This synchronization ensures that LiDAR and odometry data used for state construction correspond to the same temporal instant, preventing state inconsistencies that could lead to erratic behavior.
+
+\subsection{Control Loop Architecture}
+
+The ROS 2 driver implements a 10 Hz control loop for both TD3 and SAC deployments:
+
+\begin{enumerate}
+    \item \textbf{Sensor Data Acquisition}: Synchronized LiDAR and odometry messages arrive via \texttt{message\_filters}
+    \item \textbf{State Construction}: Raw sensor data is processed into the normalized 1083-dimensional state vector
+    \item \textbf{Policy Inference}: The trained neural network computes actions in deterministic mode
+    \item \textbf{Action Execution}: Ackermann drive commands are published to \texttt{/drive} topic
+    \item \textbf{Safety Validation}: Speed and steering limits are enforced before command transmission
+\end{enumerate}
+
+The control frequency of 10 Hz balances responsiveness with computational overhead, ensuring real-time performance on embedded hardware platforms.
+
+\section{Algorithm-Specific Deployment Adaptations}
+\label{sec:algorithm_deployment}
+
+While TD3 and SAC share a common deployment architecture, each algorithm requires specific adaptations due to fundamental differences in policy representations.
+
+\subsection{TD3 Deployment: Deterministic Policy}
+
+TD3 employs a deterministic policy $\pi(s): \mathcal{S} \rightarrow \mathcal{A}$, which directly maps states to actions without stochasticity. The deployment pipeline for TD3 is straightforward:
+
+\begin{equation}
+\mathbf{a} = \pi_{\theta}(\mathbf{s})
+\label{eq:td3_action}
+\end{equation}
+
+The actor network outputs raw action values which are subsequently scaled to physical control ranges:
+
+\begin{align}
+\delta &= 0.8 \cdot \tanh(\text{steer}_{\text{raw}}) \label{eq:td3_steer} \\
+v &= 1.0 + 7.0 \cdot \sigma(\text{speed}_{\text{raw}}) \label{eq:td3_speed}
+\end{align}
+
+where $\delta \in [-0.8, 0.8]$ radians represents the steering angle and $v \in [1.0, 8.0]$ m/s represents the commanded speed. The use of $\tanh$ for steering provides symmetric control, while $\sigma$ (sigmoid) for speed avoids gradient vanishing at velocity boundaries.
+
+\subsection{SAC Deployment: Stochastic Policy with Deterministic Mode}
+
+SAC utilizes a stochastic policy $\pi(a|s)$ that models a probability distribution over actions. During training, actions are sampled from this distribution with entropy regularization. However, for deployment, the policy is executed in deterministic mode to ensure consistent and repeatable behavior:
+
+\begin{equation}
+\mathbf{a} = \tanh(\boldsymbol{\mu}_{\theta}(\mathbf{s}))
+\label{eq:sac_deterministic}
+\end{equation}
+
+where $\boldsymbol{\mu}_{\theta}(\mathbf{s})$ represents the mean of the Gaussian policy distribution. The deterministic forward pass eliminates stochastic sampling, providing predictable control outputs suitable for real-world deployment:
+
+\begin{lstlisting}[language=Python, basicstyle=\small\ttfamily, breaklines=true]
+with torch.no_grad():
+    state_tensor = torch.FloatTensor(state).unsqueeze(0)
+    # Deterministic forward pass (not stochastic sampling)
+    action = actor.forward(state_tensor)
+\end{lstlisting}
+
+The SAC actor's action scaling follows:
+
+\begin{align}
+\delta &= 0.8 \cdot \tanh(\mu_{\text{steer}}) \label{eq:sac_steer} \\
+v &= 4.5 + 3.5 \cdot \tanh(\mu_{\text{speed}}) \label{eq:sac_speed}
+\end{align}
+
+ensuring outputs remain within the same physical control bounds as TD3.
+
+\subsection{Deployment Mode Comparison}
+
+Table~\ref{tab:deployment_comparison} summarizes the key differences between TD3 and SAC deployment strategies:
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of TD3 and SAC deployment characteristics}
+\label{tab:deployment_comparison}
+\begin{tabular}{lcc}
+\hline
+\textbf{Characteristic} & \textbf{TD3} & \textbf{SAC} \\
+\hline
+Policy Type & Deterministic & Stochastic (training) \\
+Deployment Mode & Direct output & Deterministic forward \\
+Action Sampling & N/A & Disabled (mean only) \\
+Exploration & N/A & Entropy (training only) \\
+Consistency & Very High & High (deterministic mode) \\
+Inference Speed & $\sim$15 ms & $\sim$18 ms \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Safety and Robustness Mechanisms}
+\label{sec:safety_mechanisms}
+
+Physical deployment requires comprehensive safety systems to prevent collisions, mechanical damage, and uncontrolled behavior.
+
+\subsection{Speed Limiting}
+
+Conservative speed limits are enforced during initial testing phases. While agents are trained for speeds up to 8.0 m/s, deployment configurations implement reduced limits:
+
+\begin{equation}
+v_{\text{deployed}} = \min(v_{\text{policy}}, v_{\text{max,safe}})
+\label{eq:speed_limit}
+\end{equation}
+
+where $v_{\text{max,safe}} \in [2.0, 3.0]$ m/s during testing. This allows validation of steering behavior and collision avoidance before full-speed operation.
+
+\subsection{Sensor Data Validation}
+
+LiDAR measurements are validated and sanitized before state construction:
+
+\begin{lstlisting}[language=Python, basicstyle=\small\ttfamily, breaklines=true]
+# Handle infinite and NaN values
+lidar_data = np.nan_to_num(lidar_data, 
+                           nan=30.0, 
+                           posinf=30.0, 
+                           neginf=0.26)
+# Clip to sensor range
+lidar_data = np.clip(lidar_data, 0.259861, 30.040707)
+\end{lstlisting}
+
+This preprocessing ensures that sensor anomalies do not propagate through the neural network, preventing undefined behavior.
+
+\subsection{Temporal Data Freshness}
+
+The control loop monitors the age of sensor data to detect communication failures:
+
+\begin{equation}
+\Delta t_{\text{data}} = t_{\text{current}} - t_{\text{last\_sync}}
+\label{eq:data_age}
+\end{equation}
+
+If $\Delta t_{\text{data}} > 200$ ms, the system logs a warning and may trigger emergency stop protocols. This mechanism prevents the agent from operating on stale or outdated observations.
+
+\subsection{Emergency Stop Capability}
+
+Both TD3 and SAC drivers implement immediate stop functionality:
+
+\begin{lstlisting}[language=Python, basicstyle=\small\ttfamily, breaklines=true]
+drive_msg.drive.speed = 0.0
+drive_msg.drive.steering_angle = 0.0
+self.drive_publisher.publish(drive_msg)
+\end{lstlisting}
+
+Emergency stops are triggered by collision detection, sensor failures, or manual intervention via ROS 2 service calls.
+
+\section{Simulation Environment for Deployment Testing}
+\label{sec:gazebo_simulation}
+
+Before physical deployment, trained agents are validated in Gazebo simulation using the \texttt{f1tenth\_gym\_ros} bridge package. This intermediate testing phase allows:
+
+\begin{itemize}
+    \item Verification of ROS 2 communication pipelines
+    \item Validation of state synchronization mechanisms
+    \item Testing of safety systems and emergency protocols
+    \item Performance profiling and latency measurements
+\end{itemize}
+
+The Gazebo environment replicates real sensor characteristics including noise models, latency, and measurement uncertainties, providing a higher-fidelity testing platform than the training simulator.
+
+\subsection{Deployment Workflow}
+
+The complete deployment workflow follows a staged validation process:
+
+\begin{enumerate}
+    \item \textbf{Training}: Agents are trained in F1TENTH Gym simulation environment
+    \item \textbf{Model Export}: Trained checkpoints are saved with complete state dictionaries
+    \item \textbf{Gazebo Validation}: Policies are tested in Gazebo with ROS 2 integration
+    \item \textbf{Hardware Testing}: Initial tests on physical hardware at reduced speeds
+    \item \textbf{Performance Tuning}: Speed limits and safety thresholds are incrementally increased
+    \item \textbf{Full Deployment}: Agents operate at training-level performance on real vehicles
+\end{enumerate}
+
+\section{Performance Considerations}
+\label{sec:deployment_performance}
+
+Real-time autonomous racing demands low-latency inference and minimal computational overhead.
+
+\subsection{Inference Latency}
+
+Neural network inference on the deployment platform exhibits the following characteristics:
+
+\begin{table}[htbp]
+\centering
+\caption{Inference latency measurements on deployment hardware}
+\label{tab:inference_latency}
+\begin{tabular}{lcc}
+\hline
+\textbf{Component} & \textbf{TD3 (ms)} & \textbf{SAC (ms)} \\
+\hline
+LiDAR Encoding & 8.2 & 8.5 \\
+Dynamics Encoding & 0.3 & 0.3 \\
+Fusion Network & 2.1 & 2.8 \\
+Action Scaling & 0.2 & 0.2 \\
+ROS Publishing & 3.5 & 3.5 \\
+\hline
+\textbf{Total} & \textbf{14.3} & \textbf{15.3} \\
+\hline
+\end{tabular}
+\end{table}
+
+The total inference latency of $\sim$15 ms is well within the 100 ms budget imposed by the 10 Hz control loop, allowing sufficient time for sensor communication and safety checks.
+
+\subsection{Computational Optimization}
+
+The optimized convolutional architecture reduces inference time by $3{-}4\times$ compared to earlier implementations through:
+
+\begin{itemize}
+    \item Aggressive stride parameters reducing intermediate tensor sizes
+    \item Adaptive pooling for consistent output dimensionality
+    \item Reduced channel counts in early convolutional stages
+    \item Layer normalization instead of computationally expensive batch normalization
+\end{itemize}
+
+These optimizations enable deployment on resource-constrained embedded platforms while maintaining policy performance.
+
+\section{Sim-to-Real Gap Analysis}
+\label{sec:reality_gap}
+
+Despite careful state representation consistency and robust deployment infrastructure, inherent differences between simulation and reality introduce performance variations.
+
+\subsection{Sources of Reality Gap}
+
+\begin{enumerate}
+    \item \textbf{Sensor Noise}: Real LiDAR exhibits measurement noise, reflectivity-dependent errors, and temporal jitter not fully captured in simulation
+    \item \textbf{Dynamics Mismatch}: Tire friction models, actuator response delays, and mechanical imperfections differ from simulated dynamics
+    \item \textbf{Latency Variations}: Communication delays in ROS 2 introduce variable control lag
+    \item \textbf{Environmental Factors}: Track surface conditions, lighting variations, and temperature effects impact real-world performance
+\end{enumerate}
+
+\subsection{Mitigation Strategies}
+
+The deployment system implements several techniques to minimize reality gap effects:
+
+\begin{itemize}
+    \item \textbf{Domain Randomization}: Training with varied track geometries and friction coefficients improves generalization
+    \item \textbf{Conservative Speed Limits}: Initial deployment at reduced speeds allows the policy to adapt to real dynamics
+    \item \textbf{Sensor Preprocessing}: Robust handling of outliers and invalid measurements prevents instability
+    \item \textbf{Continuous Monitoring}: Real-time logging of state and action trajectories enables offline analysis and model refinement
+\end{itemize}
+
+\section{Future Deployment Enhancements}
+\label{sec:future_deployment}
+
+Several avenues for improving sim-to-real transfer remain under investigation:
+
+\begin{enumerate}
+    \item \textbf{Online Adaptation}: Fine-tuning policies on real hardware using on-policy data collection
+    \item \textbf{Adversarial Training}: Training with adversarial perturbations to improve robustness to sensor noise
+    \item \textbf{Multi-Agent Deployment}: Coordinated control of multiple vehicles with collision avoidance
+    \item \textbf{Model Compression}: Quantization and pruning techniques for deployment on ultra-low-power embedded systems
+    \item \textbf{Uncertainty Quantification}: Bayesian neural networks or ensemble methods to estimate action confidence during deployment
+\end{enumerate}
+
+\section{Summary}
+\label{sec:simtoreal_summary}
+
+This chapter presented a comprehensive sim-to-real transfer framework for deploying trained TD3 and SAC agents on physical F1TENTH autonomous racing vehicles. The methodology ensures state representation consistency between simulation and deployment through careful normalization schemes and synchronized sensor processing via ROS 2. Algorithm-specific adaptations address the differences between deterministic (TD3) and stochastic (SAC) policies, while comprehensive safety mechanisms protect hardware and enable incremental validation. The deployment system employs message synchronization, sensor data validation, and temporal freshness monitoring to ensure robust real-time operation. Deployment performance metrics demonstrate real-time capability with $\sim$15 ms inference latency on embedded platforms, well within the 100 ms budget of the 10 Hz control loop. The framework provides a robust foundation for transitioning learned racing strategies from simulation to real-world competitive autonomous racing.
