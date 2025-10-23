@@ -109,7 +109,7 @@ def print_curriculum_info(training_episode, current_map):
     if training_episode <= phase1_end:
         phase = 1
         progress = f"{training_episode}/{phase1_end}"
-        phase_description = "IMS only"
+        phase_description = "BrandsHatch only"
     elif training_episode <= phase2_end:
         phase = 2
         progress = f"{training_episode - phase1_end}/{phase2_end - phase1_end}"

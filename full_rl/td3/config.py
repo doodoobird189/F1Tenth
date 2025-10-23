@@ -1,6 +1,6 @@
 class Config:
     ENV_NAME = "f110-v0"
-    MAP_NAME = "Austin"  # Defau/starting map
+    MAP_NAME = "BrandsHatch"  # Defau/starting map
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
@@ -8,9 +8,9 @@ class Config:
     
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
-        # Phase 1: Austin map only
+        # Phase 1: IMS map only
         'phase1_episodes': 200,  # Episodes 1-2000 (2000 episodes total)
-        'phase1_maps': ["Austin"],
+        'phase1_maps': ["BrandsHatch"],
         'phase1_rotation_interval': 200,  # Single map for entire phase
         
         # Phase 2: Rotate across multiple maps every 15 episodes
