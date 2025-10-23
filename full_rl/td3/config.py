@@ -6,6 +6,9 @@ class Config:
 
     MAX_SPEED = 8.0  # Reduced from 10.0 to 8.0 for better cornering control
     
+    # Reproducibility
+    SEED = 42  # Set to None for random seed
+    
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
         # Phase 1: BrandsHatch map only
@@ -14,7 +17,7 @@ class Config:
         'phase1_rotation_interval': 200,  # Single map for entire phase
         
         # Phase 2: Rotate across multiple maps every 15 episodes
-        'phase2_episodes': 825,  # Episodes 2001-2700 (700 episodes total)
+        'phase2_episodes': 950,  # Episodes 2001-2700 (700 episodes total)
         'phase2_maps': ["BrandsHatch", "Silverstone", "Nuerburgring"],
         'phase2_rotation_interval': 15,  # Switch map every 15 episodes
 

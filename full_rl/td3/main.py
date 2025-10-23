@@ -5,8 +5,24 @@ from f110_gym.envs.base_classes import Integrator
 import torch
 import time
 import os
+import random
 from torch.utils.tensorboard import SummaryWriter
 from utils.learning_curve import LearningCurveMonitor, SimpleRewardMonitor
+
+
+def set_seed(seed):
+    """Set random seed for reproducibility across all random number generators."""
+    if seed is not None:
+        random.seed(seed)
+        np.random.seed(seed)
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed(seed)
+            torch.cuda.manual_seed_all(seed)
+            # Make CuDNN deterministic (may reduce performance)
+            torch.backends.cudnn.deterministic = True
+            torch.backends.cudnn.benchmark = False
+        print(f"🎲 Random seed set to {seed}")
 
 # Initialize PyTorch device early
 print("🔧 Initializing PyTorch device...")
@@ -422,6 +438,9 @@ def sticky_exploration(prev_action, counters):
     return action, counters
 
 def main():
+    # Setup seed for reproducibility
+    set_seed(Config.SEED)
+    
     # Setup
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")

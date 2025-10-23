@@ -138,25 +138,26 @@ def get_actuation(pose_theta, lookahead_point, position, lookahead_distance, whe
     steering_angle = np.arctan(wheelbase/radius)
     return speed, steering_angle
 
-class RacelinePurePursuitPlanner:
+class CenterlinePurePursuitPlanner:
     """
-    Pure Pursuit planner for raceline CSV (optimal racing line with x, y coordinates)
+    Pure Pursuit planner for centerline CSV (track centerline with x, y coordinates)
     """
-    def __init__(self, raceline_path, wheelbase=0.33, default_speed=8.0):
+    def __init__(self, centerline_path, wheelbase=0.33, default_speed=8.0):
         self.wheelbase = wheelbase
         self.default_speed = default_speed
         self.max_reacquire = 20.0
-        self.load_centerline(raceline_path)
+        self.load_centerline(centerline_path)
 
-    def load_centerline(self, raceline_path):
+    def load_centerline(self, centerline_path):
         """
-        Load raceline waypoints from CSV (x, y columns from raceline format)
+        Load centerline waypoints from CSV (x_m, y_m columns from centerline format)
         """
-        # Load raceline CSV with semicolon delimiter and extract x, y columns (1 and 2)
-        column_names = ['s_m', 'x_m', 'y_m', 'psi_rad', 'kappa_radpm', 'vx_mps', 'ax_mps2']
-        data = pd.read_csv(raceline_path, delimiter=';', comment='#', names=column_names)
+        # Load centerline CSV with comma delimiter, skip header row
+        # Format: x_m, y_m, w_tr_right_m, w_tr_left_m
+        data = pd.read_csv(centerline_path, skiprows=1, sep=',', 
+                          names=['x_m', 'y_m', 'w_tr_right_m', 'w_tr_left_m'])
         self.waypoints = data[['x_m', 'y_m']].values  # Extract x, y columns as numpy array
-        print(f"Loaded {len(self.waypoints)} raceline waypoints")
+        print(f"Loaded {len(self.waypoints)} centerline waypoints")
         print(f"Waypoints shape: {self.waypoints.shape}")
         print(f"First few waypoints:\n{self.waypoints[:5]}")
 
@@ -215,29 +216,34 @@ class RacelinePurePursuitPlanner:
 
         return speed, steering_angle
     
-map_name = "Catalunya"
+map_name = "BrandsHatch"
 
 def main():
     """
     Main function for centerline Pure Pursuit
     """
     # Configuration
-    raceline_csv = f"/home/ethan/F1Tenth/full_rl/f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_raceline.csv"  # Path to raceline CSV
+    centerline_csv = f"/home/ethan/F1Tenth/full_rl/f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_centerline.csv"  # Path to centerline CSV
     wheelbase = 0.33  # F1TENTH wheelbase (meters)
     default_speed = 8.0  # Default speed (m/s)
     lookahead_distance = 1.0  # Lookahead distance (meters)
     speed_gain = 1.0  # Speed multiplier
 
-    # Reading the starting pose and bearing from the raceline csv (has psi_rad)
-    column_names = ['s_m', 'x_m', 'y_m', 'psi_rad', 'kappa_radpm', 'vx_mps', 'ax_mps2']
-    df = pd.read_csv(raceline_csv, delimiter=';', comment='#', names=column_names)
+    # Reading the starting pose from the centerline csv
+    # Format: x_m, y_m, w_tr_right_m, w_tr_left_m
+    df = pd.read_csv(centerline_csv, skiprows=1, sep=',', 
+                     names=['x_m', 'y_m', 'w_tr_right_m', 'w_tr_left_m'])
     starting_data = df.iloc[0]
     start_x = starting_data['x_m']
     start_y = starting_data['y_m']
-    start_theta = starting_data['psi_rad']
+    # Calculate initial heading from first two points
+    next_data = df.iloc[1]
+    dx = next_data['x_m'] - start_x
+    dy = next_data['y_m'] - start_y
+    start_theta = np.arctan2(dy, dx)
     
-    # Create planner using raceline for optimal path
-    planner = RacelinePurePursuitPlanner(raceline_csv, wheelbase, default_speed)
+    # Create planner using centerline
+    planner = CenterlinePurePursuitPlanner(centerline_csv, wheelbase, default_speed)
     
     # Create F110 environment
     env = gym.make('f110_gym:f110-v0', 
