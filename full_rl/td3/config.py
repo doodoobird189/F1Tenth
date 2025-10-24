@@ -7,7 +7,20 @@ class Config:
     MAX_SPEED = 8.0  # Reduced from 10.0 to 8.0 for better cornering control
     
     # Reproducibility
-    SEED = 42  # Set to None for random seed
+    SEED = 2  # Set to None for random seed
+    '''
+    Random seed for reproducibility
+    42 was shit
+    '''
+    
+    # Reward function selection and tuning
+    REWARD_FUNCTION = "balanced"  # Options: "paper_style" (original), "balanced" (new racing-optimized)
+    
+    # Smoothness penalty tuning (only affects balanced reward)
+    SMOOTHNESS_LAMBDA = 0.1  # Default 0.1. Lower = allow more aggressive steering (0.05-0.02), Higher = force smoother (0.15-0.2)
+    
+    # Reward function selection
+    REWARD_FUNCTION = "balanced"  # Options: "paper_style" (original), "balanced" (new racing-optimized)
     
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
@@ -15,11 +28,11 @@ class Config:
         'phase1_episodes': 200,  # Episodes 1-2000 (2000 episodes total)
         'phase1_maps': ["BrandsHatch"],
         'phase1_rotation_interval': 200,  # Single map for entire phase
-        
-        # Phase 2: Rotate across multiple maps every 15 episodes
-        'phase2_episodes': 950,  # Episodes 2001-2700 (700 episodes total)
+
+        # Phase 2: Rotate across multiple maps every 10 episodes
+        'phase2_episodes': 900,  # Episodes 2001-2700 (700 episodes total)
         'phase2_maps': ["BrandsHatch", "Silverstone", "Nuerburgring"],
-        'phase2_rotation_interval': 15,  # Switch map every 15 episodes
+        'phase2_rotation_interval': 10,  # Switch map every 10 episodes
 
         # Phase 3: Random sampling from all maps
         'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)

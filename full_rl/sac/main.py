@@ -339,6 +339,120 @@ def compute_steering_smoothness_reward(current_action, prev_action, lambda_smoot
     delta_steer = abs(current_action[0] - prev_action[0])
     return -lambda_smooth * delta_steer
 
+
+def compute_reward_balanced(obs, done, centerline, prev_progress, start_idx, lap_count=0, 
+                           current_action=None, prev_action=None):
+    """
+    🏎️ BALANCED REWARD FUNCTION - F1TENTH Racing Optimized
+    
+    Based on empirical findings from F1TENTH literature and competition results.
+    Balances speed, precision, and smoothness without over-penalizing racing lines.
+    
+    Components:
+    ✅ r_progress (×1.0):    Primary signal - distance along centerline [dominant]
+    ✅ r_center (×0.2):      Weak lateral penalty - guides but doesn't restrict [-0.2 typical]
+    ✅ r_heading (×0.15):    Heading alignment - encourages smooth cornering [0 to +0.15]
+    ✅ r_speed (×0.1):       Speed bonus - rewards velocity maintenance [0 to +0.1]
+    ✅ r_smooth (×0.1):      Steering smoothness - reduces oscillations [-0.08 typical]
+    ✅ r_crash (−5.0):       Collision penalty - instant termination signal
+    
+    Expected reward ranges per step:
+        Fast straight:  +0.15 (progress) + 0.15 (heading) + 0.1 (speed) - 0.02 (smooth) = +0.38
+        Tight corner:   +0.05 (progress) + 0.10 (heading) + 0.06 (speed) - 0.05 (smooth) - 0.1 (lateral) = +0.06
+        Crash:          -5.0 (instant)
+    
+    Key design principles:
+        • Progress dominates (not throttled by lateral penalties)
+        • Centerline is a guide, not a constraint (allows racing line)
+        • Speed + heading bonuses reward momentum through corners
+        • Smoothness prevents wall-bouncing without killing aggressiveness
+    """
+    # Collision - strong negative signal
+    if done:
+        return -5.0, prev_progress, lap_count
+    
+    # === 1. PROGRESS REWARD (Primary signal) ===
+    car_x = obs.get('poses_x', [0.0])[0]
+    car_y = obs.get('poses_y', [0.0])[0]
+    
+    distances = np.sqrt((centerline['x_m'] - car_x)**2 + (centerline['y_m'] - car_y)**2)
+    closest_idx = np.argmin(distances)
+    centerline_len = len(centerline)
+    
+    # Continuous progress tracking with lap counting
+    progress_from_start = (closest_idx - start_idx) % centerline_len
+    base_progress = progress_from_start / centerline_len
+    current_progress = base_progress + lap_count
+    progress_delta = current_progress - prev_progress
+    
+    # Lap completion detection
+    new_lap_count = lap_count
+    if prev_progress > 0.9 and base_progress < 0.1 and progress_delta < -0.5:
+        new_lap_count += 1
+        current_progress = base_progress + new_lap_count
+        progress_delta = current_progress - prev_progress
+    elif progress_delta > 0.5:  # Backwards wrap-around
+        progress_delta -= 1.0
+    elif progress_delta < -0.5 and new_lap_count == lap_count:  # Large backward jump
+        progress_delta += 1.0
+    
+    # Progress reward: scaled by 100 to be dominant signal
+    r_progress = progress_delta * 100.0
+    
+    # === 2. CENTERLINE DEVIATION (Weak regularizer) ===
+    lateral_distance = np.min(distances)
+    track_half_width = 1.1  # meters (2.2m wide track)
+    normalized_offset = lateral_distance / track_half_width  # 0 = center, 1 = edge
+    
+    # Linear penalty: allows racing line deviation without harsh punishment
+    r_center = -0.2 * normalized_offset  # Range: 0 to -0.2
+    
+    # === 3. HEADING ALIGNMENT (Smooth cornering) ===
+    car_theta = obs.get('poses_theta', [0.0])[0]
+    
+    # Get tangent direction with look-ahead distance
+    # Use ~2-3m look-ahead for stable heading (5-7 waypoints at 0.46m spacing)
+    lookahead_points = 5  # 5 waypoints × 0.46m ≈ 2.3m ahead
+    next_idx = (closest_idx + lookahead_points) % centerline_len
+    dx = centerline.iloc[next_idx]['x_m'] - centerline.iloc[closest_idx]['x_m']
+    dy = centerline.iloc[next_idx]['y_m'] - centerline.iloc[closest_idx]['y_m']
+    centerline_theta = np.arctan2(dy, dx)
+    
+    # Heading difference: how aligned is car with track direction
+    delta_theta = car_theta - centerline_theta
+    delta_theta = np.arctan2(np.sin(delta_theta), np.cos(delta_theta))  # Wrap to [-π, π]
+    
+    # Cosine bonus: +0.15 when aligned, 0 when perpendicular, -0.15 when backwards
+    r_heading = 0.15 * np.cos(delta_theta)
+    
+    # === 4. SPEED BONUS (Momentum reward) ===
+    vx = obs['linear_vels_x'][0] / Config.MAX_SPEED
+    vx = np.clip(vx, 0.0, 1.0)
+    r_speed = 0.1 * vx  # Range: 0 to +0.1
+    
+    # === 5. STEERING SMOOTHNESS (Oscillation damping) ===
+    if current_action is not None and prev_action is not None:
+        delta_steer = abs(current_action[0] - prev_action[0])
+        r_smooth = -Config.SMOOTHNESS_LAMBDA * delta_steer  # Configurable smoothness penalty
+    else:
+        r_smooth = 0.0
+    
+    # === TOTAL REWARD ===
+    reward = r_progress + r_center + r_heading + r_speed + r_smooth
+    
+    return float(reward), current_progress, new_lap_count
+
+
+def get_reward_function():
+    """Select reward function based on config."""
+    if Config.REWARD_FUNCTION == "balanced":
+        print("🏁 Using BALANCED reward function (racing-optimized)")
+        return compute_reward_balanced
+    else:
+        print("📄 Using PAPER_STYLE reward function (original)")
+        return compute_reward_paper_style
+
+
 def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, current_progress, lap_count=0,
                         min_lap_distance=None, return_threshold=None, min_progress=None):
     """
@@ -462,6 +576,9 @@ def main():
     # Initialize the replay buffer after agent creation
     agent.init_replay_buffer(state_dim, action_dim)
     
+    # Select reward function
+    compute_reward = get_reward_function()
+    
     # Initialize TensorBoard logging
     log_dir = "./data/logs"
     os.makedirs(log_dir, exist_ok=True)
@@ -538,8 +655,8 @@ def main():
                 next_obs, _, done, truncated, _ = env.step(control_inputs)
                 next_state = get_state(next_obs, last_action=action)
 
-                # Use paper-style reward function
-                reward, current_progress_eval, lap_count_eval = compute_reward_paper_style(next_obs, done or truncated, centerline, prev_progress_eval, start_idx, lap_count_eval, action, prev_action_eval)
+                # Use selected reward function
+                reward, current_progress_eval, lap_count_eval = compute_reward(next_obs, done or truncated, centerline, prev_progress_eval, start_idx, lap_count_eval, action, prev_action_eval)
                 # Still need position tracking for evaluation
                 car_x_eval = next_obs.get('poses_x', [0.0])[0]
                 car_y_eval = next_obs.get('poses_y', [0.0])[0]
@@ -701,7 +818,7 @@ def main():
             next_obs, reward, terminated, truncated, info = current_env.step(action_2d)
             done = terminated or truncated
 
-            reward, current_progress, lap_count = compute_reward_paper_style(next_obs, done, centerline, prev_progress, start_idx, lap_count, action, last_action)
+            reward, current_progress, lap_count = compute_reward(next_obs, done, centerline, prev_progress, start_idx, lap_count, action, last_action)
             # Still need position tracking for lap completion
             car_x = next_obs.get('poses_x', [0.0])[0]
             car_y = next_obs.get('poses_y', [0.0])[0]
