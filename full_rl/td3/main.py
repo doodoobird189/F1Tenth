@@ -609,7 +609,7 @@ def get_reward_function():
         return compute_reward_hybrid_lidar
     else:
         print("📄 Using PAPER_STYLE reward function (original)")
-        return compute_reward_paper_style
+        return compute_reward_hybrid_lidar
 
 
 def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, current_progress, lap_count=0,

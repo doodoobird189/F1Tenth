@@ -17,13 +17,10 @@ class Config:
     LOAD_MODEL = None  # Set to checkpoint path to resume training, e.g., "./data/models/best_checkpoint.pth"
     
     # Reward function selection and tuning
-    REWARD_FUNCTION = "balanced"  # Options: "paper_style" (original), "balanced" (new racing-optimized)
+    REWARD_FUNCTION = "hybrid_lidar"  # Options: "paper_style" (original), "balanced" (new racing-optimized)
     
     # Smoothness penalty tuning (only affects balanced reward)
     SMOOTHNESS_LAMBDA = 0.1  # Default 0.1. Lower = allow more aggressive steering (0.05-0.02), Higher = force smoother (0.15-0.2)
-    
-    # Reward function selection
-    REWARD_FUNCTION = "balanced"  # Options: "paper_style" (original), "balanced" (new racing-optimized)
     
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
