@@ -531,11 +531,11 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
     clearance = 0.3 * front_min + 0.4 * front_median + 0.3 * front_mean
     clearance_norm = np.tanh(clearance / 5.0)  # Smooth normalization to [0,1)
     
-    # Clearance reward: encourages staying far from walls
-    # BUT penalize excessive caution (being >3m away suggests not racing optimally)
-    r_clearance = 0.3 * clearance_norm  # Range: 0 to +0.3
+    # Clearance reward: REDUCED to be secondary to speed (like normalized reward)
+    # Excessive caution (>3m) gets NO reward (agent should race, not cower)
+    r_clearance = 0.15 * clearance_norm  # REDUCED from 0.3 to 0.15
     if clearance > 3.0:
-        r_clearance *= 0.5  # Half reward if too cautious (discourages slow-and-safe)
+        r_clearance = 0.0  # NO reward for excessive caution (was 0.5×, now 0)
     
     # Early warning penalty for getting too close
     if front_min < 1.0:
@@ -565,17 +565,18 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
     
     r_heading = 0.15 * np.cos(delta_theta)  # Range: -0.15 to +0.15
     
-    # === 5. SPEED BONUS (Increased, scaled by safety) ===
+    # === 5. SPEED BONUS (STRENGTHENED to match normalized's speed dominance) ===
     vx = obs['linear_vels_x'][0] / Config.MAX_SPEED
     vx = np.clip(vx, 0.0, 1.0)
     
-    # Scale speed reward by clearance (encourage fast when safe)
-    clearance_factor = min(clearance / 2.0, 1.0)  # 1.0 when >2m clear
-    r_speed = 0.15 * vx * clearance_factor  # Range: 0 to +0.15
+    # Direct speed reward (like normalized) - only reduce if VERY close to walls
+    r_speed = 0.4 * vx  # INCREASED from 0.15 to 0.4 (closer to normalized's 0.6)
+    if clearance < 1.0:  # Only penalize if <1m from walls (dangerous)
+        r_speed *= 0.5  # Half reward in danger zone
     
-    # PENALTY for being too slow (prevents brake-and-safe strategy)
-    if vx < 0.3:  # Below 30% of max speed (2.4 m/s for 8.0 max)
-        r_speed -= 0.2 * (0.3 - vx)  # Progressive penalty up to -0.06
+    # STRONGER penalty for being too slow (prevents brake-and-safe strategy)
+    if vx < 0.4:  # RAISED threshold from 30% to 40% (3.2 m/s for 8.0 max)
+        r_speed -= 0.4 * (0.4 - vx)  # DOUBLED penalty: up to -0.16 (was -0.06)
     
     # === 6. STEERING SMOOTHNESS (Dual Penalty: Magnitude + Jerk) ===
     if current_action is not None and prev_action is not None:
