@@ -369,7 +369,7 @@ def compute_reward_balanced(obs, done, centerline, prev_progress, start_idx, lap
     """
     # Collision - strong negative signal
     if done:
-        return -5.0, prev_progress, lap_count
+        return -3.0, prev_progress, lap_count
     
     # === 1. PROGRESS REWARD (Primary signal) ===
     car_x = obs.get('poses_x', [0.0])[0]
@@ -428,8 +428,8 @@ def compute_reward_balanced(obs, done, centerline, prev_progress, start_idx, lap
     # === 4. SPEED BONUS (Momentum reward) ===
     vx = obs['linear_vels_x'][0] / Config.MAX_SPEED
     vx = np.clip(vx, 0.0, 1.0)
-    r_speed = 0.1 * vx  # Range: 0 to +0.1
-    
+    r_speed = 0.15 * vx  # Range: 0 to +0.15
+
     # === 5. STEERING SMOOTHNESS (Oscillation damping) ===
     if current_action is not None and prev_action is not None:
         delta_steer = abs(current_action[0] - prev_action[0])
@@ -704,6 +704,33 @@ def main():
     episode_rewards = []
     current_map = Config.MAP_NAME  # Start with default map
     current_env = env  # Start with default environment
+    
+    # Load checkpoint if specified
+    if Config.LOAD_MODEL is not None:
+        if os.path.exists(Config.LOAD_MODEL):
+            print(f"\n🔄 Loading checkpoint from: {Config.LOAD_MODEL}")
+            start_episode, checkpoint_reward, loaded_steps = load_checkpoint(agent, Config.LOAD_MODEL)
+            episode = start_episode
+            total_steps = loaded_steps
+            best_reward = checkpoint_reward
+            
+            # Calculate training episodes: episode count minus exploration episodes (~250)
+            # Exploration phase is ~100 steps/episode, training phase is ~250 steps/episode
+            if total_steps >= Config.START_TIMESTEPS:
+                # Estimate exploration episodes: 25k steps / 100 steps per episode ≈ 250 episodes
+                exploration_episodes = Config.START_TIMESTEPS // 100
+                training_episode = max(0, episode - exploration_episodes)
+            else:
+                training_episode = 0  # Still in exploration
+            
+            print(f"✅ Resumed from episode {episode}, total steps: {total_steps}")
+            print(f"   Training episode: {training_episode} (Episode {episode} - {Config.START_TIMESTEPS // 100} exploration eps)")
+            print(f"   Previous best reward: {checkpoint_reward:.1f}")
+        else:
+            print(f"⚠️ Checkpoint file not found: {Config.LOAD_MODEL}")
+            print(f"   Starting training from scratch...")
+    else:
+        print("\n🆕 Starting training from scratch")
     
     while total_steps < Config.MAX_STEPS:
 

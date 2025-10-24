@@ -1,0 +1,45 @@
+
+
+
+tensorboard --logdir=. --port=6006 --bind_all
+
+trajectory analysis - comparison of model trackline to raceline and centerline
+edit reward function
+
+add target speed 3m/s in reward
+** Issue with lidar - agent is hypersensitive to bumps and slight curves on wall - need solutions to make it less reactive
+		- adding a wall hug penalty would probably get rid of most of the issues
+
+**get gazebo working**
+
+ros stuff:
+
+colcon build --packages-select f1tenth_gym_ros
+
+cd /home/ethan/F1Tenth/full_rl/td3/car_deployment/ros2_ws && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 launch f1tenth_gym_ros gym_bridge_launch.py
+pkill -f gym_bridge && pkill -f rviz2
+
+cd /home/ethan/F1Tenth/full_rl/td3/car_deployment/ros2_ws && source /opt/ros/jazzy/setup.bash && python3 ../td3_ros_driver.py
+
+/home/ethan/F1Tenth/full_rl/f1tenth_gym/gym/f110_gym/envs/maps/Shanghai
+/home/ethan/F1Tenth/full_rl/td3/f1tenth_gym/gym/f110_gym/envs/maps/Shanghai/Shanghai_map.png
+
+** clear memeory:
+
+# Clear PageCache only
+sudo sync; sudo sh -c 'echo 1 > /proc/sys/vm/drop_caches'
+
+# Clear dentries and inodes
+sudo sync; sudo sh -c 'echo 2 > /proc/sys/vm/drop_caches'
+
+# Clear pagecache, dentries, and inodes
+sudo sync; sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+
+TODO!
+clean up code.
+fix debug display on curriculum- dislplay 314/inf on phase 2??
+add car deployment on sac
+graphing etc for scripsy
+maybe edit reward function for better turning and safety
+
+

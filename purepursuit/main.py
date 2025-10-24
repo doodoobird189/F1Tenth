@@ -216,7 +216,6 @@ def main():
 
     # Reading the starting pose and bearing from the raceline csv (has psi_rad)
     column_names = ['x_m', 'y_m', 'w_tr', 'right_m', 'w_tr', 'left_m']
-    x_m, y_m, w_tr_right_m, w_tr_left_m
     df = pd.read_csv(raceline_csv, delimiter=';', comment='#', names=column_names)
     starting_data = df.iloc[0]
     start_x = starting_data['x_m']

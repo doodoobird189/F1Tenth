@@ -9,6 +9,9 @@ class Config:
     # Reproducibility
     SEED = 42  # Set to None for random seed
     
+    # Model loading (resume training)
+    LOAD_MODEL = "./data/models/checkpoint_ep_300.pth"  # Set to checkpoint path to resume training, e.g., "./data/models/best_checkpoint.pth"
+    
     # Reward function selection and tuning
     REWARD_FUNCTION = "balanced"  # Options: "paper_style" (original), "balanced" (new racing-optimized)
     

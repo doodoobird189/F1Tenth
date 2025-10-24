@@ -13,6 +13,9 @@ class Config:
     42 was shit
     '''
     
+    # Model loading (resume training)
+    LOAD_MODEL = None  # Set to checkpoint path to resume training, e.g., "./data/models/best_checkpoint.pth"
+    
     # Reward function selection and tuning
     REWARD_FUNCTION = "balanced"  # Options: "paper_style" (original), "balanced" (new racing-optimized)
     
