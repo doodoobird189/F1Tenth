@@ -31,7 +31,8 @@ from main import get_state
 from main import reset_env_start_centerline, reset_env_random_centerline
 
 def test_policy(model_path, episodes=1):
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    # device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cpu")
     env = create_env()
     obs, _ = env.reset()
     state_dim = len(get_state(obs))

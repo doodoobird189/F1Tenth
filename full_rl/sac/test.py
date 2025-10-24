@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "BrandsHatch"
+map_name = "Nuerburgring"
 
 def create_env():
     map_path = os.path.join(
@@ -31,7 +31,8 @@ from main import get_state
 from main import reset_env_start_centerline
 
 def test_policy(model_path, episodes=1, deterministic=True):
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    # device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cpu")
     print(f"Using device: {device}")
     
     env = create_env()
@@ -98,12 +99,12 @@ def test_policy(model_path, episodes=1, deterministic=True):
 
 if __name__ == "__main__":
     # Choose which model to test
-    model_path = "./data/models/best_checkpoint.pth"  # Best training checkpoint
-    #model_path = "./data/models/checkpoint_ep_300.pth"  # Best evaluation checkpoint
+    #model_path = "./data/models/best_checkpoint.pth"  # Best training checkpoint
+    model_path = "./data/models/checkpoint_ep_450.pth"  # Best evaluation checkpoint
     #model_path = "./data/models/sac_final_actor.pth"  # Final model after all training
     
     # Test with deterministic policy (no exploration noise)
-    test_policy(model_path, episodes=5, deterministic=True)
+    test_policy(model_path, episodes=5, deterministic=False)
     
     # Optionally test with stochastic policy (with exploration)
     #test_policy(model_path, episodes=5, deterministic=False)

@@ -443,11 +443,163 @@ def compute_reward_balanced(obs, done, centerline, prev_progress, start_idx, lap
     return float(reward), current_progress, new_lap_count
 
 
+def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx, lap_count=0,
+                               current_action=None, prev_action=None):
+    """
+    🔬 HYBRID LIDAR REWARD - Combines Progress Tracking + LiDAR Clearance
+    
+    Best of both worlds for TD3:
+    - Progress tracking for strategic navigation (from balanced)
+    - LiDAR clearance for immediate reactive feedback (from normalized)
+    - Dual smoothness penalty for TD3's deterministic policy
+    
+    Components:
+    ✅ r_progress (×50):         Strategic progress signal (reduced from 100 for TD3)
+    ✅ r_clearance (×0.3):       LiDAR-based safety/smoothness (NEW - helps TD3!)
+    ✅ r_center (×0.1):          Weak centerline guidance (reduced, LiDAR does most)
+    ✅ r_heading (×0.15):        Heading alignment (same as balanced)
+    ✅ r_speed (×0.15):          Speed bonus scaled by safety
+    ✅ r_steering_mag (×0.2):    Magnitude penalty - prevents wall-hugging (NEW!)
+    ✅ r_steering_jerk (×0.3):   Jerk penalty - prevents overcorrection (NEW!)
+    ✅ r_crash (−5.0 to −7.0):   Speed-scaled collision penalty
+    
+    Key improvements for TD3:
+    • Dense LiDAR feedback → immediate reactive signals (TD3's strength)
+    • Dual smoothness (mag+jerk) → prevents wall-hugging AND jerking
+    • Reduced progress weight → less reliance on sparse rewards
+    • Speed-scaled rewards → encourages safe speed management
+    """
+    
+    # === CRASH PENALTY (Speed-aware) ===
+    if done:
+        # Get LiDAR to check if it was a wall crash
+        scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
+        n = len(scan)
+        mid = n // 2
+        sector = scan[mid - n//10 : mid + n//10]  # Front 20%
+        front_min = float(np.min(sector))
+        
+        # Base crash penalty
+        crash_penalty = -5.0
+        
+        # Additional penalty based on speed (crashing fast is worse)
+        vx = obs.get('linear_vels_x', [0.0])[0]
+        speed_factor = vx / Config.MAX_SPEED  # 0 to 1
+        crash_penalty -= 2.0 * speed_factor  # Up to -2.0 more
+        
+        return crash_penalty, prev_progress, lap_count
+    
+    # === 1. PROGRESS REWARD (Reduced weight for TD3) ===
+    car_x = obs.get('poses_x', [0.0])[0]
+    car_y = obs.get('poses_y', [0.0])[0]
+    
+    distances = np.sqrt((centerline['x_m'] - car_x)**2 + (centerline['y_m'] - car_y)**2)
+    closest_idx = np.argmin(distances)
+    centerline_len = len(centerline)
+    
+    # Continuous progress tracking
+    progress_from_start = (closest_idx - start_idx) % centerline_len
+    base_progress = progress_from_start / centerline_len
+    current_progress = base_progress + lap_count
+    progress_delta = current_progress - prev_progress
+    
+    # Lap completion detection
+    new_lap_count = lap_count
+    if prev_progress > 0.9 and base_progress < 0.1 and progress_delta < -0.5:
+        new_lap_count += 1
+        current_progress = base_progress + new_lap_count
+        progress_delta = current_progress - prev_progress
+    elif progress_delta > 0.5:
+        progress_delta -= 1.0
+    elif progress_delta < -0.5 and new_lap_count == lap_count:
+        progress_delta += 1.0
+    
+    # Progress reward: REDUCED to 50 (from 100) to make room for LiDAR signals
+    r_progress = progress_delta * 50.0
+    
+    # === 2. LIDAR CLEARANCE (NEW - TD3's reactive strength!) ===
+    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
+    n = len(scan)
+    mid = n // 2
+    # Front sector: 20% of scan for stable measurement
+    sector = scan[mid - n//10 : mid + n//10]
+    
+    front_min = float(np.min(sector))
+    front_median = float(np.median(sector))
+    front_mean = float(np.mean(sector))
+    
+    # Blended clearance metric (robust to noise)
+    clearance = 0.3 * front_min + 0.4 * front_median + 0.3 * front_mean
+    clearance_norm = np.tanh(clearance / 5.0)  # Smooth normalization to [0,1)
+    
+    # Clearance reward: encourages staying far from walls
+    r_clearance = 0.3 * clearance_norm  # Range: 0 to +0.3
+    
+    # Early warning penalty for getting too close
+    if front_min < 1.0:
+        r_danger = -0.2 * (1.0 - front_min)  # Progressive penalty: 0 to -0.2
+    else:
+        r_danger = 0.0
+    
+    # === 3. CENTERLINE DEVIATION (Reduced - LiDAR does most of this) ===
+    lateral_distance = np.min(distances)
+    track_half_width = 1.1
+    normalized_offset = lateral_distance / track_half_width
+    
+    # Reduced centerline penalty (LiDAR clearance handles wall avoidance)
+    r_center = -0.1 * normalized_offset  # Range: 0 to -0.1 (reduced from -0.2)
+    
+    # === 4. HEADING ALIGNMENT (Same as balanced) ===
+    car_theta = obs.get('poses_theta', [0.0])[0]
+    
+    lookahead_points = 5
+    next_idx = (closest_idx + lookahead_points) % centerline_len
+    dx = centerline.iloc[next_idx]['x_m'] - centerline.iloc[closest_idx]['x_m']
+    dy = centerline.iloc[next_idx]['y_m'] - centerline.iloc[next_idx]['y_m']
+    centerline_theta = np.arctan2(dy, dx)
+    
+    delta_theta = car_theta - centerline_theta
+    delta_theta = np.arctan2(np.sin(delta_theta), np.cos(delta_theta))
+    
+    r_heading = 0.15 * np.cos(delta_theta)  # Range: -0.15 to +0.15
+    
+    # === 5. SPEED BONUS (Increased, scaled by safety) ===
+    vx = obs['linear_vels_x'][0] / Config.MAX_SPEED
+    vx = np.clip(vx, 0.0, 1.0)
+    
+    # Scale speed reward by clearance (encourage fast when safe)
+    clearance_factor = min(clearance / 2.0, 1.0)  # 1.0 when >2m clear
+    r_speed = 0.15 * vx * clearance_factor  # Range: 0 to +0.15
+    
+    # === 6. STEERING SMOOTHNESS (Dual Penalty: Magnitude + Jerk) ===
+    if current_action is not None and prev_action is not None:
+        # Steering magnitude penalty - prevents wall-hugging and sustained hard steering
+        steering_magnitude = abs(current_action[0])
+        r_steering_mag = -0.2 * steering_magnitude  # Range: 0 to -0.16 (at 0.8 steer)
+        
+        # Steering jerk penalty - prevents jerky overcorrection
+        delta_steer = abs(current_action[0] - prev_action[0])
+        r_steering_jerk = -0.3 * delta_steer  # Range: 0 to -0.48 (at full change)
+        
+        # Total smoothness penalty (combined approach)
+        r_smooth = r_steering_mag + r_steering_jerk
+    else:
+        r_smooth = 0.0
+    
+    # === TOTAL REWARD ===
+    reward = r_progress + r_clearance + r_danger + r_center + r_heading + r_speed + r_smooth
+    
+    return float(reward), current_progress, new_lap_count
+
+
 def get_reward_function():
     """Select reward function based on config."""
     if Config.REWARD_FUNCTION == "balanced":
         print("🏁 Using BALANCED reward function (racing-optimized)")
         return compute_reward_balanced
+    elif Config.REWARD_FUNCTION == "hybrid_lidar":
+        print("🔬 Using HYBRID LIDAR reward function (LiDAR + Progress)")
+        return compute_reward_hybrid_lidar
     else:
         print("📄 Using PAPER_STYLE reward function (original)")
         return compute_reward_paper_style
