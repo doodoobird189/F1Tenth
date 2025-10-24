@@ -612,6 +612,7 @@ def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, l
       - Smoothness penalty (jerk)
       - Bounded crash penalty with speed scaling
       - Early warning for risky proximity
+      - Progress tracking (for lap completion ONLY, not used in reward)
     
     Components:
     ✅ r_speed (×0.6):        Direct speed reward [0, 0.6] (DOMINANT)
@@ -642,6 +643,33 @@ def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, l
         crash_penalty -= 2.0 * speed_factor  # Up to -2.0 more
         
         return crash_penalty, prev_progress, lap_count
+    
+    # === PROGRESS TRACKING (For lap completion detection only, NOT used in reward) ===
+    car_x = obs.get('poses_x', [0.0])[0]
+    car_y = obs.get('poses_y', [0.0])[0]
+    
+    distances = np.sqrt((centerline['x_m'] - car_x)**2 + (centerline['y_m'] - car_y)**2)
+    closest_idx = np.argmin(distances)
+    centerline_len = len(centerline)
+    
+    # Continuous progress tracking
+    progress_from_start = (closest_idx - start_idx) % centerline_len
+    base_progress = progress_from_start / centerline_len
+    current_progress = base_progress + lap_count
+    progress_delta = current_progress - prev_progress
+    
+    # Lap completion detection
+    new_lap_count = lap_count
+    if prev_progress > 0.9 and base_progress < 0.1 and progress_delta < -0.5:
+        new_lap_count += 1
+        current_progress = base_progress + new_lap_count
+        progress_delta = current_progress - prev_progress
+    elif progress_delta > 0.5:  # Backwards wrap-around
+        progress_delta -= 1.0
+    elif progress_delta < -0.5 and new_lap_count == lap_count:  # Large backward jump
+        progress_delta += 1.0
+    elif progress_delta < -0.5 and new_lap_count == lap_count:  # Large backward jump
+        progress_delta += 1.0
     
     # === 1. FORWARD VELOCITY (Primary signal) ===
     vx = obs.get('linear_vels_x', [0.0])[0]
@@ -683,14 +711,14 @@ def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, l
     else:
         r_risk = 0.0
     
-    # === TOTAL REWARD ===
+    # === TOTAL REWARD (Progress NOT included - purely reactive reward) ===
     reward = r_speed + r_clearance + r_steering_mag + r_steering_jerk + r_risk
     
     # Clip to prevent extreme values
     reward = float(np.clip(reward, -10.0, 1.0))
     
-    # No progress tracking - just return previous state
-    return reward, prev_progress, lap_count
+    # Return reward with updated progress tracking (for lap completion detection)
+    return reward, current_progress, new_lap_count
 
 
 def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap_count=0,
@@ -1169,8 +1197,8 @@ def main():
         exploration_just_ended = False  # Track if exploration just ended this episode
         
         # training loop - end when lap completed or crashed
-        max_steps = 2000 if total_steps < Config.START_TIMESTEPS else 5000  # More steps for lap completion
-        while not done and not lap_completed: 
+        max_steps = 2000 if total_steps < Config.START_TIMESTEPS else 8000  # More steps for lap completion
+        while not done and not lap_completed and episode_steps < max_steps: 
             
             # Check if exploration just ended and reset car to random position for diverse learning
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:

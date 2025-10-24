@@ -4,16 +4,16 @@ class Config:
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
-    MAX_SPEED = 8.0  # Reduced from 10.0 to 8.0 for better cornering control
+    MAX_SPEED = 6.0  # Optimal balance: physics-safe turn radius (3.7m) with adequate reaction time
     
     # Reproducibility
     SEED = 42  # Set to None for random seed
     
     # Model loading (resume training)
-    LOAD_MODEL = "./data/models/checkpoint_ep_300.pth"  # Set to checkpoint path to resume training, e.g., "./data/models/best_checkpoint.pth"
+    LOAD_MODEL = None  # Set to checkpoint path to resume training, e.g., "./data/models/best_checkpoint.pth"
     
     # Reward function selection and tuning
-    REWARD_FUNCTION = "balanced"  # Options: "paper_style" (original), "balanced" (racing-optimized), "hybrid_lidar" (LiDAR + Progress)
+    REWARD_FUNCTION = "normalized"  # Options: "paper_style" (original), "balanced" (racing-optimized), "hybrid_lidar" (LiDAR + Progress), "normalized" (simple & effective), "enhanced" (normalized + heading + side clearance)
     
     # Smoothness penalty tuning (only affects balanced reward)
     SMOOTHNESS_LAMBDA = 0.1  # Default 0.1. Lower = allow more aggressive steering (0.05-0.02), Higher = force smoother (0.15-0.2)
@@ -21,18 +21,18 @@ class Config:
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
         # Phase 1: BrandsHatch map only
-        'phase1_episodes': 200,  # Episodes 1-2000 (2000 episodes total)
+        'phase1_episodes': 250,  # Episodes 1-250 (250 episodes total)
         'phase1_maps': ["BrandsHatch"],
-        'phase1_rotation_interval': 200,  # Single map for entire phase
+        'phase1_rotation_interval': 250,  # Single map for entire phase
 
         # Phase 2: Rotate across multiple maps every 10 episodes
-        'phase2_episodes': 900,  # Episodes 2001-2700 (700 episodes total)
-        'phase2_maps': ["BrandsHatch", "Silverstone", "Nuerburgring"],
+        'phase2_episodes': 900,  # Episodes 251-900 (650 episodes total)
+        'phase2_maps': ["BrandsHatch", "Oschersleben", "Nuerburgring"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
 
         # Phase 3: Random sampling from all maps
         'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
-        'phase3_maps': ["BrandsHatch", "Silverstone", "Nuerburgring"],
+        'phase3_maps': ["BrandsHatch", "Oschersleben", "Nuerburgring"],
     }
 
     # Discounting / target network

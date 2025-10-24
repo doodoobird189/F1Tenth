@@ -600,6 +600,250 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
     return float(reward), current_progress, new_lap_count
 
 
+def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, lap_count=0,
+                              current_action=None, prev_action=None):
+    """
+    🔬 NORMALIZED REWARD - Simple and Effective
+    
+    Proven to work well with TD3. Focus on direct speed reward without complex progress tracking.
+    Key features:
+      - Forward velocity (normalized by max_speed) - DOMINANT signal
+      - LiDAR clearance (front sector, normalized and squashed)
+      - Steering magnitude penalty (normalized)
+      - Smoothness penalty (jerk)
+      - Bounded crash penalty with speed scaling
+      - Early warning for risky proximity
+      - Progress tracking (for lap completion ONLY, not used in reward)
+    
+    Components:
+    ✅ r_speed (×0.6):        Direct speed reward [0, 0.6] (DOMINANT)
+    ✅ r_clearance (×0.3):    LiDAR-based safety [0, 0.3]
+    ✅ r_steering_mag (×0.2): Magnitude penalty [0, -0.2]
+    ✅ r_steering_jerk (×0.3): Jerk penalty [0, -0.3]
+    ✅ r_crash (−5.0 to −7.0): Speed-scaled collision penalty
+    ✅ r_risk (−0.3):         Early warning for proximity <1m
+    
+    Range: [-10.0, 1.0] (clipped)
+    Typical: +0.4 to +0.5 per step when racing well
+    """
+    
+    # === CRASH PENALTY (Speed-aware) ===
+    if done:
+        scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
+        n = len(scan)
+        mid = n // 2
+        sector = scan[mid - n//10 : mid + n//10]
+        front_min = float(np.min(sector))
+        
+        # Base crash penalty
+        crash_penalty = -5.0
+        
+        # Additional penalty based on speed
+        vx = obs.get('linear_vels_x', [0.0])[0]
+        speed_factor = vx / Config.MAX_SPEED
+        crash_penalty -= 2.0 * speed_factor  # Up to -2.0 more
+        
+        return crash_penalty, prev_progress, lap_count
+    
+    # === PROGRESS TRACKING (For lap completion detection only, NOT used in reward) ===
+    car_x = obs.get('poses_x', [0.0])[0]
+    car_y = obs.get('poses_y', [0.0])[0]
+    
+    distances = np.sqrt((centerline['x_m'] - car_x)**2 + (centerline['y_m'] - car_y)**2)
+    closest_idx = np.argmin(distances)
+    centerline_len = len(centerline)
+    
+    # Continuous progress tracking
+    progress_from_start = (closest_idx - start_idx) % centerline_len
+    base_progress = progress_from_start / centerline_len
+    current_progress = base_progress + lap_count
+    progress_delta = current_progress - prev_progress
+    
+    # Lap completion detection
+    new_lap_count = lap_count
+    if prev_progress > 0.9 and base_progress < 0.1 and progress_delta < -0.5:
+        new_lap_count += 1
+        current_progress = base_progress + new_lap_count
+        progress_delta = current_progress - prev_progress
+    elif progress_delta > 0.5:  # Backwards wrap-around
+        progress_delta -= 1.0
+    elif progress_delta < -0.5 and new_lap_count == lap_count:  # Large backward jump
+        progress_delta += 1.0
+    
+    # === 1. FORWARD VELOCITY (Primary signal) ===
+    vx = obs.get('linear_vels_x', [0.0])[0]
+    vx_norm = np.clip(vx / Config.MAX_SPEED, 0.0, 1.0)
+    r_speed = 0.6 * vx_norm  # Range: [0, 0.6] - DOMINANT signal (FIXED: was 0.5, now matches TD3)
+
+    # === 2. LIDAR CLEARANCE ===
+    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
+    n = len(scan)
+    mid = n // 2
+    sector = scan[mid - n//10 : mid + n//10]  # Front 20%
+    
+    front_min = float(np.min(sector))
+    front_median = float(np.median(sector))
+    front_mean = float(np.mean(sector))
+    
+    # Blended clearance metric (robust to noise)
+    clearance = 0.3 * front_min + 0.4 * front_median + 0.3 * front_mean
+    clearance_norm = np.tanh(clearance / 5.0)  # Smooth [0,1)
+    r_clearance = 0.3 * clearance_norm  # Range: [0, 0.3]
+    
+    # === 3. STEERING MAGNITUDE PENALTY ===
+    if current_action is not None:
+        steering = float(current_action[0])
+        r_steering_mag = -0.2 * abs(steering)  # Range: [0, -0.2]
+    else:
+        r_steering_mag = 0.0
+    
+    # === 4. SMOOTHNESS PENALTY (Jerk) ===
+    if current_action is not None and prev_action is not None:
+        delta_steer = abs(current_action[0] - prev_action[0])
+        r_steering_jerk = -0.3 * delta_steer  # Range: [0, -0.3]
+    else:
+        r_steering_jerk = 0.0
+    
+    # === 5. EARLY WARNING FOR RISKY PROXIMITY ===
+    if front_min < 1.0:
+        r_risk = -0.3 * (1.0 - front_min)  # Progressive penalty: [0, -0.3]
+    else:
+        r_risk = 0.0
+    
+    # === TOTAL REWARD (Progress NOT included - purely reactive reward) ===
+    reward = r_speed + r_clearance + r_steering_mag + r_steering_jerk + r_risk
+    
+    # Clip to prevent extreme values
+    reward = float(np.clip(reward, -10.0, 1.0))
+    
+    # Return reward with updated progress tracking (for lap completion detection)
+    return reward, current_progress, new_lap_count
+    return reward, prev_progress, lap_count
+
+
+def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap_count=0,
+                           current_action=None, prev_action=None):
+    """
+    🌟 ENHANCED REWARD - Normalized + Heading + Side Clearance
+    
+    Extends normalized reward with:
+      - Heading alignment toward next waypoint (strategic)
+      - Side LiDAR sectors for wide-map turn awareness
+      - All benefits of normalized reward
+    
+    Components:
+    ✅ r_speed (×0.5):          Direct speed reward [0, 0.5]
+    ✅ r_clearance_front (×0.25): Front LiDAR clearance [0, 0.25]
+    ✅ r_clearance_side (×0.15):  Side LiDAR clearance [0, 0.15] (NEW!)
+    ✅ r_heading (×0.2):        Alignment with next waypoint [0, 0.2] (NEW!)
+    ✅ r_steering_mag (×0.2):   Magnitude penalty [0, -0.2]
+    ✅ r_steering_jerk (×0.3):  Jerk penalty [0, -0.3]
+    ✅ r_crash (−5.0 to −7.0):  Speed-scaled collision penalty
+    ✅ r_risk (−0.3):           Early warning for proximity <1m
+    
+    Range: [-10.0, 1.0] (clipped)
+    Typical: +0.4 to +0.6 per step when racing well with good heading
+    """
+    
+    # === CRASH PENALTY (Speed-aware) ===
+    if done:
+        scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
+        n = len(scan)
+        mid = n // 2
+        sector = scan[mid - n//10 : mid + n//10]
+        front_min = float(np.min(sector))
+        
+        crash_penalty = -5.0
+        vx = obs.get('linear_vels_x', [0.0])[0]
+        speed_factor = vx / Config.MAX_SPEED
+        crash_penalty -= 2.0 * speed_factor
+        
+        return crash_penalty, prev_progress, lap_count
+    
+    # === 1. FORWARD VELOCITY ===
+    vx = obs.get('linear_vels_x', [0.0])[0]
+    vx_norm = np.clip(vx / Config.MAX_SPEED, 0.0, 1.0)
+    r_speed = 0.5 * vx_norm  # Range: [0, 0.5] - slightly reduced to make room for heading
+    
+    # === 2. LIDAR CLEARANCE (FRONT + SIDES) ===
+    scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
+    n = len(scan)
+    mid = n // 2
+    
+    # Front sector (20%)
+    sector_front = scan[mid - n//10 : mid + n//10]
+    front_min = float(np.min(sector_front))
+    front_median = float(np.median(sector_front))
+    front_mean = float(np.mean(sector_front))
+    clearance_front = 0.3 * front_min + 0.4 * front_median + 0.3 * front_mean
+    clearance_front_norm = np.tanh(clearance_front / 5.0)
+    r_clearance_front = 0.25 * clearance_front_norm  # Range: [0, 0.25]
+    
+    # Side sectors (±45° from front) for turn awareness
+    sector_left = scan[mid - n//8 : mid - n//10]
+    sector_right = scan[mid + n//10 : mid + n//8]
+    left_min = float(np.min(sector_left)) if len(sector_left) > 0 else 10.0
+    right_min = float(np.min(sector_right)) if len(sector_right) > 0 else 10.0
+    side_clearance = np.tanh(min(left_min, right_min) / 5.0)
+    r_clearance_side = 0.15 * side_clearance  # Range: [0, 0.15]
+    
+    # === 3. HEADING ALIGNMENT ===
+    car_x = obs.get('poses_x', [0.0])[0]
+    car_y = obs.get('poses_y', [0.0])[0]
+    car_theta = obs.get('poses_theta', [0.0])[0]
+    
+    # Find closest waypoint and next waypoint
+    distances = np.sqrt((centerline['x_m'] - car_x)**2 + (centerline['y_m'] - car_y)**2)
+    closest_idx = np.argmin(distances)
+    centerline_len = len(centerline)
+    
+    # Look ahead 5-10 waypoints for heading target
+    lookahead_points = 7
+    next_idx = (closest_idx + lookahead_points) % centerline_len
+    dx = centerline.iloc[next_idx]['x_m'] - car_x
+    dy = centerline.iloc[next_idx]['y_m'] - car_y
+    heading_to_goal = np.arctan2(dy, dx)
+    
+    # Heading difference
+    delta_heading = car_theta - heading_to_goal
+    delta_heading = np.arctan2(np.sin(delta_heading), np.cos(delta_heading))
+    
+    # Reward alignment (cos gives 1.0 when aligned, 0.0 when perpendicular)
+    heading_reward = np.cos(delta_heading)
+    heading_reward = np.clip(heading_reward, 0.0, 1.0)  # Only positive
+    r_heading = 0.2 * heading_reward  # Range: [0, 0.2]
+    
+    # === 4. STEERING MAGNITUDE PENALTY ===
+    if current_action is not None:
+        steering = float(current_action[0])
+        r_steering_mag = -0.2 * abs(steering)
+    else:
+        r_steering_mag = 0.0
+    
+    # === 5. SMOOTHNESS PENALTY (Jerk) ===
+    if current_action is not None and prev_action is not None:
+        delta_steer = abs(current_action[0] - prev_action[0])
+        r_steering_jerk = -0.3 * delta_steer
+    else:
+        r_steering_jerk = 0.0
+    
+    # === 6. EARLY WARNING FOR RISKY PROXIMITY ===
+    if front_min < 1.0:
+        r_risk = -0.3 * (1.0 - front_min)
+    else:
+        r_risk = 0.0
+    
+    # === TOTAL REWARD ===
+    reward = (r_speed + r_clearance_front + r_clearance_side + r_heading + 
+              r_steering_mag + r_steering_jerk + r_risk)
+    
+    # Clip to prevent extreme values
+    reward = float(np.clip(reward, -10.0, 1.0))
+    
+    # No progress tracking - just return previous state
+    return reward, prev_progress, lap_count
+
+
 def get_reward_function():
     """Select reward function based on config."""
     if Config.REWARD_FUNCTION == "balanced":
@@ -608,6 +852,12 @@ def get_reward_function():
     elif Config.REWARD_FUNCTION == "hybrid_lidar":
         print("🔬 Using HYBRID LIDAR reward function (LiDAR + Progress)")
         return compute_reward_hybrid_lidar
+    elif Config.REWARD_FUNCTION == "normalized":
+        print("🔬 Using NORMALIZED reward function (Simple & Effective)")
+        return compute_reward_normalized
+    elif Config.REWARD_FUNCTION == "enhanced":
+        print("🌟 Using ENHANCED reward function (Normalized + Heading + Side Clearance)")
+        return compute_reward_enhanced
     else:
         print("📄 Using PAPER_STYLE reward function (original)")
         return compute_reward_paper_style
@@ -949,9 +1199,9 @@ def main():
         exploration_just_ended = False  # Track if exploration just ended this episode
         
         # training loop - end when lap completed or crashed
-        max_steps = 2000 if total_steps < Config.START_TIMESTEPS else 5000  # More steps for lap completion
-        while not done and not lap_completed: 
-            
+        max_steps = 2000 if total_steps < Config.START_TIMESTEPS else 8000  # More steps for lap completion
+        while not done and not lap_completed and episode_steps < max_steps: 
+
             # Check if exploration just ended and reset car to random position for diverse learning
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
                 print(f"  🔄 Resetting car to random position for diverse learning...")

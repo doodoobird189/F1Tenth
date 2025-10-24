@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "Nuerburgring"
+map_name = "IMS"
 
 def create_env():
     map_path = os.path.join(
@@ -77,7 +77,7 @@ def test_policy(model_path, episodes=1, deterministic=True):
             # Use deterministic policy for evaluation (no exploration noise)
             action = agent.select_action(state, evaluate=deterministic)
             action[0] = np.clip(action[0], -0.8, 0.8)
-            action[1] = np.clip(action[1], 1.0, 8.0)
+            action[1] = np.clip(action[1], 1.0, 5.0)
 
             if steps % 100 == 0:
                 print(f"  Step {steps}: Action steer={action[0]:.2f}, speed={action[1]:.2f}")

@@ -105,16 +105,16 @@ class TD3:
         if max_steps is not None and max_steps > 0:
             # Anneal noise from 0.5 to 0.1 over training
             noise_scale = max(0.1, 0.5 * (1 - step / max_steps))
-            noise[0] = np.random.normal(0, 0.1 * noise_scale)     # Steering noise
-            noise[1] = np.random.normal(0, 0.475 * noise_scale)   # Speed noise
+            noise[0] = np.random.normal(0, 0.1 * noise_scale)      # Steering noise
+            noise[1] = np.random.normal(0, 0.34 * noise_scale)     # Speed noise (scaled for 6 m/s: 0.475 * 5/7 = 0.34)
             
             # Log noise scale periodically for monitoring
             if step % 10000 == 0 and self.writer is not None:
                 self.writer.add_scalar('Training/Noise_Scale', noise_scale, step)
         else:
             # Fallback to constant noise if no annealing info provided
-            noise[0] = np.random.normal(0, 0.1)    # Steering noise
-            noise[1] = np.random.normal(0, 0.475)  # Speed noise
+            noise[0] = np.random.normal(0, 0.1)     # Steering noise
+            noise[1] = np.random.normal(0, 0.34)    # Speed noise (scaled for 6 m/s)
 
         action = action + noise
         # Clip steering and speed separately
@@ -177,10 +177,10 @@ class TD3:
 
 
         with torch.no_grad():
-            # FIXED: Use proportionally scaled noise values for 8 m/s max speed
+            # Target policy smoothing: Add noise to target actions for robustness
             noise = torch.zeros_like(action)
-            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1   # Steering noise (unchanged)
-            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.525  # Speed noise (scaled proportionally for 8 m/s)
+            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1    # Steering noise (unchanged)
+            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.375  # Speed noise (scaled for 6 m/s: 0.525 * 5/7 = 0.375)
             noise = noise.clamp(-Config.NOISE_CLIP, Config.NOISE_CLIP)
 
             # Target action with noise
