@@ -514,8 +514,8 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
     elif progress_delta < -0.5 and new_lap_count == lap_count:
         progress_delta += 1.0
     
-    # Progress reward: REDUCED to 50 (from 100) to make room for LiDAR signals
-    r_progress = progress_delta * 50.0
+    # Progress reward: INCREASED back to 100 to dominate over clearance (prevent slow-and-safe strategy)
+    r_progress = progress_delta * 100.0
     
     # === 2. LIDAR CLEARANCE (NEW - TD3's reactive strength!) ===
     scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
@@ -533,7 +533,10 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
     clearance_norm = np.tanh(clearance / 5.0)  # Smooth normalization to [0,1)
     
     # Clearance reward: encourages staying far from walls
+    # BUT penalize excessive caution (being >3m away suggests not racing optimally)
     r_clearance = 0.3 * clearance_norm  # Range: 0 to +0.3
+    if clearance > 3.0:
+        r_clearance *= 0.5  # Half reward if too cautious (discourages slow-and-safe)
     
     # Early warning penalty for getting too close
     if front_min < 1.0:
@@ -571,11 +574,15 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
     clearance_factor = min(clearance / 2.0, 1.0)  # 1.0 when >2m clear
     r_speed = 0.15 * vx * clearance_factor  # Range: 0 to +0.15
     
+    # PENALTY for being too slow (prevents brake-and-safe strategy)
+    if vx < 0.3:  # Below 30% of max speed (2.4 m/s for 8.0 max)
+        r_speed -= 0.2 * (0.3 - vx)  # Progressive penalty up to -0.06
+    
     # === 6. STEERING SMOOTHNESS (Dual Penalty: Magnitude + Jerk) ===
     if current_action is not None and prev_action is not None:
-        # Steering magnitude penalty - prevents wall-hugging and sustained hard steering
+        # Steering magnitude penalty - QUADRATIC to heavily penalize sustained hard steering
         steering_magnitude = abs(current_action[0])
-        r_steering_mag = -0.2 * steering_magnitude  # Range: 0 to -0.16 (at 0.8 steer)
+        r_steering_mag = -0.3 * (steering_magnitude ** 2)  # Quadratic! Range: 0 to -0.19 (at 0.8 steer)
         
         # Steering jerk penalty - prevents jerky overcorrection
         delta_steer = abs(current_action[0] - prev_action[0])
