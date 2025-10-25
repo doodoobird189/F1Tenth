@@ -52,13 +52,13 @@ class EvaluationConfig:
     
     # ==================== BASELINE PARAMETERS ====================
     # Follow-the-Gap parameters
-    FTG_MAX_SPEED = 10.0
+    FTG_MAX_SPEED = 6.0  # Updated to match RL agents (physics-safe speed)
     FTG_MIN_SPEED = 1.0
     FTG_BUBBLE_RADIUS = 0.8
     
     # Pure Pursuit parameters
     PP_WHEELBASE = 0.33
-    PP_MAX_SPEED = 8.0
+    PP_MAX_SPEED = 6.0  # Updated to match RL agents (physics-safe speed)
     PP_MIN_SPEED = 1.5
     PP_LOOKAHEAD_DISTANCE = 1.5
     

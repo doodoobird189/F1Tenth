@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "IMS"
+map_name = "BrandsHatch"  # Match training configuration
 
 def create_env():
     map_path = os.path.join(
@@ -77,7 +77,7 @@ def test_policy(model_path, episodes=1, deterministic=True):
             # Use deterministic policy for evaluation (no exploration noise)
             action = agent.select_action(state, evaluate=deterministic)
             action[0] = np.clip(action[0], -0.8, 0.8)
-            action[1] = np.clip(action[1], 1.0, 5.0)
+            action[1] = np.clip(action[1], 1.0, 6.0)
 
             if steps % 100 == 0:
                 print(f"  Step {steps}: Action steer={action[0]:.2f}, speed={action[1]:.2f}")
@@ -100,7 +100,7 @@ def test_policy(model_path, episodes=1, deterministic=True):
 if __name__ == "__main__":
     # Choose which model to test
     #model_path = "./data/models/best_checkpoint.pth"  # Best training checkpoint
-    model_path = "./data/models/checkpoint_ep_450.pth"  # Best evaluation checkpoint
+    model_path = "./data/models/checkpoint_ep_300.pth"  # Best evaluation checkpoint
     #model_path = "./data/models/sac_final_actor.pth"  # Final model after all training
     
     # Test with deterministic policy (no exploration noise)
