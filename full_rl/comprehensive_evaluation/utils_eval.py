@@ -42,6 +42,18 @@ def load_centerline(map_name: str) -> pd.DataFrame:
     )
 
 
+def load_raceline(map_name: str) -> pd.DataFrame:
+    """Load raceline CSV for the specified map"""
+    raceline_path = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_raceline.csv'
+    # Raceline format: s_m; x_m; y_m; psi_rad; kappa_radpm; vx_mps; ax_mps2
+    return pd.read_csv(
+        raceline_path,
+        skiprows=3,  # Skip header comments
+        sep=';',
+        names=['s_m', 'x_m', 'y_m', 'psi_rad', 'kappa_radpm', 'vx_mps', 'ax_mps2']
+    )
+
+
 def reset_env_centerline_start(env, centerline: pd.DataFrame, idx: int = 0):
     """Reset environment to a specific position on the centerline"""
     x = centerline.iloc[idx]['x_m']
@@ -110,19 +122,19 @@ def compute_lap_time(steps: int, timestep: float = 0.01) -> float:
     return steps * timestep
 
 
-def compute_path_deviation(trajectory: np.ndarray, centerline: pd.DataFrame) -> Tuple[float, float, List[float]]:
+def compute_path_deviation(trajectory: np.ndarray, raceline: pd.DataFrame) -> Tuple[float, float, List[float]]:
     """
-    Compute path deviation statistics from centerline
+    Compute path deviation statistics from raceline (optimal racing line)
     Returns: (mean_deviation, std_deviation, deviations_list)
     """
     deviations = []
     
     for point in trajectory:
         x, y = point[0], point[1]
-        # Find closest centerline point
+        # Find closest raceline point
         distances = np.sqrt(
-            (centerline['x_m'] - x)**2 + 
-            (centerline['y_m'] - y)**2
+            (raceline['x_m'] - x)**2 + 
+            (raceline['y_m'] - y)**2
         )
         min_deviation = distances.min()
         deviations.append(min_deviation)

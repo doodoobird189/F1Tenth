@@ -17,17 +17,17 @@ class EvaluationConfig:
     
     # Maps to test (Phase 1 and Phase 2 from curriculum)
     TEST_MAPS = {
-        'phase1': ["Austin"],
-        'phase2': ["Austin", "Nuerburgring", "Silverstone", "Catalunya"]
+        'phase1': ["BrandsHatch"],
+        'phase2': ["BrandsHatch", "Oschersleben", "Nuerburgring"]
     }
     
     # All maps combined for comprehensive testing
-    ALL_TEST_MAPS = ["Austin", "Nuerburgring", "Silverstone", "Catalunya"]
+    ALL_TEST_MAPS = ["BrandsHatch", "Oschersleben", "Nuerburgring"]
     
     # ==================== ENVIRONMENT PARAMETERS ====================
     MAX_STEPS_PER_EPISODE = 5000  # Maximum steps before episode terminates
     TIMESTEP = 0.01
-    MAX_SPEED = 8.0
+    MAX_SPEED = 6.0  # Updated to match training config (physics-safe speed)
     MAX_STEERING = 0.8
     
     # ==================== NOISE ROBUSTNESS TESTING ====================

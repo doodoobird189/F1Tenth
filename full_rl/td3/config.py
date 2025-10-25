@@ -7,7 +7,7 @@ class Config:
     MAX_SPEED = 6.0  # Optimal balance: physics-safe turn radius (3.7m) with adequate reaction time
     
     # Reproducibility
-    SEED = 2  # Set to None for random seed
+    SEED = 42  # Set to None for random seed
     '''
     Random seed for reproducibility
     42 was shit
@@ -18,19 +18,19 @@ class Config:
     
     # Reward function selection and tuning
     REWARD_FUNCTION = "hybrid_lidar"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced"
-    
+
     # Smoothness penalty tuning (only affects balanced reward)
     SMOOTHNESS_LAMBDA = 0.1  # Default 0.1. Lower = allow more aggressive steering (0.05-0.02), Higher = force smoother (0.15-0.2)
     
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
         # Phase 1: BrandsHatch map only
-        'phase1_episodes': 250,  # Episodes 1-250 (250 episodes total)
+        'phase1_episodes': 200,  # Episodes 1-200 (200 episodes total)
         'phase1_maps': ["BrandsHatch"],
-        'phase1_rotation_interval': 250,  # Single map for entire phase
+        'phase1_rotation_interval': 200,  # Single map for entire phase
 
         # Phase 2: Rotate across multiple maps every 10 episodes
-        'phase2_episodes': 900,  # Episodes 251-900 (650 episodes total)
+        'phase2_episodes': 800,  # Episodes 201-900 (700 episodes total)
         'phase2_maps': ["BrandsHatch", "Oschersleben", "Nuerburgring"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
 

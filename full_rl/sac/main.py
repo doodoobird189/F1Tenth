@@ -544,14 +544,6 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
     else:
         r_danger = 0.0
     
-    # === 3. CENTERLINE DEVIATION (Reduced - LiDAR does most of this) ===
-    lateral_distance = np.min(distances)
-    track_half_width = 1.1
-    normalized_offset = lateral_distance / track_half_width
-    
-    # Reduced centerline penalty (LiDAR clearance handles wall avoidance)
-    r_center = -0.1 * normalized_offset  # Range: 0 to -0.1 (reduced from -0.2)
-    
     # === 4. HEADING ALIGNMENT (Same as balanced) ===
     car_theta = obs.get('poses_theta', [0.0])[0]
     
@@ -595,7 +587,7 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
         r_smooth = 0.0
     
     # === TOTAL REWARD ===
-    reward = r_progress + r_clearance + r_danger + r_center + r_heading + r_speed + r_smooth
+    reward = r_progress + r_clearance + r_danger + r_heading + r_speed + r_smooth
     
     return float(reward), current_progress, new_lap_count
 
@@ -603,28 +595,36 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
 def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, lap_count=0,
                               current_action=None, prev_action=None):
     """
-    🔬 NORMALIZED REWARD - Simple and Effective
+    🔬 NORMALIZED REWARD - Simple and Effective (ENHANCED with QUADRATIC Smoothness)
     
     Proven to work well with TD3. Focus on direct speed reward without complex progress tracking.
+    Now includes quadratic smoothness penalties from hybrid_lidar for superior driving quality.
+    
     Key features:
       - Forward velocity (normalized by max_speed) - DOMINANT signal
       - LiDAR clearance (front sector, normalized and squashed)
-      - Steering magnitude penalty (normalized)
-      - Smoothness penalty (jerk)
+      - **QUADRATIC** steering magnitude penalty (heavily punishes large angles)
+      - **QUADRATIC** smoothness penalty (jerk - heavily punishes sudden changes)
       - Bounded crash penalty with speed scaling
       - Early warning for risky proximity
       - Progress tracking (for lap completion ONLY, not used in reward)
     
     Components:
-    ✅ r_speed (×0.6):        Direct speed reward [0, 0.6] (DOMINANT)
-    ✅ r_clearance (×0.3):    LiDAR-based safety [0, 0.3]
-    ✅ r_steering_mag (×0.2): Magnitude penalty [0, -0.2]
-    ✅ r_steering_jerk (×0.3): Jerk penalty [0, -0.3]
-    ✅ r_crash (−5.0 to −7.0): Speed-scaled collision penalty
-    ✅ r_risk (−0.3):         Early warning for proximity <1m
+    ✅ r_speed (×0.6):              Direct speed reward [0, 0.6] (DOMINANT)
+    ✅ r_clearance (×0.3):          LiDAR-based safety [0, 0.3]
+    ✅ r_steering_mag (×0.15²):     QUADRATIC magnitude penalty [0, -0.15] (was linear -0.2)
+    ✅ r_steering_jerk (×0.2²):     QUADRATIC jerk penalty [0, -0.2] (was linear -0.3)
+    ✅ r_crash (−5.0 to −7.0):      Speed-scaled collision penalty
+    ✅ r_risk (−0.3):               Early warning for proximity <1m
+    
+    Quadratic Benefits:
+    • Small steering (0.2 rad) → minimal penalty (~-0.006)
+    • Large steering (0.8 rad) → heavy penalty (-0.15)
+    • Encourages smooth, gentle steering over aggressive corrections
+    • 4× more penalty for 2× larger steering (non-linear punishment)
     
     Range: [-10.0, 1.0] (clipped)
-    Typical: +0.4 to +0.5 per step when racing well
+    Typical: +0.4 to +0.5 per step when racing well with smooth steering
     """
     
     # === CRASH PENALTY (Speed-aware) ===
@@ -673,7 +673,7 @@ def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, l
     # === 1. FORWARD VELOCITY (Primary signal) ===
     vx = obs.get('linear_vels_x', [0.0])[0]
     vx_norm = np.clip(vx / Config.MAX_SPEED, 0.0, 1.0)
-    r_speed = 0.6 * vx_norm  # Range: [0, 0.6] - DOMINANT signal (FIXED: was 0.5, now matches TD3)
+    r_speed = 0.5 * vx_norm  # Range: [0, 0.6] - DOMINANT signal (FIXED: was 0.5, now matches TD3)
 
     # === 2. LIDAR CLEARANCE ===
     scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
@@ -690,17 +690,28 @@ def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, l
     clearance_norm = np.tanh(clearance / 5.0)  # Smooth [0,1)
     r_clearance = 0.3 * clearance_norm  # Range: [0, 0.3]
     
-    # === 3. STEERING MAGNITUDE PENALTY ===
+    # === 3. STEERING MAGNITUDE PENALTY (QUADRATIC) ===
     if current_action is not None:
         steering = float(current_action[0])
-        r_steering_mag = -0.2 * abs(steering)  # Range: [0, -0.2]
+        # Quadratic penalty: heavily punishes large steering angles
+        # At max_steering=0.8: penalty = -0.15 * 0.64 = -0.096
+        # At half steering=0.4: penalty = -0.15 * 0.16 = -0.024 (4× less!)
+        # Normalized by max_steering² to keep consistent across different limits
+        normalized_steering = steering / Config.MAX_STEERING  # [-1, 1]
+        r_steering_mag = -0.15 * (normalized_steering ** 2)  # Range: [0, -0.15]
     else:
         r_steering_mag = 0.0
     
-    # === 4. SMOOTHNESS PENALTY (Jerk) ===
+    # === 4. SMOOTHNESS PENALTY (JERK - QUADRATIC) ===
     if current_action is not None and prev_action is not None:
         delta_steer = abs(current_action[0] - prev_action[0])
-        r_steering_jerk = -0.3 * delta_steer  # Range: [0, -0.3]
+        # Quadratic jerk penalty: heavily punishes sudden steering changes
+        # At max change (1.6): penalty = -0.2 * 4.0 = -0.8 (HARSH!)
+        # At small change (0.1): penalty = -0.2 * 0.015 = -0.003 (minimal)
+        # Normalized by max possible change (2 × max_steering)
+        max_change = 2.0 * Config.MAX_STEERING  # Maximum possible change
+        normalized_jerk = delta_steer / max_change  # [0, 1]
+        r_steering_jerk = -0.2 * (normalized_jerk ** 2)  # Range: [0, -0.2]
     else:
         r_steering_jerk = 0.0
     
@@ -1199,7 +1210,7 @@ def main():
         exploration_just_ended = False  # Track if exploration just ended this episode
         
         # training loop - end when lap completed or crashed
-        max_steps = 2000 if total_steps < Config.START_TIMESTEPS else 8000  # More steps for lap completion
+        max_steps = 2000 if total_steps < Config.START_TIMESTEPS else 20000  # More steps for lap completion
         while not done and not lap_completed and episode_steps < max_steps: 
 
             # Check if exploration just ended and reset car to random position for diverse learning

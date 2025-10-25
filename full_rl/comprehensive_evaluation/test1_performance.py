@@ -129,6 +129,7 @@ class PerformanceEvaluator:
         agent = self.load_td3_agent()
         env = create_env(map_name)
         centerline = load_centerline(map_name)
+        raceline = load_raceline(map_name)
         
         results = {
             'lap_times': [],
@@ -184,11 +185,11 @@ class PerformanceEvaluator:
                 state = get_state_td3(obs, last_action=action)
                 steps += 1
             
-            # Compute metrics
+            # Compute metrics (path deviation measured against raceline)
             lap_time = compute_lap_time(steps, self.config.TIMESTEP)
             trajectory = np.array(trajectory)
             
-            mean_dev, std_dev, _ = compute_path_deviation(trajectory, centerline) if len(trajectory) > 0 else (0, 0, [])
+            mean_dev, std_dev, _ = compute_path_deviation(trajectory, raceline) if len(trajectory) > 0 else (0, 0, [])
             
             results['lap_times'].append(lap_time)
             results['steps'].append(steps)
@@ -215,6 +216,7 @@ class PerformanceEvaluator:
         agent = self.load_sac_agent()
         env = create_env(map_name)
         centerline = load_centerline(map_name)
+        raceline = load_raceline(map_name)
         
         results = {
             'lap_times': [],
@@ -270,11 +272,11 @@ class PerformanceEvaluator:
                 state = get_state_sac(obs, last_action=action)
                 steps += 1
             
-            # Compute metrics
+            # Compute metrics (path deviation measured against raceline)
             lap_time = compute_lap_time(steps, self.config.TIMESTEP)
             trajectory = np.array(trajectory)
             
-            mean_dev, std_dev, _ = compute_path_deviation(trajectory, centerline) if len(trajectory) > 0 else (0, 0, [])
+            mean_dev, std_dev, _ = compute_path_deviation(trajectory, raceline) if len(trajectory) > 0 else (0, 0, [])
             
             results['lap_times'].append(lap_time)
             results['steps'].append(steps)
@@ -307,6 +309,7 @@ class PerformanceEvaluator:
         
         env = create_env(map_name)
         centerline = load_centerline(map_name)
+        raceline = load_raceline(map_name)
         
         results = {
             'lap_times': [],
@@ -358,11 +361,11 @@ class PerformanceEvaluator:
                 done = terminated or truncated
                 steps += 1
             
-            # Compute metrics
+            # Compute metrics (path deviation measured against raceline)
             lap_time = compute_lap_time(steps, self.config.TIMESTEP)
             trajectory = np.array(trajectory)
             
-            mean_dev, std_dev, _ = compute_path_deviation(trajectory, centerline) if len(trajectory) > 0 else (0, 0, [])
+            mean_dev, std_dev, _ = compute_path_deviation(trajectory, raceline) if len(trajectory) > 0 else (0, 0, [])
             
             results['lap_times'].append(lap_time)
             results['steps'].append(steps)
@@ -397,6 +400,7 @@ class PerformanceEvaluator:
         
         env = create_env(map_name)
         centerline = load_centerline(map_name)
+        raceline = load_raceline(map_name)
         
         results = {
             'lap_times': [],
@@ -448,11 +452,11 @@ class PerformanceEvaluator:
                 done = terminated or truncated
                 steps += 1
             
-            # Compute metrics
+            # Compute metrics (path deviation measured against raceline)
             lap_time = compute_lap_time(steps, self.config.TIMESTEP)
             trajectory = np.array(trajectory)
             
-            mean_dev, std_dev, _ = compute_path_deviation(trajectory, centerline) if len(trajectory) > 0 else (0, 0, [])
+            mean_dev, std_dev, _ = compute_path_deviation(trajectory, raceline) if len(trajectory) > 0 else (0, 0, [])
             
             results['lap_times'].append(lap_time)
             results['steps'].append(steps)
