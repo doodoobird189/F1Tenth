@@ -521,8 +521,8 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
     scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
     n = len(scan)
     mid = n // 2
-    # Front sector: 20% of scan for stable measurement
-    sector = scan[mid - n//10 : mid + n//10]
+    # Front sector: 5% of scan for focused forward measurement (±6.75°)
+    sector = scan[mid - n//40 : mid + n//40]
     
     front_min = float(np.min(sector))
     front_median = float(np.median(sector))
