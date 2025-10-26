@@ -10,3 +10,4 @@ devel/
 *.pth
 *.tar.gz
 logs/
+*.json
