@@ -48,6 +48,11 @@ import random
 import matplotlib.pyplot as plt
 import threading
 
+# Import adaptive curriculum system
+import sys
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+from adaptive_curriculum import AdaptiveCurriculum
+
 
 
 
@@ -82,56 +87,7 @@ def reset_env_start_centerline(env, centerline):
     obs, _ = env.reset(options={"poses": pose})
     return obs
 
-def select_map_for_episode(training_episode):
-    """
-    Select map based on curriculum phase.
-    training_episode: current training episode (starts from 1)
-    """
-    import random
-    
-    phase1_end = Config.MAP_CURRICULUM['phase1_episodes']
-    phase2_end = Config.MAP_CURRICULUM['phase2_episodes']
-    
-    if training_episode <= phase1_end:
-        # Phase 1: Austin map only
-        return random.choice(Config.MAP_CURRICULUM['phase1_maps'])
-    
-    elif training_episode <= phase2_end:
-        # Phase 2: Rotate across maps every N episodes
-        phase2_start = phase1_end
-        episodes_in_phase2 = training_episode - phase2_start
-        rotation_interval = Config.MAP_CURRICULUM['phase2_rotation_interval']
-        
-        map_index = (episodes_in_phase2 - 1) // rotation_interval
-        available_maps = Config.MAP_CURRICULUM['phase2_maps']
-        selected_map = available_maps[map_index % len(available_maps)]
-        return selected_map
-    
-    else:
-        # Phase 3: Random sampling from all maps
-        return random.choice(Config.MAP_CURRICULUM['phase3_maps'])
-
-
-def print_curriculum_info(training_episode, current_map):
-    """Print information about the current curriculum phase."""
-    phase1_end = Config.MAP_CURRICULUM['phase1_episodes']
-    phase2_end = Config.MAP_CURRICULUM['phase2_episodes'] 
-    
-    if training_episode <= phase1_end:
-        phase = 1
-        progress = f"{training_episode}/{phase1_end}"
-        phase_description = "BrandsHatch only"
-    elif training_episode <= phase2_end:
-        phase = 2
-        progress = f"{training_episode - phase1_end}/{phase2_end - phase1_end}"
-        phase_description = "Multi-map rotation"
-    else:
-        phase = 3
-        progress = f"{training_episode - phase2_end}+"
-        phase_description = "Random sampling"
-    
-    print(f"\n\n  🗺️ Curriculum Phase {phase} ({progress}) - {phase_description} - Map: {current_map}")
-
+# Removed old curriculum functions - now using AdaptiveCurriculum class
 
 def create_env_with_map(map_name):
     """Create F1TENTH environment with specified map"""
@@ -1108,10 +1064,20 @@ def main():
     # Training variables
     total_steps = 0
     episode = 0
-    training_episode = 0  # Episodes after exploration warmup
     episode_rewards = []
-    current_map = Config.MAP_NAME  # Start with default map
-    current_env = env  # Start with default environment
+    current_map = 'BrandsHatch'  # Start with first map
+    current_env = create_env_with_map(current_map)  # Create environment for first map
+    
+    # Initialize adaptive curriculum
+    curriculum = AdaptiveCurriculum(
+        min_episodes_per_map=150,
+        mastery_unlock_threshold=0.70,
+        mastery_ema_alpha=0.08
+    )
+    print("\n📚 Adaptive Curriculum Initialized:")
+    print(f"  Minimum episodes per map: {curriculum.min_episodes_per_map}")
+    print(f"  Mastery unlock threshold: {curriculum.mastery_unlock_threshold:.1%}")
+    print(f"  Starting map: {current_map}")
     
     # Load checkpoint if specified
     if Config.LOAD_MODEL is not None:
@@ -1122,18 +1088,10 @@ def main():
             total_steps = loaded_steps
             best_reward = checkpoint_reward
             
-            # Calculate training episodes: episode count minus exploration episodes (~250)
-            # Exploration phase is ~100 steps/episode, training phase is ~250 steps/episode
-            if total_steps >= Config.START_TIMESTEPS:
-                # Estimate exploration episodes: 25k steps / 100 steps per episode ≈ 250 episodes
-                exploration_episodes = Config.START_TIMESTEPS // 100
-                training_episode = max(0, episode - exploration_episodes)
-            else:
-                training_episode = 0  # Still in exploration
-            
             print(f"✅ Resumed from episode {episode}, total steps: {total_steps}")
-            print(f"   Training episode: {training_episode} (Episode {episode} - {Config.START_TIMESTEPS // 100} exploration eps)")
             print(f"   Previous best reward: {checkpoint_reward:.1f}")
+            print(f"⚠️  Note: Curriculum state not restored from checkpoint")
+            print(f"   Curriculum will restart from BrandsHatch")
         else:
             print(f"⚠️ Checkpoint file not found: {Config.LOAD_MODEL}")
             print(f"   Starting training from scratch...")
@@ -1148,23 +1106,32 @@ def main():
         episode_steps = 0
         episode_actions = []  # Track actions for diagnostics
         
-        # Map curriculum logic (only after exploration warmup)
+        # Select map using adaptive curriculum (only after exploration warmup)
         if total_steps >= Config.START_TIMESTEPS:
-            training_episode += 1
-            new_map = select_map_for_episode(training_episode)
+            new_map = curriculum.select_map()
             
             # Switch environment if map changed
             if new_map != current_map:
-                print(f"🗺️ Switching from {current_map} to {new_map}")
+                print(f"\n🗺️  Switching from {current_map} to {new_map}")
                 current_map = new_map
                 current_env = create_env_with_map(current_map)
             
             # Load centerline for current map
             centerline = load_centerline_for_map(current_map)
-            print_curriculum_info(training_episode, current_map)
+            
+            # Print curriculum status every 25 episodes
+            if episode % 25 == 0:
+                print(curriculum.get_status_string())
+                
+                # Print training distribution
+                dist = curriculum.get_training_distribution()
+                print(f"\n📊 Training Distribution:")
+                for map_name in ['BrandsHatch', 'Oschersleben', 'Nuerburgring']:
+                    print(f"  {map_name:15s}: {dist[map_name]:5.1f}%")
         else:
-            # During exploration warmup, use default map
-            centerline = load_centerline_for_map(Config.MAP_NAME)
+            # During exploration warmup, use BrandsHatch only
+            current_map = 'BrandsHatch'
+            centerline = load_centerline_for_map(current_map)
 
         # Reset using random centerline position for better learning diversity
         obs = reset_env_random_centerline(current_env, centerline)
@@ -1306,15 +1273,29 @@ def main():
         episode_rewards.append(episode_reward)
         avg_reward = np.mean(episode_rewards[-10:])  # Last 10 episodes average
         
+        # Update adaptive curriculum (only after exploration warmup)
+        if total_steps >= Config.START_TIMESTEPS:
+            # Calculate progress fraction for mastery tracking
+            progress_fraction = prev_progress - int(prev_progress)  # Get fractional part (0.0-1.0)
+            
+            curriculum.update(
+                map_name=current_map,
+                lap_completed=lap_completed,
+                progress_fraction=progress_fraction,
+                episode_reward=episode_reward
+            )
+        
         # TensorBoard logging
         writer.add_scalar('Episode/Reward', episode_reward, episode)
         writer.add_scalar('Episode/Average_Reward_10', avg_reward, episode)
         writer.add_scalar('Episode/Steps', episode_steps, episode)
         if total_steps >= Config.START_TIMESTEPS:
-            writer.add_scalar('Training/Episode', training_episode, episode)
             writer.add_scalar('Training/Map', hash(current_map) % 100, episode)  # Simple map encoding
             writer.add_scalar('Training/Progress', prev_progress, episode)
             writer.add_scalar('Training/Lap_Completed', 1.0 if lap_completed else 0.0, episode)
+            # Log curriculum metrics
+            writer.add_scalar('Curriculum/Mastery_' + current_map, curriculum.mastery_ema[current_map], episode)
+            writer.add_scalar('Curriculum/Episodes_' + current_map, curriculum.episode_counts[current_map], episode)
         
         # Update learning curve monitor with episode and episode_reward
         learning_curve.add(episode, episode_reward)
@@ -1322,7 +1303,7 @@ def main():
 
         print(f"Episode {episode} finished:")
         if total_steps >= Config.START_TIMESTEPS:
-            print(f"  Training Episode: {training_episode} | Map: {current_map}")
+            print(f"  Map: {current_map} (Mastery: {curriculum.mastery_ema[current_map]:.1%})")
             if lap_completed:
                 print(f"  🏁 LAP COMPLETED! Progress: {prev_progress:.3f}")
             else:

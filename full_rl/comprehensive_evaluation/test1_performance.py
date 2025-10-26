@@ -20,18 +20,34 @@ from config_eval import EvaluationConfig
 from utils_eval import *
 from baseline_wrappers import FollowTheGapWrapper, PurePursuitWrapper
 
-# Import RL agents - import from parent directory modules
+# Import RL agents - Isolate each module to avoid model.py and config.py conflicts
+# Strategy: Use importlib and clean sys.modules after each import
+import importlib.util
+
 td3_dir = os.path.join(parent_dir, 'td3')
 sac_dir = os.path.join(parent_dir, 'sac')
+
+# Import TD3 with isolated namespace
 sys.path.insert(0, td3_dir)
-sys.path.insert(0, sac_dir)
-
-from td3 import TD3
-from sac import SAC
-from model import Actor  # We might need this
-
-# Remove from path after import to avoid conflicts
+td3_spec = importlib.util.spec_from_file_location("td3_pkg.td3", os.path.join(td3_dir, "td3.py"))
+td3_module = importlib.util.module_from_spec(td3_spec)
+td3_spec.loader.exec_module(td3_module)
+TD3 = td3_module.TD3
 sys.path.remove(td3_dir)
+
+# Clean up sys.modules to avoid conflicts with SAC's imports
+# Keep track of what was added by TD3
+modules_to_clean = ['config', 'model', 'buffer', 'prioritized_buffer']
+for mod in modules_to_clean:
+    if mod in sys.modules and hasattr(sys.modules[mod], '__file__') and td3_dir in sys.modules[mod].__file__:
+        del sys.modules[mod]
+
+# Import SAC with isolated namespace
+sys.path.insert(0, sac_dir)
+sac_spec = importlib.util.spec_from_file_location("sac_pkg.sac", os.path.join(sac_dir, "sac.py"))
+sac_module = importlib.util.module_from_spec(sac_spec)
+sac_spec.loader.exec_module(sac_module)
+SAC = sac_module.SAC
 sys.path.remove(sac_dir)
 
 # Re-add for state functions
@@ -69,7 +85,7 @@ class PerformanceEvaluator:
     def load_td3_agent(self) -> TD3:
         """Load TD3 agent from checkpoint"""
         # Create dummy env to get dimensions
-        env = create_env("Austin")
+        env = create_env("BrandsHatch")
         obs, _ = env.reset()
         state_dim = len(get_state_td3(obs))
         action_dim = 2
@@ -97,7 +113,7 @@ class PerformanceEvaluator:
     def load_sac_agent(self) -> SAC:
         """Load SAC agent from checkpoint"""
         # Create dummy env to get dimensions
-        env = create_env("Austin")
+        env = create_env("BrandsHatch")
         obs, _ = env.reset()
         state_dim = len(get_state_sac(obs))
         action_dim = 2
@@ -327,7 +343,8 @@ class PerformanceEvaluator:
         }
         
         for ep in range(episodes):
-            obs, _ = env.reset()
+            # Start on centerline for fair comparison with RL agents
+            obs = reset_env_centerline_start(env, centerline)
             done = False
             steps = 0
             collision = False
@@ -418,7 +435,8 @@ class PerformanceEvaluator:
         }
         
         for ep in range(episodes):
-            obs, _ = env.reset()
+            # Pure Pursuit works best when starting on the centerline it's following
+            obs = reset_env_centerline_start(env, centerline)
             done = False
             steps = 0
             collision = False

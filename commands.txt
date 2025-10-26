@@ -43,3 +43,16 @@ graphing etc for scripsy
 maybe edit reward function for better turning and safety
 
 
+compile latex:
+
+
+cd /home/ethan/F1Tenth/full_rl/report
+
+pdflatex stellenbosch_ee_report.tex
+
+bibtex stellenbosch_ee_report
+
+pdflatex stellenbosch_ee_report.tex
+
+pdflatex stellenbosch_ee_report.tex
+

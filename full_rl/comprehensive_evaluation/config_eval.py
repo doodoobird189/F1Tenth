@@ -8,8 +8,8 @@ class EvaluationConfig:
     
     # ==================== MODEL PATHS ====================
     # Edit these paths to test different checkpoints
-    TD3_MODEL_PATH = "../td3/data/models/checkpoint_ep_1100.pth"
-    SAC_MODEL_PATH = "../sac/data/models/checkpoint_ep_600.pth"
+    TD3_MODEL_PATH = "../td3/data/models/checkpoint_ep_800.pth"
+    SAC_MODEL_PATH = "../sac/data/models/checkpoint_ep_900.pth"
     
     # ==================== TEST PARAMETERS ====================
     # Number of episodes per map per algorithm
@@ -25,7 +25,7 @@ class EvaluationConfig:
     ALL_TEST_MAPS = ["BrandsHatch", "Oschersleben", "Nuerburgring"]
     
     # ==================== ENVIRONMENT PARAMETERS ====================
-    MAX_STEPS_PER_EPISODE = 5000  # Maximum steps before episode terminates
+    MAX_STEPS_PER_EPISODE = 7000  # Maximum steps before episode terminates
     TIMESTEP = 0.01
     MAX_SPEED = 6.0  # Updated to match training config (physics-safe speed)
     MAX_STEERING = 0.8

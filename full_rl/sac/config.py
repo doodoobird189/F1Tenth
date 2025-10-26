@@ -18,6 +18,11 @@ class Config:
     # Smoothness penalty tuning (only affects balanced reward)
     SMOOTHNESS_LAMBDA = 0.1  # Default 0.1. Lower = allow more aggressive steering (0.05-0.02), Higher = force smoother (0.15-0.2)
     
+    # ============================================
+    # DEPRECATED: Old map curriculum (NOT USED)
+    # Now using AdaptiveCurriculum class in main.py
+    # These settings are kept for backward compatibility only
+    # ============================================
     # Map curriculum configuration (episodes count after exploration warmup)
     MAP_CURRICULUM = {
         # Phase 1: BrandsHatch map only

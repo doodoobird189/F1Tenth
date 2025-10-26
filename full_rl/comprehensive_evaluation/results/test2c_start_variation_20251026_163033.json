@@ -1,0 +1,14 @@
+{
+    "TD3": {
+        "success_rate": 0.0,
+        "collisions": 1.0,
+        "lap_times": 0.8539999999999999,
+        "lap_times_std": 0.2206898275861396
+    },
+    "SAC": {
+        "success_rate": 1.0,
+        "collisions": 0.0,
+        "lap_times": 70.0,
+        "lap_times_std": 0.0
+    }
+}

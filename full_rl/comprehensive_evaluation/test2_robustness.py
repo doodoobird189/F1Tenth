@@ -19,16 +19,34 @@ from datetime import datetime
 from config_eval import EvaluationConfig
 from utils_eval import *
 
-# Import RL agents
+# Import RL agents - Isolate each module to avoid model.py and config.py conflicts
+# Strategy: Use importlib and clean sys.modules after each import
+import importlib.util
+
 td3_dir = os.path.join(parent_dir, 'td3')
 sac_dir = os.path.join(parent_dir, 'sac')
+
+# Import TD3 with isolated namespace
 sys.path.insert(0, td3_dir)
-sys.path.insert(0, sac_dir)
-
-from td3 import TD3
-from sac import SAC
-
+td3_spec = importlib.util.spec_from_file_location("td3_pkg.td3", os.path.join(td3_dir, "td3.py"))
+td3_module = importlib.util.module_from_spec(td3_spec)
+td3_spec.loader.exec_module(td3_module)
+TD3 = td3_module.TD3
 sys.path.remove(td3_dir)
+
+# Clean up sys.modules to avoid conflicts with SAC's imports
+# Keep track of what was added by TD3
+modules_to_clean = ['config', 'model', 'buffer', 'prioritized_buffer']
+for mod in modules_to_clean:
+    if mod in sys.modules and hasattr(sys.modules[mod], '__file__') and td3_dir in sys.modules[mod].__file__:
+        del sys.modules[mod]
+
+# Import SAC with isolated namespace
+sys.path.insert(0, sac_dir)
+sac_spec = importlib.util.spec_from_file_location("sac_pkg.sac", os.path.join(sac_dir, "sac.py"))
+sac_module = importlib.util.module_from_spec(sac_spec)
+sac_spec.loader.exec_module(sac_module)
+SAC = sac_module.SAC
 sys.path.remove(sac_dir)
 
 # Import state functions
@@ -58,7 +76,7 @@ class RobustnessEvaluator:
     def load_agents(self):
         """Load TD3 and SAC agents"""
         # TD3
-        env = create_env("Austin")
+        env = create_env("BrandsHatch")
         obs, _ = env.reset()
         state_dim_td3 = len(get_state_td3(obs))
         action_dim = 2
@@ -66,26 +84,48 @@ class RobustnessEvaluator:
         
         td3_agent = TD3(state_dim_td3, action_dim, self.config.MAX_STEERING,
                        training_device=self.device, use_prioritized=False)
-        checkpoint = torch.load(self.config.TD3_MODEL_PATH,
-                               map_location=self.device, weights_only=False)
-        td3_agent.actor.load_state_dict(checkpoint['actor_state_dict'])
+        
+        try:
+            checkpoint = torch.load(self.config.TD3_MODEL_PATH,
+                                   map_location=self.device, weights_only=False)
+            td3_agent.actor.load_state_dict(checkpoint['actor_state_dict'])
+            print(f"✅ Loaded TD3 from {self.config.TD3_MODEL_PATH}")
+        except RuntimeError as e:
+            print(f"⚠️ Warning: TD3 loading failed, attempting compatible loading...")
+            print(f"   Error: {str(e)[:100]}...")
+            td3_agent.actor.load_state_dict(checkpoint['actor_state_dict'], strict=False)
+            print(f"✅ Loaded TD3 (partial) - some weights may be randomly initialized")
+        except Exception as e:
+            print(f"❌ Error loading TD3: {e}")
+            raise
         
         # SAC
-        env = create_env("Austin")
+        env = create_env("BrandsHatch")
         obs, _ = env.reset()
         state_dim_sac = len(get_state_sac(obs))
         env.close()
         
         sac_agent = SAC(state_dim_sac, action_dim, self.config.MAX_STEERING,
                        training_device=self.device, use_prioritized=False)
-        checkpoint = torch.load(self.config.SAC_MODEL_PATH,
-                               map_location=self.device, weights_only=False)
-        sac_agent.actor.load_state_dict(checkpoint['actor_state_dict'])
         
-        print("✅ Loaded TD3 and SAC agents")
+        try:
+            checkpoint = torch.load(self.config.SAC_MODEL_PATH,
+                                   map_location=self.device, weights_only=False)
+            sac_agent.actor.load_state_dict(checkpoint['actor_state_dict'])
+            print(f"✅ Loaded SAC from {self.config.SAC_MODEL_PATH}")
+        except RuntimeError as e:
+            print(f"⚠️ Warning: SAC loading failed, attempting compatible loading...")
+            print(f"   Error: {str(e)[:100]}...")
+            sac_agent.actor.load_state_dict(checkpoint['actor_state_dict'], strict=False)
+            print(f"✅ Loaded SAC (partial) - some weights may be randomly initialized")
+        except Exception as e:
+            print(f"❌ Error loading SAC: {e}")
+            raise
+        
+        print("✅ Successfully loaded both TD3 and SAC agents")
         return td3_agent, sac_agent
     
-    def test_lidar_noise(self, map_name: str = "Austin", episodes: int = 5):
+    def test_lidar_noise(self, map_name: str = "BrandsHatch", episodes: int = 5):
         """Test robustness to LiDAR noise"""
         print(f"\n{'='*80}")
         print(f"TEST 2A: LIDAR NOISE ROBUSTNESS ({map_name})")
@@ -182,7 +222,7 @@ class RobustnessEvaluator:
             'lap_times_std': np.std(lap_times)
         }
     
-    def test_actuator_noise(self, map_name: str = "Austin", episodes: int = 5):
+    def test_actuator_noise(self, map_name: str = "BrandsHatch", episodes: int = 5):
         """Test robustness to actuator noise"""
         print(f"\n{'='*80}")
         print(f"TEST 2B: ACTUATOR NOISE ROBUSTNESS ({map_name})")
@@ -277,7 +317,7 @@ class RobustnessEvaluator:
             'lap_times_std': np.std(lap_times)
         }
     
-    def test_starting_position_variation(self, map_name: str = "Austin", episodes: int = 10):
+    def test_starting_position_variation(self, map_name: str = "BrandsHatch", episodes: int = 10):
         """Test with different starting positions"""
         print(f"\n{'='*80}")
         print(f"TEST 2C: STARTING POSITION VARIATION ({map_name})")
@@ -367,8 +407,8 @@ class RobustnessEvaluator:
         print("TEST 2: ROBUSTNESS AND GENERALIZATION TESTS")
         print("="*80)
         
-        # Run all tests on Austin map (can extend to other maps)
-        map_name = "Austin"
+        # Run all tests on BrandsHatch map (primary curriculum map)
+        map_name = "BrandsHatch"
         
         lidar_results = self.test_lidar_noise(map_name, episodes=5)
         actuator_results = self.test_actuator_noise(map_name, episodes=5)

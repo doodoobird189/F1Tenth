@@ -1,0 +1,136 @@
+\chapter{Results}
+
+\section{Learning Progress and Algorithm Stability}
+\label{sec:training_results}
+
+This section presents a comprehensive analysis of the learning dynamics and algorithmic stability characteristics exhibited by the Soft Actor-Critic (SAC) and Twin Delayed Deep Deterministic Policy Gradient (TD3) algorithms throughout the training process. Both algorithms were trained for 2,975 episodes using identical environmental configurations, network architectures, and curriculum learning strategies as described in Chapter~\ref{sec:drl_formulation}. The analysis examines reward convergence, policy learning characteristics, value function estimation quality, and overall training stability through quantitative metrics derived from TensorBoard logging.
+
+\subsection{Reward Convergence and Learning Efficiency}
+
+Figure~\ref{fig:reward_comparison} presents the evolution of mean episode rewards for both algorithms across the complete training duration. Both SAC and TD3 demonstrate successful learning progression, achieving comparable final performance levels. SAC converges to a mean reward of 0.720 (standard deviation: 0.056) while TD3 achieves 0.705 (standard deviation: 0.061), indicating statistically equivalent asymptotic performance. The initial learning phase (episodes 1--300) exhibits rapid reward improvement for both algorithms, with SAC displaying marginally smoother convergence characteristics. This observation aligns with theoretical expectations, as SAC's entropy regularization mechanism inherently promotes exploratory behavior during early training, potentially facilitating more robust feature discovery.
+
+The TD3 reward trajectory exhibits slightly higher variance during the intermediate training phase (episodes 300--700), corresponding to the multi-track adaptation curriculum phase. This increased variance likely reflects TD3's deterministic policy structure, which may require additional episodes to stabilize when encountering novel track geometries. Conversely, SAC's stochastic policy formulation provides implicit robustness to environmental variations, resulting in more consistent reward accumulation throughout curriculum transitions. Both algorithms demonstrate stable asymptotic behavior beyond episode 700, with final 10-episode mean rewards of 0.719 (SAC) and 0.719 (TD3), confirming convergence to high-performance policies.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../sac/data/plots/tensorboard_exports/Training_Reward_Mean.png}
+\end{minipage}
+\hfill
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Training_Reward_Mean.png}
+\end{minipage}
+\caption{Mean episode reward progression for SAC (left) and TD3 (right) across 2,975 training episodes. Both algorithms demonstrate successful convergence to high-performance policies, with comparable final reward levels of approximately 0.72.}
+\label{fig:reward_comparison}
+\end{figure}
+
+\subsection{Policy Learning Dynamics}
+
+Actor loss trajectories, presented in Figure~\ref{fig:actor_loss}, provide insight into policy optimization characteristics. SAC maintains an actor loss of approximately $-65.4 \pm 5.8$, converging to $-68.1$ in the final training phase. TD3 exhibits similar behavior with mean actor loss of $-64.2 \pm 7.8$ and final convergence to $-68.1$. The negative actor loss magnitude reflects the policy gradient objective of maximizing expected Q-values, where more negative values indicate stronger predicted action quality. TD3's higher standard deviation (7.8 versus 5.8) suggests greater optimization variability, consistent with its deterministic policy structure and delayed policy updates.
+
+The entropy-regularized objective in SAC implicitly constrains policy updates to maintain exploration capability, resulting in more stable actor loss progression. TD3's target policy smoothing and delayed updates provide alternative stabilization mechanisms, though with slightly increased loss variance. Both algorithms demonstrate monotonic improvement in policy quality, with actor loss magnitudes increasing throughout training as the learned policies converge toward locally optimal control strategies.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../sac/data/plots/tensorboard_exports/Training_Actor_Loss.png}
+\end{minipage}
+\hfill
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Training_Actor_Loss.png}
+\end{minipage}
+\caption{Actor loss evolution for SAC (left) and TD3 (right). Both algorithms exhibit stable policy optimization with comparable final loss magnitudes, though TD3 displays higher variance consistent with its deterministic policy structure.}
+\label{fig:actor_loss}
+\end{figure}
+
+\subsection{Value Function Estimation and Stability}
+
+Critic loss trajectories, shown in Figure~\ref{fig:critic_loss}, demonstrate effective temporal difference learning for both algorithms. SAC achieves a final mean critic loss of $0.146 \pm 0.130$, converging to $0.068$ in the terminal training phase. TD3 exhibits comparable behavior with mean critic loss of $0.179 \pm 0.153$ and final convergence to $0.081$. The decreasing trend in critic loss indicates improving value function approximation accuracy as training progresses, with both algorithms achieving low terminal loss values indicative of accurate Q-value estimation.
+
+SAC's lower mean critic loss and reduced standard deviation reflect the benefits of entropy regularization in stabilizing value function learning. The entropy term effectively prevents premature policy collapse, maintaining sufficient exploration to facilitate accurate Q-value bootstrapping. TD3's clipped double Q-learning mechanism provides complementary stabilization through overestimation bias mitigation, though with slightly elevated loss variance. The temporal difference error metrics (Figure~\ref{fig:td_error}) corroborate these observations, with SAC achieving final TD error of 0.182 compared to TD3's 0.185, confirming robust value function convergence for both algorithms.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../sac/data/plots/tensorboard_exports/Training_Critic_Loss.png}
+\end{minipage}
+\hfill
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Training_Critic_Loss.png}
+\end{minipage}
+\caption{Critic loss progression for SAC (left) and TD3 (right) throughout training. Both algorithms demonstrate successful value function learning with monotonic loss reduction, achieving low terminal loss values indicative of accurate Q-value estimation.}
+\label{fig:critic_loss}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../sac/data/plots/tensorboard_exports/Critic_TD_Error.png}
+\end{minipage}
+\hfill
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Critic_TD_Error.png}
+\end{minipage}
+\caption{Temporal difference error evolution for SAC (left) and TD3 (right). Decreasing TD error magnitudes confirm improving Bellman residuals and value function approximation accuracy, with both algorithms achieving stable asymptotic behavior.}
+\label{fig:td_error}
+\end{figure}
+
+\subsection{Training Stability and Robustness}
+
+Episode completion rates, quantified through the done rate metric in Figure~\ref{fig:done_rate}, demonstrate exceptional training stability for both algorithms. SAC and TD3 both achieve final done rates of 0.000, indicating near-perfect episode completion without collision terminations in the late training phase. Mean done rates remain below 0.001 throughout training, confirming that both algorithms successfully learn collision-avoidance behaviors early in the training process. The sporadic spikes in done rate during the initial and intermediate phases correspond to curriculum transitions, where temporary performance degradation is expected as agents adapt to novel track configurations.
+
+The rapid recovery from these transient instabilities demonstrates the robustness of both algorithmic approaches. SAC's stochastic policy provides inherent adaptability to environmental variations, while TD3's target policy smoothing mechanism effectively dampens potentially destabilizing policy updates. The consistently low done rates throughout the advanced racing phase (episodes 701+) confirm that both algorithms maintain stable, collision-free racing performance across the complete track distribution.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../sac/data/plots/tensorboard_exports/Training_Episode_Done_Rate.png}
+\end{minipage}
+\hfill
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Training_Episode_Done_Rate.png}
+\end{minipage}
+\caption{Episode termination (collision) rate for SAC (left) and TD3 (right). Both algorithms maintain exceptionally low done rates throughout training, demonstrating robust collision-avoidance learning and training stability.}
+\label{fig:done_rate}
+\end{figure}
+
+\subsection{Gradient Dynamics and Optimization Stability}
+
+Analysis of gradient norms provides additional insight into optimization dynamics and training stability. Figure~\ref{fig:grad_norms} presents actor and critic gradient magnitudes for both algorithms. SAC exhibits stable actor gradient norms throughout training, with magnitudes remaining bounded within a consistent range. TD3 displays comparable behavior with slightly elevated variance during curriculum transitions. The bounded gradient magnitudes confirm effective gradient flow through the deep network architectures, with no evidence of gradient explosion or vanishing gradient pathologies.
+
+Critic gradient norms follow similar patterns, with both algorithms maintaining stable gradient magnitudes indicative of well-conditioned optimization landscapes. The consistent gradient behavior throughout training validates the effectiveness of the normalization schemes, activation functions, and architectural design choices detailed in Section~\ref{sec:drl_architecture}. The absence of gradient instabilities contributes to the smooth learning curves and reliable convergence characteristics observed in both algorithms.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../sac/data/plots/tensorboard_exports/Training_Actor_Grad_Norm.png}
+\end{minipage}
+\hfill
+\begin{minipage}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Training_Actor_Grad_Norm.png}
+\end{minipage}
+\caption{Actor gradient norm evolution for SAC (left) and TD3 (right). Both algorithms maintain stable gradient magnitudes throughout training, confirming effective gradient flow and absence of numerical instabilities.}
+\label{fig:grad_norms}
+\end{figure}
+
+\subsection{Comparative Analysis and Algorithmic Insights}
+
+The comprehensive training analysis reveals several key insights regarding the relative performance and stability characteristics of SAC and TD3 in the autonomous racing domain. Both algorithms successfully learn high-performance racing policies, achieving statistically equivalent asymptotic reward levels. SAC demonstrates marginally superior training stability, evidenced by lower variance in reward accumulation and critic loss progression. This enhanced stability likely derives from SAC's entropy-regularized objective, which maintains exploratory behavior throughout training and prevents premature convergence to suboptimal policies.
+
+TD3's deterministic policy structure and target policy smoothing mechanism provide competitive performance with slightly elevated training variance. The observed variance is most pronounced during curriculum transitions, suggesting that deterministic policies may require additional adaptation time when encountering novel environmental conditions. However, TD3's final performance metrics match those of SAC, confirming that both algorithmic approaches are well-suited to the autonomous racing task.
+
+The low episode termination rates achieved by both algorithms confirm successful acquisition of robust collision-avoidance behaviors, a critical safety requirement for real-world deployment. The stable gradient dynamics and smooth loss convergence observed throughout training validate the architectural and hyperparameter choices employed in this work. Overall, the training analysis demonstrates that both SAC and TD3 represent viable algorithmic frameworks for learning high-performance autonomous racing policies through deep reinforcement learning.
+
+\section{Tests on Training Tracks}

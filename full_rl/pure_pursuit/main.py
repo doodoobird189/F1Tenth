@@ -216,7 +216,7 @@ class CenterlinePurePursuitPlanner:
 
         return speed, steering_angle
     
-map_name = "BrandsHatch"
+map_name = "Nuerburgring"  # Map name for the environment
 
 def main():
     """

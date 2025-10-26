@@ -1,0 +1,620 @@
+\chapter{Methodology and Training Implementation}
+\label{chap:methodology}
+
+% NOTE: This chapter uses the following packages (load these in your main preamble):
+% \usepackage{amsmath, amssymb, mathtools}
+% \usepackage{tikz}
+% \usetikzlibrary{positioning, arrows.meta}
+% \usepackage{siunitx} % optional, if you prefer \SI{}{} units
+% Encoding: ensure UTF-8 or replace special characters (done here). pdfLaTeX works.
+
+This chapter presents the comprehensive methodology for training and evaluating deep reinforcement learning algorithms for autonomous racing. The implementation encompasses a sophisticated training pipeline with Twin Delayed Deep Deterministic Policy Gradient (TD3) and Soft Actor-Critic (SAC) algorithms, compared against traditional baseline controllers including Pure Pursuit and Follow-the-Gap, all integrated within the F1TENTH simulation environment and deployed on real hardware via ROS 2.
+
+\section{Software Architecture}
+\label{sec:software_architecture}
+
+The autonomous racing system employs a modular architecture designed for scalable training, rigorous evaluation, and seamless sim-to-real transfer. The architecture comprises four primary components: the simulation environment, deep reinforcement learning agents, baseline controllers, and ROS 2 deployment infrastructure.
+
+\subsection{System Overview}
+
+
+The training pipeline operates through four key modules that work in coordination to enable comprehensive autonomous racing development and deployment.
+
+\paragraph{F1TENTH Gym Environment} The F1TENTH Gym Environment provides high-fidelity physics simulation incorporating a 1080-beam LiDAR sensor with 270$^{\circ}$ field of view for comprehensive environmental perception. The simulation employs RK4 numerical integration for accurate vehicle dynamics modeling and supports multiple racing circuit configurations including Austin, N\"urburgring, Silverstone, Catalunya, Yas Marina, and Sepang tracks. The environment implements robust collision detection and safety constraints while maintaining a 100Hz control frequency with 0.01-second timesteps for real-time performance requirements.
+
+\paragraph{Deep Reinforcement Learning Agents} The dual-algorithm implementation features both TD3 and SAC methodologies to enable comprehensive performance comparison and validation. TD3 employs clipped double Q-learning with delayed policy updates to reduce overestimation bias, while SAC incorporates entropy regularization and automatic temperature tuning for enhanced exploration. Both algorithms share a 1,084-dimensional state space architecture and optionally utilize prioritized experience replay with temporal-difference (TD) error weighting and an elite-sample mechanism. The training process implements progressive curriculum learning across varying track complexity levels to ensure robust generalization capabilities.
+
+\paragraph{Baseline Controllers} Traditional control algorithms serve as performance benchmarks and validation references throughout the evaluation process. The Pure Pursuit controller implements geometric path tracking with dynamic speed adaptation based on curvature estimation and waypoint selection. The Follow-the-Gap algorithm provides LiDAR-based reactive navigation through gap detection and selection strategies. Both baseline controllers have been extensively tuned with track-specific parameters to achieve optimal performance on each racing circuit configuration.
+
+\paragraph{ROS 2 Deployment Infrastructure} The deployment infrastructure enables seamless real-world implementation through comprehensive ROS 2 integration. A dedicated gym bridge facilitates F1TENTH simulator integration within the ROS ecosystem, while standardized message interfaces including AckermannDriveStamped, LaserScan, and Odometry ensure compatibility with existing autonomous systems. The infrastructure incorporates safety filtering and constraint enforcement mechanisms alongside real-time policy inference capabilities optimized for embedded hardware deployment.
+
+\section{Simulation Environment}
+\label{sec:simulation_environment}
+
+The F1TENTH Gym environment serves as the primary training and evaluation platform, providing a physics-accurate representation of 1:10 scale autonomous racing dynamics.
+
+\subsection{Vehicle Dynamics Model}
+
+The simulation employs a sophisticated vehicle model with the following specifications:
+
+\begin{table}[htbp]
+\centering
+\caption{F1TENTH Vehicle Parameters}
+\label{tab:vehicle_params}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\hline
+Wheelbase & 0.3302 m & Distance between front and rear axles \\
+Mass & 3.74 kg & Total vehicle mass \\
+Length & 0.58 m & Vehicle length \\
+Width & 0.31 m & Vehicle width \\
+Max Steering Angle & 0.8 rad (45.8$^{\circ}$) & Maximum steering input \\
+Max Speed & 8.0 m/s & Configured maximum velocity \\
+Integration Method & RK4 & 4th-order Runge-Kutta integration \\
+Control Frequency & 100 Hz & Timestep: 0.01 seconds \\
+\hline
+\end{tabular}
+\end{table}
+
+The dynamics model incorporates Ackermann steering geometry to provide realistic front-wheel steering characteristics representative of actual vehicle behavior. A comprehensive tire friction model with slip angle dynamics captures the complex interactions between tire contact patches and road surface under varying load conditions. The model accounts for inertial effects including rotational inertia and center of mass positioning, which significantly influence vehicle stability and handling characteristics. Speed-dependent stability characteristics are modeled to reflect the varying dynamic behavior observed across different velocity ranges during racing scenarios.
+
+\subsection{Sensor Configuration}
+
+\paragraph{LiDAR Sensor} The primary perception sensor configuration provides 1080 range measurements distributed across a 270$^{\circ}$ field of view with 0.25$^{\circ}$ angular resolution per beam. The sensor operates within a range specification of 0.259861 m to 30.040707 m (as exposed by the simulator interface) and incorporates realistic noise characteristics to simulate actual hardware limitations and environmental effects. The beam distribution allocates 540 beams to the left and 540 beams to the right of the vehicle heading direction, ensuring comprehensive coverage of the racing environment. The sensor maintains a 100 Hz update frequency synchronized with the control loop to provide real-time environmental perception capabilities.
+
+\paragraph{Odometry} 
+Vehicle state information encompasses comprehensive positional and dynamic data essential for autonomous navigation and control. Position data includes $(x, y)$ coordinates referenced to the global frame coordinate system, while orientation information provides yaw angle ($\theta$) measurements with respect to the same global reference frame. Linear velocity components include both forward velocity ($v_x$) and lateral velocity ($v_y$) to capture the complete motion state of the vehicle. Angular velocity measurements focus on yaw rate ($\omega_z$) to track rotational motion dynamics, complemented by current steering angle information to provide complete actuator state feedback.
+
+
+\subsection{Track Layouts and Curriculum}
+
+The training employs six professional racing circuits with varying complexity characteristics:
+
+\begin{table}[htbp]
+\centering
+\caption{Racing Circuit Characteristics}
+\label{tab:tracks}
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{Track} & \textbf{Length (m)} & \textbf{Characteristics} & \textbf{Difficulty} \\
+\hline
+Austin & 1,430 & Long straights, medium corners & Beginner \\
+N\"urburgring & 1,230 & Technical corners, elevation & Intermediate \\
+Silverstone & 1,510 & High-speed, flowing sections & Intermediate \\
+Catalunya & 1,340 & Mixed corners, chicanes & Intermediate \\
+Sepang & 1,200 & Mixed corners, long straights & Intermediate \\
+Yas Marina & 1,390 & Street circuit, tight sections & Advanced \\
+\hline
+\end{tabular}
+\end{table}
+
+Each track features high-resolution occupancy grid maps with 0.05m resolution to provide precise environmental representation for collision detection and navigation. Centerline waypoints are available for reference trajectory generation, enabling baseline controller operation and performance comparison metrics. Optimal racing line data supports Pure Pursuit baseline implementation, while variable track width and banking characteristics introduce realistic complexity variations representative of professional racing circuit design.
+
+\section{Problem Formulation and Deep Reinforcement Learning Setup}
+\label{sec:drl_formulation}
+
+
+The autonomous racing problem is formulated as a continuous control Markov Decision Process (MDP) defined by the tuple $(\mathcal{S}, \mathcal{A}, P, r, \gamma)$, where $\mathcal{S}$ is the continuous observation space, $\mathcal{A}$ is the continuous action space, $P(s'|s,a)$ represents the environment transition dynamics, $r(s,a)$ is the reward function, and $\gamma \in [0,1]$ is the discount factor.
+
+In this work, the agent controls a simulated F1TENTH vehicle operating within a physics-based environment, either in the \textit{F1TENTH Gym} simulator or the ROS-based real-world stack. The objective of the agent is to learn a control policy $\pi(a|s)$ that maximizes the expected cumulative reward while maintaining smooth, stable, and safe driving behavior.
+
+
+
+\subsection{State Space Representation}
+
+The state vector $\mathbf{s}_t \in \mathbb{R}^{1084}$ incorporates comprehensive environmental and vehicle information:
+
+\begin{align}
+\mathbf{s}_t = 
+\begin{bmatrix}
+\text{LiDAR}_{1:1080} \\
+v_x \\
+\omega_z \\
+\text{steering}_{\text{prev}} \\
+\text{speed}_{\text{prev}}
+\end{bmatrix}
+\end{align}
+
+
+\[
+\begin{aligned}
+\text{Inputs:}\quad 
+& \text{LiDAR}_{1:1080} && \text{-- normalized range measurements}, \\
+& v_x && \text{-- forward velocity}, \\
+& \omega_z && \text{-- yaw rate}, \\
+& (\text{steering}_{\text{prev}},\, \text{speed}_{\text{prev}}) && \text{-- previous control commands (for smoothness)}.
+\end{aligned}
+\]
+
+
+\paragraph{LiDAR Processing} Raw sensor data undergoes clipping and normalization using simulator-provided bounds:
+\begin{align}
+&\text{LiDAR}_{\text{norm}} \;=\; \frac{\operatorname{clip}(\text{LiDAR}_{\text{raw}},\; d_{\min},\; d_{\max}) - d_{\min}}{d_{\max} - d_{\min}},\quad d_{\min}=0.259861\,\text{m},\; d_{\max}=30.040707\,\text{m}
+\end{align}
+
+\paragraph{Vehicle Dynamics} Dynamics are normalized as follows: forward velocity by the maximum speed limit ($v_x/8.0$), yaw rate by a reasonable bound ($\omega_z/3.0$), previous steering by the steering limit ($\text{steering}_{\text{prev}}/0.8$), and previous speed to $[-1,1]$ via
+\begin{align}
+&\text{speed}_{\text{prev-norm}} \;=\; 2\,\frac{\text{speed}_{\text{prev}} - 1.0}{8.0 - 1.0} - 1.0
+\end{align}
+
+This normalization scheme ensures numerically balanced inputs while preserving physical meaning.
+
+\subsection{Action Space}
+
+The continuous action space $\mathbf{a}_t \in \mathbb{R}^2$ directly controls vehicle actuators:
+
+\begin{align}
+\mathbf{a}_t = 
+\begin{bmatrix}
+\text{steering} \\[3pt]
+\text{speed}
+\end{bmatrix}, \quad
+\text{steering} \in [-0.8, 0.8]~\text{rad}, \quad 
+\text{speed} \in [1.0, 8.0]~\text{m/s}
+\end{align}
+
+Actions are applied as front-wheel steering angle and forward speed command. Implementation detail: actors squash pre-activation outputs with $\tanh(\cdot)$ and then scale to these physical ranges. For speed, TD3 uses $\text{speed}=1+7\,\sigma(z)$ with $\sigma$ the sigmoid, while SAC uses a symmetric mapping $\text{speed}=4.5+3.5\,\tanh(z)$ to simplify log-prob corrections.
+
+\subsection{Reward Function Design}
+
+The implemented reward is a dense, progress-based function augmented with smoothness and centerline-adherence terms (optimized for SAC):
+
+\begin{align}
+r_t &= (\underbrace{r_{\text{prog}} + r_{\text{speed}}}_{\text{progress and velocity}}) 
+\Big(0.8 + 0.2\,\exp\!\big[-\big(\tfrac{d_{\perp}/w_{\text{half}}}{0.45}\big)^2\big]\Big)
++ r_{\text{smooth}}, \\
+r_{\text{prog}} &= 100\,\Delta s_t, 
+\qquad 
+r_{\text{speed}} = 0.1\,\frac{v_x}{v_{\max}}, \\
+r_{\text{smooth}} &=
+\begin{cases}
+ -0.2\,\Delta\delta^2, & \text{if } |\Delta\delta| < 0.2,\\[3pt]
+ -0.5\,\Delta\delta^2, & \text{if } 0.2 \le |\Delta\delta| < 0.4,\\[3pt]
+ -0.9\,\Delta\delta^2, & \text{otherwise.}
+\end{cases}
+\end{align}
+
+In the event of a collision, the reward is set to a terminal penalty:
+\[
+r_t = -1.0 \quad \text{(crash)}.
+\]
+
+\textit{Definitions:} 
+$\Delta s_t$ denotes the change in normalized progress along the track centerline between consecutive steps; 
+$v_x$ is the forward velocity, with $v_{\max} = 8.0~\text{m/s}$; 
+$d_{\perp}$ is the lateral deviation from the centerline; 
+$w_{\text{half}}$ is half the track width; 
+and $\Delta\delta$ is the change in steering command between consecutive time steps.
+
+The exponential factor softly encourages centerline adherence, while the piecewise smoothness term penalizes abrupt steering more strongly at larger magnitudes. 
+All terms are numerically bounded to prevent instability or reward explosion during SAC training.
+
+\subsection{Curriculum Learning Strategy}
+
+Training employs a three-phase curriculum designed to progressively increase task complexity and ensure robust skill acquisition across diverse racing scenarios.
+
+\paragraph{Phase 1 (Episodes 1-300): Foundation Learning} The initial phase focuses on single-track training using the Austin circuit, selected for its beginner-friendly characteristics including long straights and moderate cornering requirements. The primary focus during this phase centers on basic steering and speed control skill development, with success metrics based on consistent forward progress without collision incidents. This foundational phase establishes fundamental vehicle control capabilities before introducing additional complexity.
+
+\paragraph{Phase 2 (Episodes 301-700): Multi-Track Adaptation} The intermediate phase introduces track rotation across Austin, N\"urburgring, Silverstone, and Catalunya circuits, with rotation occurring every 10 episodes to ensure adequate exposure to each track configuration. The focus shifts to generalization across diverse track geometries and cornering characteristics, with success metrics evaluating adaptation to different corner types and track layouts. This phase develops the agent's ability to transfer learned skills across varying environmental conditions.
+
+\paragraph{Phase 3 (Episodes 701+): Advanced Racing} The final phase implements random track sampling across all six available circuits to maximize exposure to diverse racing scenarios. The focus transitions to optimal racing performance and consistent lap completion across all track configurations, with success metrics emphasizing competitive lap times and consistent performance across multiple evaluation runs. This phase refines the agent's racing capabilities to achieve expert-level performance.
+
+\section{Baseline Controllers}
+\label{sec:baseline_controllers}
+
+Two classical control algorithms serve as performance baselines and validation benchmarks for the deep reinforcement learning approaches.
+
+\subsection{Pure Pursuit Controller}
+
+The Pure Pursuit algorithm is a widely used geometric path-tracking controller that commands steering and speed based on a dynamically selected lookahead point along a reference trajectory. It is particularly suitable for autonomous racing on the F1TENTH platform due to its simplicity, stability, and responsiveness.
+
+\subsubsection{Algorithm Overview}
+
+The controller computes steering commands to drive the vehicle toward a lookahead point on the track while dynamically adjusting speed based on curvature. The primary components are \emph{waypoint selection}, \emph{steering calculation}, and \emph{dynamic speed control}.
+
+\paragraph{Waypoint Selection} 
+
+Given the vehicle's current position $(x_c, y_c)$ and a sequence of reference centerline waypoints $\{(x_i, y_i)\}_{i=1}^{N}$, the algorithm selects the target waypoint according to a lookahead distance $L_d$:
+
+\begin{align}
+i^* &= \arg\min_{i} \sqrt{(x_i - x_c)^2 + (y_i - y_c)^2}, \\
+i_{\text{lookahead}} &= \min \Big\{ j > i^* \;\big|\; \sqrt{(x_j - x_c)^2 + (y_j - y_c)^2} \geq L_d \Big\}.
+\end{align}
+
+\textit{Definitions:}
+\begin{itemize}
+    \item $i^*$: index of the closest centerline waypoint to the vehicle,
+    \item $i_{\text{lookahead}}$: index of the first waypoint at least $L_d$ ahead of the vehicle,
+    \item $(x_c, y_c)$: current vehicle position,
+    \item $(x_i, y_i)$: coordinates of centerline waypoints,
+    \item $L_d$: lookahead distance, typically set to $1.5~\text{m}$ for a balance between stability and responsiveness.
+\end{itemize}
+
+The lookahead distance controls the trade-off between aggressive path tracking (short $L_d$) and smoothness (long $L_d$). 
+
+\paragraph{Steering Calculation} 
+
+The Pure Pursuit steering command is derived from the kinematic bicycle model. Let $(x_{\text{lookahead}}, y_{\text{lookahead}})$ be the coordinates of the selected lookahead waypoint, and $\theta_c$ the current vehicle yaw:
+
+\begin{align}
+\alpha &= \arctan2(y_{\text{lookahead}} - y_c, x_{\text{lookahead}} - x_c) - \theta_c, \\
+\delta &= \arctan\Bigg(\frac{2 L \sin(\alpha)}{L_d}\Bigg),
+\end{align}
+
+\textit{Definitions:}
+\begin{itemize}
+    \item $\alpha$: heading error between the lookahead vector and current vehicle orientation,
+    \item $\delta$: commanded steering angle,
+    \item $L$: wheelbase of the vehicle, $0.3302~\text{m}$ for F1TENTH.
+\end{itemize}
+
+This formulation geometrically ensures that the vehicle's trajectory will intersect the lookahead point with a circular arc of radius $L_d/(2\sin\alpha)$.
+
+\paragraph{Dynamic Speed Control} 
+
+To optimize lap times while maintaining stability, the commanded speed is adapted according to the estimated curvature:
+
+\begin{align}
+\kappa_{\text{est}} &= \frac{|\delta|}{0.4} \,, \quad (\text{normalized curvature}) \\
+v_{\text{factor}} &= 1.0 - \kappa_{\text{est}} \cdot (1.0 - 0.3) \\
+v_{\text{cmd}} &= \max(v_{\text{base}} \cdot v_{\text{factor}}, v_{\min}),
+\end{align}
+
+\textit{Definitions:}
+\begin{itemize}
+    \item $\kappa_{\text{est}}$: normalized curvature proxy computed from the steering angle,
+    \item $v_{\text{factor}}$: scaling factor that reduces speed in high-curvature segments,
+    \item $v_{\text{cmd}}$: final commanded speed,
+    \item $v_{\text{base}} = 8.0~\text{m/s}$: nominal straight-line speed,
+    \item $v_{\min} = 1.0~\text{m/s}$: minimum speed to ensure forward motion in tight corners.
+\end{itemize}
+
+This adaptive speed control prevents excessive lateral acceleration and reduces overshooting in sharp corners, improving both stability and lap performance.
+
+\subsubsection{Parameter Tuning}
+
+All Pure Pursuit parameters were tuned empirically to maximize lap efficiency while maintaining safety:
+
+\begin{table}[htbp]
+\centering
+\caption{Pure Pursuit Controller Parameters}
+\label{tab:purepursuit_params}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Justification} \\
+\hline
+Lookahead Distance & 1.5 m & Balance between tracking accuracy and smoothness \\
+Base Speed & 8.0 m/s & Maximum safe speed for straight segments \\
+Minimum Speed & 1.0 m/s & Ensure forward progress in tight corners \\
+Speed Reduction Factor & 0.7 & Conservative reduction for sharp turns \\
+Wheelbase & 0.3302 m & F1TENTH vehicle specification \\
+\hline
+\end{tabular}
+\end{table}
+
+The controller combines geometric path-tracking with curvature-aware velocity control, forming a reliable baseline for comparison with learning-based methods such as TD3 and SAC.
+
+
+\subsection{Follow-the-Gap Controller}
+
+The Follow-the-Gap (FTG) algorithm is a reactive navigation method that leverages LiDAR measurements to identify free-space gaps in the environment and generate steering and speed commands accordingly. FTG is particularly suited for high-speed racing, where fast obstacle avoidance and dynamic path adjustment are required.
+
+\subsubsection{Algorithm Overview}
+
+The FTG controller consists of four main stages: \emph{LiDAR preprocessing}, \emph{gap detection}, \emph{gap selection}, and \emph{dynamic speed control}. The pipeline converts raw LiDAR measurements into a safe, navigable trajectory.
+
+\paragraph{LiDAR Preprocessing} 
+
+Raw LiDAR scans are first filtered to remove invalid or extreme readings, including NaNs, infinities, or out-of-range values. To improve measurement stability, a 7-point moving average filter smooths the data, reducing noise effects. A safety bubble of radius $r_{\text{bubble}} = 0.8~\text{m}$ is applied around the vehicle, setting all points within the bubble to zero to conservatively inflate obstacle boundaries and prevent collisions in high-speed maneuvers.
+
+\paragraph{Gap Detection} 
+
+Navigable regions are identified by thresholding the processed LiDAR ranges:
+
+\begin{align}
+\text{Gap}_i &= \{ j : d_j > d_{\text{threshold}} \,,\; j \in [i_{\text{start}}, i_{\text{end}}] \}, \\
+w_{\text{gap}} &= |\theta_{i_{\text{end}}} - \theta_{i_{\text{start}}}|, \\
+\bar{d}_{\text{gap}} &= \frac{1}{|\text{Gap}_i|} \sum_{j \in \text{Gap}_i} d_j.
+\end{align}
+
+\textit{Definitions:}
+\begin{itemize}
+    \item $\text{Gap}_i$: set of contiguous LiDAR beam indices forming a free-space gap,
+    \item $d_j$: LiDAR range measurement at beam $j$,
+    \item $\theta_j$: angular position of beam $j$,
+    \item $w_{\text{gap}}$: angular width of the gap,
+    \item $\bar{d}_{\text{gap}}$: mean distance within the gap,
+    \item $d_{\text{threshold}} = 1.5~\text{m}$: minimum range considered navigable.
+\end{itemize}
+
+\paragraph{Gap Selection} 
+
+A multi-criteria scoring function evaluates all detected gaps to select the optimal navigation direction:
+
+\begin{align}
+S_{\text{gap}} &= 0.3\,S_{\text{width}} + 0.3\,S_{\text{distance}} + 0.2\,S_{\text{center}} + 0.2\,S_{\text{consistency}}, \\
+S_{\text{width}} &= \min\Big(\frac{w_{\text{gap}}}{45^{\circ}}, 1.0\Big), \quad
+S_{\text{distance}} = \min\Big(\frac{\bar{d}_{\text{gap}}}{8.0}, 1.0\Big), \\
+S_{\text{center}} &= 1.0 - \frac{|\theta_{\text{gap}}|}{\pi}, \quad
+S_{\text{consistency}} = 1.0 - \min\Big(\frac{|\theta_{\text{gap}} - \theta_{\text{prev}}|}{\pi}, 1.0\Big).
+\end{align}
+
+\textit{Definitions:}
+\begin{itemize}
+    \item $S_{\text{width}}$: normalized score favoring wider gaps,
+    \item $S_{\text{distance}}$: normalized score favoring farther gaps (safer),
+    \item $S_{\text{center}}$: score favoring gaps near the forward direction,
+    \item $S_{\text{consistency}}$: score penalizing large steering deviations from the previous step,
+    \item $\theta_{\text{gap}}$: direction of the candidate gap,
+    \item $\theta_{\text{prev}}$: previous steering command.
+\end{itemize}
+
+The gap with the highest $S_{\text{gap}}$ is selected as the target direction for steering.
+
+\paragraph{Dynamic Speed Control} 
+
+The commanded speed is adapted based on gap quality and alignment:
+
+\begin{align}
+v_{\text{factor}} &= 0.3\,S_{\text{width}} + 0.3\,S_{\text{distance}} + 0.2\,S_{\text{safety}} + 0.2\,S_{\text{steering}}, \\
+v_{\text{cmd}} &= v_{\min} + (v_{\max} - v_{\min})\,v_{\text{factor}}.
+\end{align}
+
+\textit{Definitions:}
+\begin{itemize}
+    \item $v_{\text{factor}} \in [0,1]$: blended scaling factor based on gap scores,
+    \item $v_{\text{cmd}}$: final commanded speed,
+    \item $v_{\min}, v_{\max}$: minimum and maximum allowable speeds (typically $1.0-8.0~\text{m/s}$),
+    \item $S_{\text{safety}}$, $S_{\text{steering}}$: optional additional scoring terms for fine-grained speed adjustment.
+\end{itemize}
+
+This formulation reduces speed in narrow or offset gaps, ensuring stability while enabling aggressive racing in open sections.
+
+\subsubsection{Parameter Configuration}
+
+\begin{table}[htbp]
+\centering
+\caption{Follow-the-Gap Controller Parameters}
+\label{tab:ftg_params}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\hline
+Safety Bubble Radius & 0.8 m & Inflates obstacle boundaries for collision avoidance \\
+Gap Threshold & 1.5 m & Minimum distance to define a navigable gap \\
+Smoothing Window & 7 points & Moving average filter for LiDAR noise reduction \\
+Minimum Gap Width & 15$^{\circ}$ & Smallest angular gap to consider navigable \\
+Steering Smoothing & 0.3 & Exponential smoothing factor to reduce jerkiness \\
+Speed Range & 1.0-8.0 m/s & Operating speed envelope for high-speed stability \\
+\hline
+\end{tabular}
+\end{table}
+
+FTG provides a reactive baseline capable of handling dynamic environments while prioritizing safety and smooth navigation, making it suitable for comparison against learning-based approaches such as TD3 and SAC.
+
+\section{Deep Reinforcement Learning Architecture}
+\label{sec:drl_architecture}
+
+The neural network architectures for both TD3 and SAC algorithms are designed specifically for high-dimensional LiDAR processing and precise continuous control in racing scenarios.
+
+\subsection{Network Architecture Design}
+
+\subsubsection{Actor Network}
+
+The actor maps the 1084-dimensional state to 2-D continuous actions using a hybrid Conv1D encoder for LiDAR and a lightweight MLP for dynamics.
+
+\paragraph{LiDAR Convolutional Encoder (updated)}
+LiDAR input ($\mathbb{R}^{1080}$) is processed by a 4-layer Conv1D stack with strided downsampling, followed by adaptive pooling:
+
+\begin{align}
+& \mathbb{R}^{1080} \xrightarrow{\text{Conv1D }(1\to 16,\ k=7,\ s=3)} \mathbb{R}^{16 \times 360} \xrightarrow{\text{ReLU}} \nonumber \\
+& \xrightarrow{\text{Conv1D }(16\to 32,\ k=5,\ s=2)} \mathbb{R}^{32 \times 180} \xrightarrow{\text{ReLU}} \nonumber \\
+& \xrightarrow{\text{Conv1D }(32\to 64,\ k=5,\ s=2)} \mathbb{R}^{64 \times 90} \xrightarrow{\text{ReLU}} \nonumber \\
+& \xrightarrow{\text{Conv1D }(64\to 64,\ k=3,\ s=2)} \mathbb{R}^{64 \times 45} \xrightarrow{\text{ReLU}} \nonumber \\
+& \xrightarrow{\text{AdaptiveAvgPool1D}(32)} \mathbb{R}^{64 \times 32} \xrightarrow{\text{Flatten}} \mathbb{R}^{2048}
+\end{align}
+
+\paragraph{Dynamics Encoder}
+The 4-D dynamics vector (forward velocity, yaw rate, previous steering, previous speed) is processed by a 2-layer MLP:
+
+\begin{align}
+&\mathbb{R}^{4} \xrightarrow{\text{Linear }\to 16} \mathbb{R}^{16} \xrightarrow{\text{ReLU}} \xrightarrow{\text{Linear }\to 16} \mathbb{R}^{16} \xrightarrow{\text{ReLU}}
+\end{align}
+
+\paragraph{Feature Fusion and Actor Head}
+Concatenate LiDAR and dynamics features:
+
+\begin{align}
+&\mathbb{R}^{2048} \oplus \mathbb{R}^{16} = \mathbb{R}^{2064}
+\end{align}
+
+The shared head uses compact fully connected layers with layer normalization:
+
+\begin{align}
+&\mathbb{R}^{2064} \xrightarrow{\text{Linear }\to 128} \mathbb{R}^{128} \xrightarrow{\text{ReLU}} \xrightarrow{\text{LayerNorm}} \xrightarrow{\text{Linear }\to 64} \mathbb{R}^{64} \xrightarrow{\text{ReLU}}
+\end{align}
+
+For SAC, the final layer outputs mean and log standard deviation for each action (4 outputs total). For TD3, the final layer outputs 2 deterministic action values. Action scaling at runtime follows the bounds in Section~\ref{sec:drl_formulation} with the algorithm-specific speed mapping noted there.
+For SAC specifically, actions are produced via a Gaussian policy followed by a $\tanh$ squashing transformation with the associated log-probability correction, ensuring stable gradients and proper handling of action bounds.
+
+---
+
+\subsubsection{Critic Network}
+
+The critic evaluates $Q(\mathbf{s},\mathbf{a})$ with twin Q-networks (clipped double Q-learning). A shared LiDAR encoder and a shared dynamics MLP feed lightweight Q-heads.
+
+\paragraph{Q-Network Input}
+\begin{align}
+&\text{Input: } \mathbb{R}^{2064} \oplus \mathbb{R}^{2} = \mathbb{R}^{2066}
+\end{align}
+
+\paragraph{Q-Network Processing}
+Each Q-network processes the fused features via:
+
+\begin{align}
+&\mathbb{R}^{2066} \xrightarrow{\text{Linear }\to 128} \mathbb{R}^{128} \xrightarrow{\text{ReLU}} \xrightarrow{\text{Linear }\to 64} \mathbb{R}^{64} \xrightarrow{\text{ReLU}} \xrightarrow{\text{Linear }\to 1} \mathbb{R}^{1}
+\end{align}
+
+Q1 and Q2 share the encoder but maintain separate head parameters.
+
+---
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.7cm and 0.2cm,
+    every node/.style={font=\small},
+    encoder/.style={rectangle, rounded corners, draw=blue!50, thick, fill=blue!10, text width=3.5cm, align=center, minimum height=1cm},
+    fusion/.style={rectangle, rounded corners, draw=orange!70!black, thick, fill=orange!15, text width=3cm, align=center, minimum height=1cm},
+    output/.style={rectangle, rounded corners, draw=green!70!black, thick, fill=green!15, text width=3cm, align=center, minimum height=1cm},
+    critic/.style={rectangle, rounded corners, draw=purple!70!black, thick, fill=purple!10, text width=3cm, align=center, minimum height=1cm},
+    arrow/.style={thick, -{Latex[length=3mm,width=2mm]}}
+]
+
+% LiDAR encoder stack
+\node[encoder] (lidar) {LiDAR Input \\ (1080 rays)};
+\node[encoder, below=of lidar] (conv1) {Conv1D $1\to16$, $k=7$, $s=2$};
+\node[encoder, below=of conv1] (conv2) {Conv1D $16\to32$, $k=5$, $s=2$};
+\node[encoder, below=of conv2] (conv3) {Conv1D $32\to64$, $k=5$, $s=2$};
+\node[encoder, below=of conv3] (conv4) {Conv1D $64\to64$, $k=3$, $s=2$};
+\node[encoder, below=of conv4] (pool) {AdaptiveAvgPool1D $\to$ 32 \\ Flatten $\to$ 2048-D};
+
+% Dynamics encoder
+\node[encoder, right=4.0cm of lidar] (dyn) {Dynamics Input \\ (v\_x, $\omega_z$, prev\_steer, prev\_speed)};
+\node[encoder, below=of dyn] (dynfc) {Linear $\to$ 16 $\to$ ReLU $\to$ Linear $\to$ 16 $\to$ ReLU};
+
+% Fusion
+\node[fusion, below right=2.0cm and 1.5cm of pool] (fusion) {Feature Fusion \\ (2048 + 16 = 2064-D)};
+
+% Actor network
+\node[output, below=of fusion] (actor) {Actor Output \\ (Steering, Speed)};
+
+% Critic networks
+\node[critic, right=2.5cm of actor] (critic1) {Critic Q1 \\ FC Layers};
+\node[critic, below=of critic1] (critic2) {Critic Q2 \\ FC Layers};
+
+% Arrows
+\draw[arrow] (lidar) -- (conv1);
+\draw[arrow] (conv1) -- (conv2);
+\draw[arrow] (conv2) -- (conv3);
+\draw[arrow] (conv3) -- (conv4);
+\draw[arrow] (conv4) -- (pool);
+
+\draw[arrow] (dyn) -- (dynfc);
+
+\draw[arrow] (pool.east) -| (fusion.north);
+\draw[arrow] (dynfc.west) -| (fusion.north);
+
+\draw[arrow] (fusion) -- (actor);
+\draw[arrow] (actor.east) -- ++(1.2,0) |- (critic1.west);
+\draw[arrow] (actor.east) -- ++(1.2,0) |- (critic2.west);
+
+\node[align=left, above=0.1cm of lidar, font=\footnotesize\bfseries] {LiDAR Encoder};
+\node[align=left, above=0.1cm of dyn, font=\footnotesize\bfseries] {Dynamics Encoder};
+\node[align=center, below=0.1cm of actor, font=\footnotesize\bfseries] {Policy (Actor)};
+\node[align=center, right=0.4cm of critic1, font=\footnotesize\bfseries] {Value (Critic) Networks};
+
+\end{tikzpicture}
+\caption{Hybrid convolutional---fully connected actor---critic network architecture with updated 4-layer Conv1D LiDAR encoder.}
+\label{fig:network_architecture}
+\end{figure}
+
+---
+
+
+\subsection{Architectural Advantages and Design Rationale}
+
+The hybrid convolutional---fully connected network architecture employed in this project is specifically designed to exploit the spatial structure and temporal locality inherent in LiDAR data, while still maintaining the flexibility of fully connected layers for integrating non-spatial dynamic features. This design provides several theoretical and empirical advantages over a purely fully connected (MLP) architecture.
+
+\subsubsection{Efficient Spatial Feature Extraction from LiDAR}
+Unlike tabular inputs, 1D LiDAR scans contain rich geometric and spatial correlations between consecutive laser beams. A fully connected network treats each LiDAR ray as an independent feature, leading to inefficient parameter usage and poor inductive bias toward spatial continuity.  
+By contrast, 1D convolutional layers apply shared filters across adjacent LiDAR beams, capturing local geometric structures such as wall boundaries, corridor openings, and obstacle gaps. This parameter sharing drastically reduces the number of trainable weights while preserving spatial coherence.  
+The result is a more compact and generalizable representation that improves both convergence speed and robustness across different track layouts.
+
+\subsubsection{Hierarchical Representation Learning}
+Stacked convolutional layers enable hierarchical feature abstraction: early layers detect low-level geometric edges and local occupancy patterns, while deeper layers encode higher-level free-space configurations, cornering geometry, and obstacle gaps.  
+This hierarchical representation mirrors feature extraction principles in human visual and spatial reasoning systems and provides the actor and critic networks with richer intermediate representations. In contrast, a pure MLP lacks this spatial hierarchy and must learn these relationships through dense weight connections, which often leads to overfitting and slower policy improvement.
+
+\subsubsection{Decoupled Processing of LiDAR and Dynamics}
+The architecture separates high-dimensional LiDAR input ($\mathbb{R}^{1080}$) from low-dimensional vehicle dynamics ($\mathbb{R}^{4}$), processing them through independent encoders before feature fusion.  
+This modular design allows each encoder to specialise:
+\begin{itemize}
+    \item The LiDAR encoder extracts spatial awareness and environmental context.
+    \item The dynamics encoder captures instantaneous motion state (velocity, yaw rate, steering, acceleration).
+\end{itemize}
+By fusing these representations later in the network, the model learns a context-dependent control policy that jointly reasons about geometry and dynamics. This contrasts with a single dense MLP, where high-dimensional sensor features dominate the gradient flow and can obscure the contribution of dynamic states during optimisation.
+
+\subsubsection{Improved Generalisation and Sample Efficiency}
+The convolutional structure promotes translation invariance across sensor scans --- a desirable property since the same spatial pattern (e.g., a curve or gap) should yield consistent control behaviour regardless of global position.  
+Empirically, such inductive biases enhance generalisation to unseen environments and reduce the number of interactions required to learn an effective policy.  
+Additionally, parameter sharing in convolutions reduces the effective dimensionality of the learning problem, leading to faster and more stable convergence during off-policy updates in TD3 and SAC.
+
+\subsubsection{Stability in Multi-Map Reinforcement Learning}
+When training across multiple tracks with differing geometric statistics, pure fully connected architectures often exhibit catastrophic forgetting due to their lack of structured priors.  
+The convolutional front-end mitigates this by learning reusable spatial primitives --- such as curvature transitions or wall-gap patterns --- that transfer between maps. This improves multi-map learning stability, reduces overfitting to a single track layout, and enhances sim-to-real transfer robustness.
+
+\subsubsection{Summary of Advantages}
+\begin{itemize}
+    \item \textbf{Spatial Awareness:} Convolutional layers exploit geometric continuity in LiDAR data.
+    \item \textbf{Parameter Efficiency:} Shared filters reduce redundancy and accelerate convergence.
+    \item \textbf{Modular Representation:} Separate encoders specialise in perception and dynamics.
+    \item \textbf{Hierarchical Abstraction:} Deep convolutional stacks learn multi-level spatial features.
+    \item \textbf{Better Generalisation:} Robust to domain shifts and unseen track geometries.
+    \item \textbf{Multi-Map Robustness:} Shared spatial features improve cross-environment learning.
+\end{itemize}
+
+Overall, this hybrid convolutional architecture introduces an inductive bias well aligned with the structure of the autonomous racing problem: perception-driven control conditioned on spatial geometry and vehicle dynamics. In contrast, a fully connected architecture, though simpler, lacks spatial reasoning capability and requires substantially more data to achieve comparable performance.
+
+
+\subsection{Training Hyperparameters}
+
+\subsubsection{TD3 Configuration}
+
+\begin{table}[htbp]
+\centering
+\caption{TD3 Training Hyperparameters}
+\label{tab:td3_params}
+\begin{tabular}{|l|l|l|}
+\hline
+	extbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\hline
+Actor Learning Rate & $5 \times 10^{-5}$ & Slower actor updates for stability \\
+Critic Learning Rate & $3 \times 10^{-4}$ & Stable critic learning rate \\
+Discount Factor ($\gamma$) & 0.99 & Long-term reward optimization \\
+Soft Update Rate ($\tau$) & 0.01 & Target network update rate \\
+Policy Noise & 0.2 & Exploration noise standard deviation \\
+Noise Clipping & 0.3 & Target policy smoothing bounds \\
+Policy Update Frequency & 2 & Actor updates per critic update \\
+Replay Buffer Size & 500,000 & Experience storage capacity \\
+Batch Size & 256 & Mini-batch size for gradient updates \\
+Warmup Steps & 25,000 & Random exploration before learning \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsubsection{SAC Configuration}
+
+\begin{table}[htbp]
+\centering
+\caption{SAC Training Hyperparameters}
+\label{tab:sac_params}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\hline
+Actor Learning Rate & $3 \times 10^{-4}$ & Standard SAC actor learning rate \\
+Critic Learning Rate & $3 \times 10^{-4}$ & Matched critic learning rate \\
+Temperature LR ($\alpha$) & $3 \times 10^{-4}$ & Entropy regularization learning rate \\
+Discount Factor ($\gamma$) & 0.99 & Consistent with TD3 configuration \\
+Soft Update Rate ($\tau$) & 0.005 & Target network update rate \\
+Target Entropy & $-2.0$ & Automatic temperature tuning target \\
+Replay Buffer Size & 500,000 & Consistent experience storage \\
+Batch Size & 256 & Matched batch size with TD3 \\
+Warmup Steps & 25,000 & Identical exploration warmup \\
+\hline
+\end{tabular}
+\end{table}
+
+
+

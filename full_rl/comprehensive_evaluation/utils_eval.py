@@ -182,15 +182,46 @@ def compute_smoothness_metrics(trajectory: np.ndarray, actions: np.ndarray) -> D
 
 def save_results_json(results: Dict, filepath: str):
     """Save results to JSON file"""
+    def convert_to_serializable(obj):
+        """Convert numpy arrays and other objects to JSON-serializable format"""
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        elif isinstance(obj, (np.integer, np.floating)):
+            return obj.item()
+        elif isinstance(obj, dict):
+            return {k: convert_to_serializable(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [convert_to_serializable(item) for item in obj]
+        return obj
+    
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
+    serializable_results = convert_to_serializable(results)
     with open(filepath, 'w') as f:
-        json.dump(results, f, indent=4, default=str)
+        json.dump(serializable_results, f, indent=4)
 
 
 def load_results_json(filepath: str) -> Dict:
-    """Load results from JSON file"""
+    """Load results from JSON file and convert string arrays to numeric"""
+    def convert_to_numeric(obj):
+        """Convert string arrays back to numeric arrays"""
+        if isinstance(obj, dict):
+            return {k: convert_to_numeric(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            # Check if this is a list of numeric strings
+            if obj and isinstance(obj[0], str):
+                try:
+                    # Try to convert to float
+                    return [float(x) for x in obj]
+                except (ValueError, TypeError):
+                    # If conversion fails, return as is
+                    return obj
+            else:
+                return [convert_to_numeric(item) for item in obj]
+        return obj
+    
     with open(filepath, 'r') as f:
-        return json.load(f)
+        data = json.load(f)
+        return convert_to_numeric(data)
 
 
 def compute_confidence_interval(data: List[float], confidence: float = 0.95) -> Tuple[float, float]:

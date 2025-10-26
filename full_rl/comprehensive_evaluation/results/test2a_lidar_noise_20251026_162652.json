@@ -1,0 +1,54 @@
+{
+    "TD3": {
+        "0.0": {
+            "success_rate": 0.0,
+            "collisions": 1.0,
+            "lap_times": 0.85,
+            "lap_times_std": 0.008944271909999166
+        },
+        "0.01": {
+            "success_rate": 0.0,
+            "collisions": 1.0,
+            "lap_times": 0.8560000000000001,
+            "lap_times_std": 0.008000000000000007
+        },
+        "0.02": {
+            "success_rate": 0.0,
+            "collisions": 1.0,
+            "lap_times": 0.8480000000000001,
+            "lap_times_std": 0.007483314773547889
+        },
+        "0.05": {
+            "success_rate": 0.0,
+            "collisions": 1.0,
+            "lap_times": 0.852,
+            "lap_times_std": 0.007483314773547889
+        }
+    },
+    "SAC": {
+        "0.0": {
+            "success_rate": 1.0,
+            "collisions": 0.0,
+            "lap_times": 70.0,
+            "lap_times_std": 0.0
+        },
+        "0.01": {
+            "success_rate": 1.0,
+            "collisions": 0.0,
+            "lap_times": 70.0,
+            "lap_times_std": 0.0
+        },
+        "0.02": {
+            "success_rate": 1.0,
+            "collisions": 0.0,
+            "lap_times": 70.0,
+            "lap_times_std": 0.0
+        },
+        "0.05": {
+            "success_rate": 1.0,
+            "collisions": 0.0,
+            "lap_times": 70.0,
+            "lap_times_std": 0.0
+        }
+    }
+}

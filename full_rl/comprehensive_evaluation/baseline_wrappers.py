@@ -60,25 +60,21 @@ class PurePursuitWrapper:
                  min_speed=1.5, lookahead_distance=1.5):
         # Import here to avoid circular dependencies
         sys.path.append('../pure_pursuit')
-        from pure_pursuit.main import RacelinePurePursuitPlanner
+        from pure_pursuit.main import CenterlinePurePursuitPlanner
         
-        # Load raceline for the specified map
-        raceline_path = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_raceline.csv'
+        # Load centerline for the specified map (use centerline instead of raceline)
+        centerline_path = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_centerline.csv'
         
-        if not os.path.exists(raceline_path):
-            # Fallback to centerline if raceline not available
-            print(f"⚠️ Raceline not found for {map_name}, using centerline instead")
-            raceline_path = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_centerline.csv'
-            # Load centerline and convert to waypoints
-            centerline = pd.read_csv(raceline_path, skiprows=1, sep=',',
-                                    names=['x_m', 'y_m', 'w_tr_right_m', 'w_tr_left_m'])
-            self.waypoints = centerline[['x_m', 'y_m']].values
-            self.use_centerline = True
-        else:
-            self.use_centerline = False
+        if not os.path.exists(centerline_path):
+            raise FileNotFoundError(f"Centerline not found for {map_name} at {centerline_path}")
         
-        self.planner = RacelinePurePursuitPlanner(
-            raceline_path=raceline_path,
+        # Load centerline and convert to waypoints
+        centerline = pd.read_csv(centerline_path, skiprows=1, sep=',',
+                                names=['x_m', 'y_m', 'w_tr_right_m', 'w_tr_left_m'])
+        self.waypoints = centerline[['x_m', 'y_m']].values
+        
+        self.planner = CenterlinePurePursuitPlanner(
+            centerline_path=centerline_path,
             wheelbase=wheelbase,
             default_speed=max_speed
         )
@@ -103,26 +99,25 @@ class PurePursuitWrapper:
         # Get LiDAR scan for speed adaptation
         scan = obs.get('scans', np.zeros((1, 1080)))[0]
         
-        # Adapt lookahead distance based on speed/obstacles
-        # Check distance to nearest obstacle
+        # Check distance to nearest obstacle for safety
         min_dist = np.min(scan[scan > 0.1]) if len(scan[scan > 0.1]) > 0 else 10.0
         
-        # Adapt speed based on track conditions
-        if min_dist < 2.0:
-            speed_factor = 0.6  # Slow down if close to obstacles
-        elif min_dist < 4.0:
-            speed_factor = 0.8
+        # Only reduce speed in emergency situations (planner already handles normal curves)
+        if min_dist < 1.0:
+            speed_gain = 0.5  # Emergency braking
+        elif min_dist < 1.5:
+            speed_gain = 0.7  # Caution
         else:
-            speed_factor = 1.0
+            speed_gain = 1.0  # Trust the planner's speed control
         
-        # Get action from planner
+        # Get action from planner (planner already does sophisticated speed control)
         speed, steering = self.planner.plan(
             pose_x, pose_y, pose_theta,
             self.lookahead_distance,
-            speed_gain=speed_factor
+            speed_gain=speed_gain
         )
         
-        # Clip speed
-        speed = np.clip(speed * speed_factor, self.min_speed, self.max_speed)
+        # Clip to bounds (planner should already do this, but just in case)
+        speed = np.clip(speed, self.min_speed, self.max_speed)
         
         return np.array([steering, speed])

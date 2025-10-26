@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "BrandsHatch"  # Match training configuration
+map_name = "Nuerburgring"  # Match training configuration
 
 def create_env():
     map_path = os.path.join(

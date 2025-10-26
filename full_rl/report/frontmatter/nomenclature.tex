@@ -1,0 +1,47 @@
+\chapter*{Nomenclature\markboth{}{Nomenclature}}
+\addcontentsline{toc}{chapter}{Nomenclature}
+
+\subsubsection*{Variables and Functions}
+
+\begingroup
+\renewcommand{\arraystretch}{1.2}
+\renewcommand{\tabularxcolumn}[1]{p{#1}}
+\begin{tabularx}{\textwidth}{@{}p{3cm}L}
+    $s_t$ & Environment state at timestep $t$, including LiDAR, odometry, and vehicle dynamics. \\
+    $a_t$ & Action taken by the agent at timestep $t$, typically steering angle $\delta$ and velocity $v$. \\
+    $r_t$ & Reward received at timestep $t$. \\
+    $\gamma$ & Discount factor in reinforcement learning. \\
+    $\pi(a|s)$ & Policy mapping state $s$ to action $a$. \\
+    $Q(s,a)$ & Action-value (Q) function. \\
+    $\theta$ & Yaw angle of the vehicle. \\
+    $v_x$ & Forward linear velocity. \\
+    $v_y$ & Lateral linear velocity. \\
+    $\omega_z$ & Yaw rate (angular velocity about vertical axis). \\
+    $\delta$ & Steering angle of the vehicle. \\
+    $p(x)$ & Probability density function. \\
+    $N$ & Number of training episodes or simulation steps, depending on context. \\
+    $L$ & Lap time on a given track. \\
+    $e$ & Tracking error used in baseline controllers. \\
+\end{tabularx}
+\endgroup
+
+\newpage
+\subsubsection*{Acronyms and Abbreviations}
+
+\begingroup
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{3cm} l}
+    DRL     & Deep Reinforcement Learning \\
+    TD3     & Twin Delayed Deep Deterministic Policy Gradient \\
+    SAC     & Soft Actor-Critic \\
+    FTG     & Follow-the-Gap \\
+    PP      & Pure Pursuit \\
+    LiDAR   & Light Detection and Ranging \\
+    ROS     & Robot Operating System \\
+    MDP     & Markov Decision Process \\
+    RL      & Reinforcement Learning \\
+    PDF     & Probability Density Function \\
+    CV      & Curriculum Velocity (if used in training) \\
+    MPC     & Model Predictive Control (if referenced) \\
+\end{tabular}
+\endgroup
