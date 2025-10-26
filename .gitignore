@@ -12,3 +12,13 @@ devel/
 logs/
 *.json
 full_rl/comprehensive_evaluation/results/*.json
+# Ignore all JSON result files in this folder and subfolders
+full_rl/comprehensive_evaluation/results/**/*.json
+# General large outputs
+*.json
+*.csv
+*.pkl
+*.npy
+*.npz
+*.log
+
