@@ -11,3 +11,4 @@ devel/
 *.tar.gz
 logs/
 *.json
+full_rl/comprehensive_evaluation/results/*.json
