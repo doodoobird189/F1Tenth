@@ -948,8 +948,8 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     vx_normalized = np.clip(vx_normalized, 0.0, 1.0)
     
     # Speed reward modulated by heading: Only reward fast when driving straight
-    # Small weight (5-10% relative to progress)
-    r_speed = 0.1 * vx_normalized * np.cos(delta_theta)  # Range: -0.1 to +0.1
+    # Increased weight (0.5) to make speed matter for TD3's Q-value learning
+    r_speed = 0.5 * vx_normalized * np.cos(delta_theta)  # Range: -0.5 to +0.5
     
     # === 4. SMOOTHNESS PENALTY (Control quality) ===
     # Quadratic penalties for both steering jerk and speed changes

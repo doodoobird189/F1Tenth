@@ -17,7 +17,7 @@ class Config:
     LOAD_MODEL = None  # Set to checkpoint path to resume training, e.g., "./data/models/best_checkpoint.pth"
     
     # Reward function selection and tuning
-    REWARD_FUNCTION = "hybrid_lidar"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced", "research"
+    REWARD_FUNCTION = "research"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced", "research"
 
     # Smoothness penalty tuning (only affects balanced reward)
     SMOOTHNESS_LAMBDA = 0.1  # Default 0.1. Lower = allow more aggressive steering (0.05-0.02), Higher = force smoother (0.15-0.2)
