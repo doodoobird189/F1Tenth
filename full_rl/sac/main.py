@@ -913,7 +913,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     
     # Speed reward modulated by heading: Only reward fast when driving straight
     # Weight keeps speed as secondary component (10-20% of total reward)
-    r_speed = 0.3 * vx_normalized * np.cos(delta_theta)  # Range: -0.5 to +0.5
+    r_speed = 0.2 * vx_normalized * np.cos(delta_theta)  # Range: -0.5 to +0.5
     
     # === 4. SMOOTHNESS PENALTY (Control quality) ===
     # Quadratic penalties for both steering jerk and speed changes

@@ -13,8 +13,7 @@ This chapter presents the comprehensive sim-to-real transfer methodology for dep
 trained reinforcement learning agents on physical F1TENTH autonomous racing vehicles.
 The implementation addresses the critical challenge of transferring policies trained in
 simulation to real-world hardware through systematic state representation consistency,
-ROS 2 integration, and robust safety mechanisms. Both Twin Delayed Deep Deterministic
-Policy Gradient (TD3) and Soft Actor-Critic (SAC) algorithms are deployed using identical
+ROS 2 integration, and robust safety mechanisms. Both TD3 and SAC algorithms are deployed using identical
 deployment architectures with algorithm-specific adaptations.
 
 \section{ROS 2 Integration and Deployment Architecture}
@@ -50,10 +49,10 @@ subscribed topic (LiDAR scan and odometry) and invokes a unified callback functi
 aligned measurements are available from all sources. This architecture is illustrated in
 Figure~\ref{fig:message_sync}.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-    node distance=1.5cm and 2cm,
+    node distance=1.5cm and 1.5cm,
     box/.style={rectangle, draw, minimum width=2.5cm, minimum height=0.8cm, text centered, font=\small},
     arrow/.style={-{Stealth[length=3mm]}, thick}
 ]
@@ -64,7 +63,7 @@ Figure~\ref{fig:message_sync}.
 
 \node[box, right=of lidar, align=center] (lidar_queue) {Message Queue\\(10 msgs)};
 \node[box, right=of odom, align=center] (odom_queue) {Message Queue\\(10 msgs)};
-\node[box, right=3cm of lidar_queue, yshift=-0.75cm, align=center] (sync) {Time Synchronizer\\(±50ms tolerance)};
+\node[box, right=2cm of lidar_queue, yshift=-0.75cm, align=center] (sync) {Time Synchronizer\\(±50ms tolerance)};
 \node[box, right=of sync, align=center] (callback) {Synchronized\\Callback};
 
 
@@ -105,7 +104,7 @@ synchronization tolerance and control frequency for different deployment scenari
 Figure~\ref{fig:control_flow} illustrates the complete data flow from sensor acquisition through synchronized
 state construction to action computation and vehicle command publication.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}[
     node distance=1.2cm and 1.5cm,
@@ -178,7 +177,7 @@ representations, though both produce identical action space outputs (steering an
 
 TD3 employs a deterministic policy that directly maps states to actions through the actor network without
 stochastic sampling. The network produces continuous action values which are clipped to physically valid
-ranges (steering: $\pm$0.8 radians, speed: 1.0--6.0 m/s) before transmission to vehicle actuators.
+ranges (steering: $\pm$0.8 radians, speed: 1.0--8.0 m/s) before transmission to vehicle actuators.
 
 SAC's policy is fundamentally stochastic, parameterizing a Gaussian distribution over actions at each state.
 For deployment, deterministic mode is employed by evaluating the distribution mean without sampling, providing
@@ -221,11 +220,6 @@ final reward, hyperparameters). The deployment system implements flexible checkp
 accommodate both full checkpoint dictionaries and standalone state dictionaries, ensuring compatibility with
 various model saving strategies employed during training.
 
-Model weights are loaded in CPU mode regardless of training hardware configuration, permitting deployment on
-embedded platforms or systems without GPU acceleration. The actor networks are placed in evaluation mode to
-disable training-specific behaviors (dropout, batch normalization updates), ensuring deterministic inference
-behavior consistent with policy evaluation rather than continued learning.
-
 \subsection{Safety Mechanisms and Operational Constraints}
 
 Several safety mechanisms are integrated into the deployment architecture to protect physical hardware and
@@ -236,7 +230,7 @@ sensor data age. Messages older than 200 milliseconds trigger warning notificati
 potential communication failures while the system continues operation with the most recent valid state data.
 
 \paragraph{Conservative Speed Limiting} Initial deployment phases employ substantially reduced speed limits
-(1.0--3.0 m/s) compared to the training maximum (6.0 m/s), providing safety margins for policy validation and
+(1.0--3.0 m/s) compared to the training maximum (8.0 m/s), providing safety margins for policy validation and
 identification of deployment-specific behaviors before full-speed operation. Speed limits can be incrementally
 increased as deployment reliability is established.
 

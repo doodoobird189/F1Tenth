@@ -16,7 +16,7 @@ Q^\pi(s,a) = \mathbb{E}\big[r(s,a) + \gamma \mathbb{E}_{a'\sim\pi(\cdot|s')}[Q^\
 \end{equation}
 and optimal control methods aim to approximate $Q^*(s,a)=\max_\pi Q^\pi(s,a)$ or to directly parameterise
 and improve $\pi$. The authoritative textbook treatment and formalisation of these concepts is available
-in Sutton and Barto. :contentReference[oaicite:0]{index=0}
+in Sutton and Barto~\cite{sutton2018reinforcement}.
 
 \subsection{Value-based vs Policy-based Methods}
 Traditional value-based methods (e.g., Q-learning) approximate the action-value function and derive a
@@ -30,9 +30,9 @@ When using function approximators (neural networks), bootstrapping (using estima
 estimates), off-policy learning, and function approximation together can produce unstable or divergent
 learning (the so-called ``deadly triad''). Practical deep RL stabilisations include experience replay
 buffers, target networks, double Q-learning, and careful algorithmic design to reduce overestimation and
-variance. Sutton and Barto provide the theoretical foundations and discuss convergence properties under
+variance. Sutton and Barto~\cite{sutton2018reinforcement} provide the theoretical foundations and discuss convergence properties under
 tabular and certain function-approximation regimes; modern deep RL papers extend these ideas empirically
-for high-dimensional continuous control. :contentReference[oaicite:1]{index=1}
+for high-dimensional continuous control.
 
 \section{Deep Reinforcement Learning: integrating neural networks}
 Deep reinforcement learning (Deep RL) replaces tabular or linear function approximators with deep neural
@@ -52,9 +52,9 @@ are:
     regularisation which encourage persistent exploration.
 \end{itemize}
 
-The first effective demonstration of deep networks in continuous control used DDPG (deterministic policy
+The first effective demonstration of deep networks in continuous control used DDPG~\cite{lillicrap2015continuous} (deterministic policy
 gradient with experience replay and target networks), which transplanted Deep Q-Learning ideas to
-continuous action spaces. :contentReference[oaicite:2]{index=2}
+continuous action spaces.
 
 \subsection{Deterministic and Stochastic Policy Gradients}
 Deterministic Policy Gradient (DPG) methods optimise a deterministic policy $\mu_\phi(s)$ by following the
@@ -70,30 +70,27 @@ entropy/variance-reduction terms in their updates.
 Below are concise descriptions of the principal algorithms used in this thesis.
 
 \subsection{Deep Deterministic Policy Gradient (DDPG)}
-DDPG adapts Q-learning ideas to continuous control by combining deterministic policy gradients with
+DDPG~\cite{lillicrap2015continuous} adapts Q-learning ideas to continuous control by combining deterministic policy gradients with
 experience replay and target networks. It uses an actor $\mu_\phi$ and a critic $Q_\theta$, updating the
 critic with TD targets and the actor using the deterministic policy gradient. DDPG works well on many
 continuous tasks but can suffer from overestimation and instability in practice.
-:contentReference[oaicite:3]{index=3}
 
 \subsection{Twin Delayed Deep Deterministic Policy Gradient (TD3)}
-TD3 addresses known DDPG failure modes by applying three stabilising modifications: (1) clipped double
+TD3~\cite{fujimoto2018addressing} addresses known DDPG failure modes by applying three stabilising modifications: (1) clipped double
 Q-learning (two critics and using the minimum to reduce overoptimistic value estimates), (2) target policy
 smoothing (add small clipped noise to target actions to regularise value estimation), and (3) delayed
 policy updates (update the actor less frequently than the critics). These changes significantly improve
-stability and performance on continuous-control benchmarks. The seminal TD3 paper describes the method and
-empirical results. :contentReference[oaicite:4]{index=4}
+stability and performance on continuous-control benchmarks.
 
 \subsection{Soft Actor–Critic (SAC)}
-SAC belongs to the maximum-entropy RL family: it augments the standard return with a policy entropy term,
+SAC~\cite{haarnoja2018soft} belongs to the maximum-entropy RL family: it augments the standard return with a policy entropy term,
 so the objective becomes
 \begin{equation}
 J(\pi) = \mathbb{E}\left[\sum_t r(s_t,a_t) + \alpha \mathcal{H}(\pi(\cdot|s_t))\right],
 \end{equation}
 where $\alpha$ trades off reward vs. entropy. SAC uses an off-policy actor–critic formulation with
 automatic temperature tuning (in practical implementations) and has demonstrated strong sample-efficiency
-and stability on continuous control tasks. Key algorithmic details and empirical evaluations are provided
-in Haarnoja et al. :contentReference[oaicite:5]{index=5}
+and stability on continuous control tasks.
 
 \section{Practical Stability Techniques}
 Building on the above algorithms, practitioners commonly use:
@@ -111,12 +108,10 @@ Building on the above algorithms, practitioners commonly use:
 
 \section{F1TENTH Platform and Related Work}
 \subsection{The F1TENTH Platform}
-F1TENTH is an open-source, one-tenth-scale autonomous racing platform intended for research and education.
+F1TENTH~\cite{okelly2019f1tenth} is an open-source, one-tenth-scale autonomous racing platform intended for research and education.
 The platform combines low-cost hardware (computing, sensors, chassis) with an extensible software stack and
 simulation environments. Its popularity in research stems from the balance between real-world dynamics and
-manageable safety/cost constraints, enabling rapid iteration across simulation and real hardware. O'Kelly et
-al. introduced and benchmarked the platform, describing standard tasks and baseline controllers to encourage
-reproducible research in autonomous racing. :contentReference[oaicite:6]{index=6}
+manageable safety/cost constraints, enabling rapid iteration across simulation and real hardware.
 
 \subsection{Common Research Directions in F1TENTH Literature}
 The F1TENTH community has explored several research threads that are directly relevant to this project:
@@ -134,7 +129,7 @@ The F1TENTH community has explored several research threads that are directly re
     strategies, overtaking, and adversarial scenarios on the platform.
 \end{itemize}
 Recent surveys and community papers consolidate these efforts and provide benchmarks and evaluation
-protocols. :contentReference[oaicite:7]{index=7}
+protocols.
 
 \subsection{Representative F1TENTH Studies}
 Several works have used RL or imitation learning on F1TENTH or similar scale platforms to demonstrate
@@ -142,20 +137,17 @@ end-to-end perception-to-control policies, curriculum learning benefits, and tra
 literature shows a mixture of success stories and practical challenges (sample complexity, safety, and
 real-world robustness). Modern contributions continue to push real-time capable policies, more efficient
 imitation algorithms, and mechanisms for robust deployment; for example, recent imitation-learning work
-tailored for F1TENTH racing demonstrates practical end-to-end controllers with strong safety profiles (see
-contemporary papers in the F1TENTH proceedings and related machine-learning venues).
-:contentReference[oaicite:8]{index=8}
+tailored for F1TENTH racing demonstrates practical end-to-end controllers with strong safety profiles.
 
 \section{Synthesis and Relevance to this Work}
 The theoretical and empirical literature motivates the choices made in this project:
 \begin{itemize}
-    \item Use off-policy algorithms (TD3, SAC) for sample efficiency and stable convergence in continuous
-    control tasks. :contentReference[oaicite:9]{index=9}
-    \item Employ replay buffers, target networks, double critics, and policy smoothing to reduce
-    function-approximation error and Q-value overestimation. :contentReference[oaicite:10]{index=10}
+    \item Use off-policy algorithms~\cite{fujimoto2018addressing,haarnoja2018soft} (TD3, SAC) for sample efficiency and stable convergence in continuous
+    control tasks.
+    \item Employ replay buffers, target networks, double critics, and policy smoothing~\cite{fujimoto2018addressing,haarnoja2018soft} to reduce
+    function-approximation error and Q-value overestimation.
     \item Compare against simple, interpretable baselines (Pure Pursuit, Follow-the-Gap) to quantify the
-    benefits and trade-offs of learned policies in the F1TENTH setting.
-    :contentReference[oaicite:11]{index=11}
+    benefits and trade-offs of learned policies in the F1TENTH setting~\cite{okelly2019f1tenth}.
 \end{itemize}
 
 % End of chapter
