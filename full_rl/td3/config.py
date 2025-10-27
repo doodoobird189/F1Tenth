@@ -4,7 +4,7 @@ class Config:
     MAX_EPISODES = 1000
     MAX_STEPS = 3_000_000
 
-    MAX_SPEED = 6.0  # Optimal balance: physics-safe turn radius (3.7m) with adequate reaction time
+    MAX_SPEED = 8.0  # Increased from 6.0 m/s - higher speed target for faster lap times
     
     # Reproducibility
     SEED = 42  # Set to None for random seed
@@ -17,7 +17,7 @@ class Config:
     LOAD_MODEL = None  # Set to checkpoint path to resume training, e.g., "./data/models/best_checkpoint.pth"
     
     # Reward function selection and tuning
-    REWARD_FUNCTION = "hybrid_lidar"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced"
+    REWARD_FUNCTION = "hybrid_lidar"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced", "research"
 
     # Smoothness penalty tuning (only affects balanced reward)
     SMOOTHNESS_LAMBDA = 0.1  # Default 0.1. Lower = allow more aggressive steering (0.05-0.02), Higher = force smoother (0.15-0.2)

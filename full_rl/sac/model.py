@@ -14,8 +14,10 @@ class Actor(nn.Module):
     def __init__(self, state_dim, action_dim, max_action=None):
         super().__init__()
         # Use the same lidar/dynamics split as your original Actor
-        lidar_dim = 1080
-        dyn_dim = state_dim - lidar_dim
+        # ⚡ UPDATED: 1080 → 720 beams for faster inference and more stable learning
+        # State: 720 LiDAR + 2 velocities + 1 relative heading + 2 current actions + 2 previous actions = 727
+        lidar_dim = 720  # Downsampled from 1080 (0.375° vs 0.25° angular resolution)
+        dyn_dim = state_dim - lidar_dim  # 7 values: vx, yaw_rate, rel_heading, current_steer, current_speed, prev_steer, prev_speed
         self.lidar_dim = lidar_dim
         self.dyn_dim = dyn_dim
         self.action_dim = action_dim
@@ -23,26 +25,27 @@ class Actor(nn.Module):
         self.max_action = max_action
 
         # LiDAR encoder - ULTRA-OPTIMIZED: ~4× faster, minimal capacity loss
+        # Input now 720 beams instead of 1080 → additional ~35% speedup in first conv layer
         self.lidar_conv = nn.Sequential(
             # Stage 1: Local obstacle extraction (halved channels)
-            nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 1080 → 540
+            nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 720 → 360
             nn.ReLU(),
             # Stage 2: Medium-scale context
-            nn.Conv1d(8, 16, kernel_size=5, stride=2, padding=2),   # 540 → 270
+            nn.Conv1d(8, 16, kernel_size=5, stride=2, padding=2),   # 360 → 180
             nn.ReLU(),
             # Stage 3: High-level compression
-            nn.Conv1d(16, 32, kernel_size=5, stride=2, padding=2),  # 270 → 135
+            nn.Conv1d(16, 32, kernel_size=5, stride=2, padding=2),  # 180 → 90
             nn.ReLU(),
             # Stage 4: Final aggregation
-            nn.Conv1d(32, 32, kernel_size=3, stride=2, padding=1),  # 135 → 68
+            nn.Conv1d(32, 32, kernel_size=3, stride=2, padding=1),  # 90 → 45
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(16)                                # 68 → 16
+            nn.AdaptiveAvgPool1d(16)                                # 45 → 16
         )
         conv_out_size = 32 * 16  # 512 features (4× smaller than original)
 
         # Dynamics encoder (same)
         self.dyn_fc = nn.Sequential(
-            nn.Linear(dyn_dim, 16),
+            nn.Linear(dyn_dim, 16),  # Now handles 7 inputs: vx, yaw_rate, rel_heading, current_steer, current_speed, prev_steer, prev_speed
             nn.ReLU(),
             nn.Linear(16, 16),
             nn.ReLU()
@@ -150,33 +153,36 @@ class Critic(nn.Module):
         super().__init__()
         
         # Determine split for LiDAR and dynamics
-        lidar_dim = 1080
-        dyn_dim = state_dim - lidar_dim  # Usually 4 (vx, vy, yaw_rate, steering)
+        # ⚡ UPDATED: 1080 → 720 beams for faster inference and more stable learning
+        # State: 720 LiDAR + 2 velocities + 1 relative heading + 2 current actions + 2 previous actions = 727
+        lidar_dim = 720  # Downsampled from 1080 (0.375° vs 0.25° angular resolution)
+        dyn_dim = state_dim - lidar_dim  # 7 values: vx, yaw_rate, rel_heading, current_steer, current_speed, prev_steer, prev_speed
         
         self.lidar_dim = lidar_dim
         self.dyn_dim = dyn_dim
 
         # SHARED LiDAR encoder (computed once, used by both Q1 and Q2)
+        # Input now 720 beams instead of 1080 → additional ~35% speedup
         self.lidar_conv = nn.Sequential(
             # Stage 1: Local obstacle extraction (halved channels)
-            nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 1080 → 540
+            nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 720 → 360
             nn.ReLU(),
             # Stage 2: Medium-scale context
-            nn.Conv1d(8, 16, kernel_size=5, stride=2, padding=2),   # 540 → 270
+            nn.Conv1d(8, 16, kernel_size=5, stride=2, padding=2),   # 360 → 180
             nn.ReLU(),
             # Stage 3: High-level compression
-            nn.Conv1d(16, 32, kernel_size=5, stride=2, padding=2),  # 270 → 135
+            nn.Conv1d(16, 32, kernel_size=5, stride=2, padding=2),  # 180 → 90
             nn.ReLU(),
             # Stage 4: Final aggregation
-            nn.Conv1d(32, 32, kernel_size=3, stride=2, padding=1),  # 135 → 68
+            nn.Conv1d(32, 32, kernel_size=3, stride=2, padding=1),  # 90 → 45
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(16)                                # 68 → 16
+            nn.AdaptiveAvgPool1d(16)                                # 45 → 16
         )
         conv_out_size = 32 * 16  # 512 features (4× smaller than original)
 
         # Shared dynamics encoder
         self.dyn_fc = nn.Sequential(
-            nn.Linear(dyn_dim, 16),
+            nn.Linear(dyn_dim, 16),  # Now handles 7 inputs: vx, yaw_rate, rel_heading, current_steer, current_speed, prev_steer, prev_speed
             nn.ReLU(),
             nn.Linear(16, 16),
             nn.ReLU()

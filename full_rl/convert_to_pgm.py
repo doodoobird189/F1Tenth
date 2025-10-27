@@ -71,8 +71,8 @@ def convert_png_to_pgm(png_folder, pgm_folder, invert_colors=False, validate=Tru
 
 # Main execution
 if __name__ == "__main__":
-    png_folder = "./f1tenth_gym/gym/f110_gym/envs/maps/Austin"
-    pgm_folder = "./f1tenth_gym/gym/f110_gym/envs/maps/pgms"
+    png_folder = "./f1tenth_gym/gym/f110_gym/envs/maps/BrandsHatch"
+    pgm_folder = "./f1tenth_gym/gym/f110_gym/envs/maps/BrandsHatch"
     
     print("Converting PNG files to PGM for ROS Gazebo testing...")
     print(f"Source: {png_folder}")

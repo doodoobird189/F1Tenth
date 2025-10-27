@@ -21,10 +21,10 @@ class TD3ROSDriver(Node):
         super().__init__('td3_ros_driver')
         
         # Load the trained TD3 model - FIXED PATH
-        model_path = '/home/ethan/F1Tenth/full_rl/td3/car_deployment/best_checkpoint.pth'
+        model_path = '/home/ethan/F1Tenth/full_rl/td3/data/models/checkpoint_ep_850.pth'
         
-        # TD3 Actor network setup (UPDATED: removed vy from state)
-        state_dim = 1083  # Laser scan (1080) + dynamics (3: vx, yaw_rate, steering)
+        # TD3 Actor network setup (UPDATED: includes previous action - 4 dynamics features)
+        state_dim = 1084  # Laser scan (1080) + dynamics (4: vx, yaw_rate, prev_steering, prev_speed)
         action_dim = 2    # Speed and steering
         max_action = 1.0
         
@@ -97,9 +97,15 @@ class TD3ROSDriver(Node):
         self.last_scan = ranges
         
         # --- Process Odometry ---
-        # Extract velocity components and normalize like in training (REMOVED vy)
-        vx = odom_msg.twist.twist.linear.x / 6.0    # Normalize by max speed
-        yaw_rate = odom_msg.twist.twist.angular.z / 3.0  # Normalize by max yaw rate
+        # Extract velocity components and normalize exactly like in training
+        # vx: [1.0, 6.0] -> [0, 1] (updated to match training MAX_SPEED=6.0)
+        vx_raw = odom_msg.twist.twist.linear.x
+        vx = (vx_raw - 1.0) / (6.0 - 1.0)  # Normalize to [0, 1]
+        
+        # yaw_rate: [-3.0, 3.0] -> [0, 1] (clip then normalize)
+        yaw_rate_raw = odom_msg.twist.twist.angular.z
+        yaw_rate = (np.clip(yaw_rate_raw, -3.0, 3.0) + 3.0) / 6.0  # Normalize to [0, 1]
+        
         self.last_velocity = np.array([vx, yaw_rate])
         
         # Mark data as fresh and synchronized
@@ -118,17 +124,21 @@ class TD3ROSDriver(Node):
                 self.get_logger().warn(f'⚠️ Using stale data: {age_ms:.1f}ms old')
         
         try:
-            # Build state vector to match training format (UPDATED: removed vy)
-            # [scan(1080), vx(1), yaw_rate(1), steering(1)] = 1083 features
+            # Build state vector to match training format (UPDATED: includes prev_steering AND prev_speed)
+            # [scan(1080), vx(1), yaw_rate(1), prev_steering(1), prev_speed(1)] = 1084 features
             
-            # Get previous steering from last action (normalized)
-            prev_steering_norm = self.last_action[0] / 0.8  # Normalize to [-1, 1]
+            # Normalize previous action components to [0, 1] range like in training
+            # prev_steering: [-0.8, 0.8] -> [0, 1]
+            prev_steering_norm = (self.last_action[0] + 0.8) / 1.6
+            # prev_speed: [1.0, 8.0] -> [0, 1] (use training max speed range)
+            prev_speed_norm = (self.last_action[1] - 1.0) / 7.0
             
             state = np.concatenate([
                 self.last_scan,                    # 1080 LiDAR readings [0, 1]
-                [self.last_velocity[0]],          # vx (normalized)
+                [self.last_velocity[0]],          # vx (normalized [0, 1])
                 [self.last_velocity[1]],          # yaw_rate (normalized)  
-                [prev_steering_norm]              # steering from previous action
+                [prev_steering_norm],             # previous steering [0, 1]
+                [prev_speed_norm]                 # previous speed [0, 1]
             ])
             
             # Get action from policy

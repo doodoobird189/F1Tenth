@@ -10,8 +10,8 @@ class Actor(nn.Module):
         super().__init__()
         
         # Determine split for LiDAR and dynamics
-        lidar_dim = 1080
-        dyn_dim = state_dim - lidar_dim 
+        lidar_dim = 720  # Downsampled from 1080 for performance
+        dyn_dim = state_dim - lidar_dim  # 7 values: vx, yaw_rate, rel_heading, curr_steer, curr_speed, prev_steer, prev_speed
         
         self.lidar_dim = lidar_dim
         self.dyn_dim = dyn_dim
@@ -19,18 +19,18 @@ class Actor(nn.Module):
         # LiDAR encoder - ULTRA-OPTIMIZED: ~4× faster, minimal capacity loss
         self.lidar_conv = nn.Sequential(
             # Stage 1: Local obstacle extraction (halved channels)
-            nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 1080 → 540
+            nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 720 → 360
             nn.ReLU(),
             # Stage 2: Medium-scale context
-            nn.Conv1d(8, 16, kernel_size=5, stride=2, padding=2),   # 540 → 270
+            nn.Conv1d(8, 16, kernel_size=5, stride=2, padding=2),   # 360 → 180
             nn.ReLU(),
             # Stage 3: High-level compression
-            nn.Conv1d(16, 32, kernel_size=5, stride=2, padding=2),  # 270 → 135
+            nn.Conv1d(16, 32, kernel_size=5, stride=2, padding=2),  # 180 → 90
             nn.ReLU(),
             # Stage 4: Final aggregation
-            nn.Conv1d(32, 32, kernel_size=3, stride=2, padding=1),  # 135 → 68
+            nn.Conv1d(32, 32, kernel_size=3, stride=2, padding=1),  # 90 → 45
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(16)                                # 68 → 16
+            nn.AdaptiveAvgPool1d(16)                                # 45 → 16
         )
         conv_out_size = 32 * 16  # 512 features (4× smaller than original)
 
@@ -54,10 +54,10 @@ class Actor(nn.Module):
 
     def forward(self, state):
         # Split state into LiDAR and dynamics
-        lidar = state[:, :self.lidar_dim]  # First 1080 elements
-        dynamics = state[:, self.lidar_dim:]  # Remaining elements
+        lidar = state[:, :self.lidar_dim]  # First 720 elements
+        dynamics = state[:, self.lidar_dim:]  # Remaining 7 elements
         
-        lidar = lidar.unsqueeze(1)  # [B, 1, 1080]
+        lidar = lidar.unsqueeze(1)  # [B, 1, 720]
         lidar_feat = self.lidar_conv(lidar).view(lidar.size(0), -1)
         dyn_feat = self.dynamics_encoder(dynamics)
         x = torch.cat([lidar_feat, dyn_feat], dim=1)
@@ -86,8 +86,8 @@ class Critic(nn.Module):
         super().__init__()
         
         # Determine split for LiDAR and dynamics
-        lidar_dim = 1080
-        dyn_dim = state_dim - lidar_dim  # Usually 4 (vx, yaw_rate, steering)
+        lidar_dim = 720  # Downsampled from 1080 for performance
+        dyn_dim = state_dim - lidar_dim  # 7 values: vx, yaw_rate, rel_heading, curr_steer, curr_speed, prev_steer, prev_speed
         
         self.lidar_dim = lidar_dim
         self.dyn_dim = dyn_dim
@@ -95,18 +95,18 @@ class Critic(nn.Module):
         # SHARED LiDAR encoder (computed once, used by both Q1 and Q2)
         self.lidar_conv = nn.Sequential(
             # Stage 1: Local obstacle extraction (halved channels)
-            nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 1080 → 540
+            nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 720 → 360
             nn.ReLU(),
             # Stage 2: Medium-scale context
-            nn.Conv1d(8, 16, kernel_size=5, stride=2, padding=2),   # 540 → 270
+            nn.Conv1d(8, 16, kernel_size=5, stride=2, padding=2),   # 360 → 180
             nn.ReLU(),
             # Stage 3: High-level compression
-            nn.Conv1d(16, 32, kernel_size=5, stride=2, padding=2),  # 270 → 135
+            nn.Conv1d(16, 32, kernel_size=5, stride=2, padding=2),  # 180 → 90
             nn.ReLU(),
             # Stage 4: Final aggregation
-            nn.Conv1d(32, 32, kernel_size=3, stride=2, padding=1),  # 135 → 68
+            nn.Conv1d(32, 32, kernel_size=3, stride=2, padding=1),  # 90 → 45
             nn.ReLU(),
-            nn.AdaptiveAvgPool1d(16)                                # 68 → 16
+            nn.AdaptiveAvgPool1d(16)                                # 45 → 16
         )
         conv_out_size = 32 * 16  # 512 features (4× smaller than original)
 

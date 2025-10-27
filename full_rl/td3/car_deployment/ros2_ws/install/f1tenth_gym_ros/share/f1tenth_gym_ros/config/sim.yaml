@@ -42,13 +42,13 @@ bridge:
     scan_beams: 1080
 
     # map parameters
-    map_path: '/home/ethan/F1Tenth/full_rl/td3/car_deployment/ros2_ws/src/f1tenth_gym_ros/maps/Austin_map'
+    map_path: '/home/ethan/F1Tenth/full_rl/td3/car_deployment/ros2_ws/src/f1tenth_gym_ros/maps/BrandsHatch_map'
     map_img_ext: '.pgm'
 
     # opponent parameters
     num_agent: 1
 
-    # ego starting pose on map (Austin track starting line)
+    # ego starting pose on map (BrandsHatch track starting line)
     sx: 0.0
     sy: 0.0
     stheta: 0.0
