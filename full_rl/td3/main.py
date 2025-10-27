@@ -1309,7 +1309,7 @@ def main():
                 # Print training distribution
                 dist = curriculum.get_training_distribution()
                 print(f"\n📊 Training Distribution:")
-                for map_name in ['BrandsHatch', 'Oschersleben', 'Nuerburgring']:
+                for map_name in ['BrandsHatch', 'Spielberg', 'Nuerburgring', 'Austin']:
                     print(f"  {map_name:15s}: {dist[map_name]:5.1f}%")
         else:
             # During exploration warmup, use BrandsHatch only
