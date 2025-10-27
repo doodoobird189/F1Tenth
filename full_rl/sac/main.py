@@ -851,19 +851,9 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     
     # === CRASH PENALTY (Speed-scaled) ===
     if done:
-        scan = np.array(obs.get('scans', [0.0])[0], dtype=np.float32)
-        n = len(scan)
-        mid = n // 2
-        sector = scan[mid - n//10 : mid + n//10]  # Front 20%
-        front_min = float(np.min(sector))
         
-        # Base crash penalty
-        crash_penalty = -5.0
-        
-        # Speed-scaled: Crashing fast is worse
-        vx = obs.get('linear_vels_x', [0.0])[0]
-        speed_factor = vx / Config.MAX_SPEED
-        crash_penalty -= 2.0 * speed_factor  # Up to -2.0 additional
+        # Base crash penalty (reduced for faster learning)
+        crash_penalty = -1.0
         
         return crash_penalty, prev_progress, lap_count
     
@@ -922,8 +912,8 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     vx_normalized = np.clip(vx_normalized, 0.0, 1.0)
     
     # Speed reward modulated by heading: Only reward fast when driving straight
-    # Increased weight (0.5) to make speed matter for TD3's Q-value learning
-    r_speed = 0.5 * vx_normalized * np.cos(delta_theta)  # Range: -0.5 to +0.5
+    # Weight keeps speed as secondary component (10-20% of total reward)
+    r_speed = 0.3 * vx_normalized * np.cos(delta_theta)  # Range: -0.5 to +0.5
     
     # === 4. SMOOTHNESS PENALTY (Control quality) ===
     # Quadratic penalties for both steering jerk and speed changes
@@ -942,7 +932,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     reward = r_progress + r_heading + r_speed + r_smoothness
     
     # Clip to prevent extreme values (safety bound)
-    reward = float(np.clip(reward, -10.0, 3.0))
+    #reward = float(np.clip(reward, -10.0, 3.0))
     
     return reward, current_progress, new_lap_count
 

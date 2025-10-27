@@ -1,55 +1,75 @@
 \chapter{Introduction}
 
 \section{Background and Motivation}
-Autonomous racing provides a controlled yet highly dynamic environment for studying decision-making and control under uncertainty. 
-Unlike standard autonomous driving, which emphasizes safety, comfort, and rule compliance, autonomous racing pushes vehicles to the limits of their physical capabilities. 
-This makes it an ideal testbed for developing and benchmarking high-performance control algorithms.
+Autonomous racing provides a controlled yet highly dynamic environment for studying decision-making and
+control under uncertainty. Unlike standard autonomous driving, which emphasizes safety, comfort, and rule
+compliance, autonomous racing pushes vehicles to the limits of their physical capabilities. This makes it
+an ideal testbed for developing and benchmarking high-performance control algorithms.
 
-The \textit{F1TENTH} platform, a one-tenth-scale autonomous racing car, offers a reproducible research environment where algorithms can be developed in simulation and deployed to real hardware. 
-It combines rich sensory input (e.g., LiDAR, IMU, and encoders) with fast vehicle dynamics, creating a challenging setting for control and perception. 
+The \textit{F1TENTH} platform, a one-tenth-scale autonomous racing car, offers a reproducible research
+environment where algorithms can be developed in simulation and deployed to real hardware. It combines rich
+sensory input (e.g., LiDAR, IMU, and encoders) with fast vehicle dynamics, creating a challenging setting
+for control and perception. 
 
-Classical methods such as \textit{Pure Pursuit} and \textit{Follow-the-Gap} have been widely used in F1TENTH racing due to their simplicity and reliability. 
-However, these approaches rely on geometric heuristics and hand-tuned parameters, which limit adaptability to unseen tracks and variable conditions. 
-In contrast, modern \textit{deep reinforcement learning} (DRL) enables agents to learn complex control behaviors directly from raw sensor data, offering the potential for more adaptive and generalizable performance.
+Classical methods such as \textit{Pure Pursuit} and \textit{Follow-the-Gap} have been widely used in
+F1TENTH racing due to their simplicity and reliability. However, these approaches rely on geometric
+heuristics and hand-tuned parameters, which limit adaptability to unseen tracks and variable conditions.
+In contrast, modern \textit{deep reinforcement learning} (DRL) enables agents to learn complex control
+behaviors directly from raw sensor data, offering the potential for more adaptive and generalizable
+performance.
 
-This work investigates how DRL algorithms, specifically \textit{Twin Delayed Deep Deterministic Policy Gradient (TD3)} and \textit{Soft Actor-Critic (SAC)}, can be applied to the end-to-end control of F1TENTH vehicles. 
-These algorithms are benchmarked against the classical baselines of Pure Pursuit and Follow-the-Gap to evaluate whether learned policies can match or exceed traditional methods in terms of speed, stability, and robustness.
+This work investigates how DRL algorithms, specifically \textit{Twin Delayed Deep Deterministic Policy
+Gradient (TD3)} and \textit{Soft Actor-Critic (SAC)}, can be applied to the end-to-end control of F1TENTH
+vehicles. These algorithms are benchmarked against the classical baselines of Pure Pursuit and
+Follow-the-Gap to evaluate whether learned policies can match or exceed traditional methods in terms of
+speed, stability, and robustness.
 
 \section{Problem Statement}
-Autonomous racing requires a controller capable of maintaining high speeds while ensuring stability and collision avoidance. 
-Rule-based algorithms like Pure Pursuit perform well in structured tracks but often fail under dynamic or partially observable conditions. 
-Follow-the-Gap improves reactivity by leveraging LiDAR gap detection but remains limited by handcrafted heuristics.
+Autonomous racing requires a controller capable of maintaining high speeds while ensuring stability and
+collision avoidance. Rule-based algorithms like Pure Pursuit perform well in structured tracks but often
+fail under dynamic or partially observable conditions. Follow-the-Gap improves reactivity by leveraging
+LiDAR gap detection but remains limited by handcrafted heuristics.
 
-Reinforcement learning provides a data-driven alternative by learning optimal control strategies through trial and error. 
-However, applying DRL to real-world systems introduces challenges such as unstable learning, high sample complexity, and the gap between simulation and reality. 
+Reinforcement learning provides a data-driven alternative by learning optimal control strategies through
+trial and error. However, applying DRL to real-world systems introduces challenges such as unstable
+learning, high sample complexity, and the gap between simulation and reality. 
 
 This project aims to address the following research question:
 \begin{quote}
-\textit{Can off-policy deep reinforcement learning algorithms such as TD3 and SAC learn robust, high-speed control policies that outperform classical methods like Pure Pursuit and Follow-the-Gap in the F1TENTH racing environment?}
+\textit{Can off-policy deep reinforcement learning algorithms such as TD3 and SAC learn robust, high-speed
+control policies that outperform classical methods like Pure Pursuit and Follow-the-Gap in the F1TENTH
+racing environment?}
 \end{quote}
 
 \section{Objectives}
 The primary objectives of this work are as follows:
 \begin{itemize}
-    \item Formulate autonomous racing as a continuous-control reinforcement learning problem using LiDAR and vehicle dynamics as inputs.
+    \item Formulate autonomous racing as a continuous-control reinforcement learning problem using LiDAR
+    and vehicle dynamics as inputs.
     \item Implement and train off-policy DRL algorithms—TD3 and SAC—for end-to-end vehicle control.
     \item Implement baseline controllers (Pure Pursuit and Follow-the-Gap) for direct comparison.
-    \item Evaluate and compare performance in terms of lap time, smoothness, stability, and collision rate across multiple simulated tracks.
-    \item Investigate curriculum-based training and other stabilization techniques to improve learning efficiency and generalization.
+    \item Evaluate and compare performance in terms of lap time, smoothness, stability, and collision rate
+    across multiple simulated tracks.
+    \item Investigate curriculum-based training and other stabilization techniques to improve learning
+    efficiency and generalization.
     \item Analyze the potential and limitations of sim-to-real transfer for DRL-based racing policies.
 \end{itemize}
 
 \section{Scope and Contributions}
-This project focuses exclusively on single-agent autonomous racing within the F1TENTH framework. 
-All experiments are conducted in simulation, with limited real-world tests for policy validation. 
-The scope is confined to low-level control (steering and velocity) using LiDAR-based perception; higher-level planning and multi-agent coordination are not addressed.
+This project focuses exclusively on single-agent autonomous racing within the F1TENTH framework. All
+experiments are conducted in simulation, with limited real-world tests for policy validation. The scope is
+confined to low-level control (steering and velocity) using LiDAR-based perception; higher-level planning
+and multi-agent coordination are not addressed.
 
 The main contributions of this work are:
 \begin{itemize}
-    \item A comprehensive implementation of TD3 and SAC for F1TENTH racing, trained end-to-end from LiDAR and dynamics inputs.
-    \item A standardized evaluation against classical baselines—Pure Pursuit and Follow-the-Gap—on multiple track layouts.
+    \item A comprehensive implementation of TD3 and SAC for F1TENTH racing, trained end-to-end from LiDAR
+    and dynamics inputs.
+    \item A standardized evaluation against classical baselines—Pure Pursuit and Follow-the-Gap—on
+    multiple track layouts.
     \item A curriculum-based training strategy that improves policy generalization and stability.
-    \item Insights into the performance characteristics of off-policy DRL algorithms for real-time, high-speed control.
+    \item Insights into the performance characteristics of off-policy DRL algorithms for real-time,
+    high-speed control.
 \end{itemize}
 
 \section{Structure of the Report}
