@@ -947,10 +947,18 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
         delta_steer = current_action[0] - prev_action[0]
         delta_speed = current_action[1] - prev_action[1]
         
-        # Quadratic penalty: Heavily punishes large changes
-        # Small weight (5-10% relative to progress)
-        jerk_penalty = delta_steer**2 + delta_speed**2
-        r_smoothness = -0.1 * jerk_penalty  # Range: 0.0 to -0.2 (extreme jerk)
+        # Normalize by max possible changes to keep in range [-0.2, 0.0]
+        # Steering bounds: [-0.8, 0.8], Speed bounds: [1.0, MAX_SPEED]
+        max_steer_change = 2.0 * 0.8  # Max = 1.6 (from -0.8 to +0.8)
+        max_speed_change = Config.MAX_SPEED - 1.0  # Max = 6.0 (from 1.0 to 7.0)
+        
+        # Normalized quadratic penalty
+        normalized_steer_jerk = (delta_steer / max_steer_change) ** 2
+        normalized_speed_jerk = (delta_speed / max_speed_change) ** 2
+        
+        # Combined jerk penalty: normalized to [0, 1], scaled to [-0.2, 0.0]
+        jerk_penalty = normalized_steer_jerk + normalized_speed_jerk
+        r_smoothness = -0.1 * jerk_penalty  # Range: 0.0 to -0.2 (as intended)
     else:
         r_smoothness = 0.0
     
@@ -1230,9 +1238,11 @@ def main():
                     
                     prev_progress_eval = current_progress_eval
                     prev_x_eval, prev_y_eval = car_x_eval, car_y_eval
+                    episode_reward += reward
+                    
+                    # Update action tracking AFTER reward calculation (matches training loop)
                     prev_action_eval = current_action_eval
                     current_action_eval = action
-                    episode_reward += reward
                     
                     if done or truncated or lap_completed_eval:
                         break
