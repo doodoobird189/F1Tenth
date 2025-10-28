@@ -1002,6 +1002,7 @@ def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, cu
     # PRIMARY: If progress tracker detected a completed lap, check distance requirement
     # This prevents false positives from random spawns near the finish line
     if lap_count >= 1 and cumulative_distance >= (min_lap_distance * 0.8):
+        print(f"    🔍 LAP CHECK: PRIMARY triggered! lap_count={lap_count}, distance={cumulative_distance:.1f}m")
         return True
     
     # Calculate derived metrics
@@ -1014,7 +1015,14 @@ def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, cu
     progress_criterion = base_progress >= min_progress  # HIGH progress (>80%) indicates near finish
     position_criterion = distance_from_start <= return_threshold  # Back at start
     
+    # DEBUG: Print why lap completion is NOT triggered
+    if lap_count >= 1 or cumulative_distance >= 100:
+        print(f"    🔍 LAP CHECK: lap_count={lap_count}, dist={cumulative_distance:.1f}m, base_prog={base_progress:.3f}, from_start={distance_from_start:.1f}m")
+        print(f"        PRIMARY: lap_count>=1? {lap_count>=1}, dist>={min_lap_distance*0.8:.0f}? {cumulative_distance >= (min_lap_distance * 0.8)}")
+        print(f"        FALLBACK: dist>={min_lap_distance:.0f}? {distance_criterion}, prog>=0.8? {progress_criterion}, pos<={return_threshold:.0f}? {position_criterion}")
+    
     if distance_criterion and progress_criterion and position_criterion:
+        print(f"    🔍 LAP CHECK: FALLBACK triggered!")
         return True
     
     return False
