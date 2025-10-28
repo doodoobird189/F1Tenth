@@ -1285,7 +1285,7 @@ def main():
                 # Print training distribution
                 dist = curriculum.get_training_distribution()
                 print(f"\n📊 Training Distribution:")
-                for map_name in ['BrandsHatch', 'Spielberg', 'Nuerburgring', 'Austin']:
+                for map_name in ['BrandsHatch', 'Spielberg', 'Nuerburgring']:
                     print(f"  {map_name:15s}: {dist[map_name]:5.1f}%")
         else:
             # During exploration warmup, use BrandsHatch only
@@ -1456,10 +1456,17 @@ def main():
         writer.add_scalar('Episode/Reward', episode_reward, episode)
         writer.add_scalar('Episode/Average_Reward_10', avg_reward, episode)
         writer.add_scalar('Episode/Steps', episode_steps, episode)
+        
+        # Step-based logging for fair algorithm comparison
+        writer.add_scalar('Training/Reward_vs_Steps', episode_reward, total_steps)
+        writer.add_scalar('Training/AvgReward_vs_Steps', avg_reward, total_steps)
+        writer.add_scalar('Training/Episode_Length_vs_Steps', episode_steps, total_steps)
+        
         if total_steps >= Config.START_TIMESTEPS:
             writer.add_scalar('Training/Map', hash(current_map) % 100, episode)  # Simple map encoding
             writer.add_scalar('Training/Progress', prev_progress, episode)
             writer.add_scalar('Training/Lap_Completed', 1.0 if lap_completed else 0.0, episode)
+            writer.add_scalar('Training/Success_Rate_vs_Steps', 1.0 if lap_completed else 0.0, total_steps)
             # Log curriculum metrics
             writer.add_scalar('Curriculum/Mastery_' + current_map, curriculum.mastery_ema[current_map], episode)
             writer.add_scalar('Curriculum/Episodes_' + current_map, curriculum.episode_counts[current_map], episode)

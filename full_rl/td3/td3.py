@@ -102,19 +102,8 @@ class TD3:
 
         # Add annealed exploration noise
         noise = np.zeros_like(action)
-        if max_steps is not None and max_steps > 0:
-            # Anneal noise from 0.5 to 0.1 over training
-            noise_scale = max(0.1, 0.5 * (1 - step / max_steps))
-            noise[0] = np.random.normal(0, 0.1 * noise_scale)      # Steering noise
-            noise[1] = np.random.normal(0, 0.45 * noise_scale)     # Speed noise (scaled for 8 m/s: 0.34 * 8/6 = 0.45)
-            
-            # Log noise scale periodically for monitoring
-            if step % 10000 == 0 and self.writer is not None:
-                self.writer.add_scalar('Training/Noise_Scale', noise_scale, step)
-        else:
-            # Fallback to constant noise if no annealing info provided
-            noise[0] = np.random.normal(0, 0.1)     # Steering noise
-            noise[1] = np.random.normal(0, 0.45)    # Speed noise (scaled for 8 m/s)
+        noise[0] = np.random.normal(0, 0.16)     # Steering noise
+        noise[1] = np.random.normal(0, 0.7)    # Speed noise (scaled for 8 m/s)
 
         action = action + noise
         # Clip steering and speed separately
@@ -179,8 +168,8 @@ class TD3:
         with torch.no_grad():
             # Target policy smoothing: Add noise to target actions for robustness
             noise = torch.zeros_like(action)
-            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1    # Steering noise (unchanged)
-            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.375  # Speed noise (scaled for 6 m/s: 0.525 * 5/7 = 0.375)
+            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.16   
+            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.7  
             noise = noise.clamp(-Config.NOISE_CLIP, Config.NOISE_CLIP)
 
             # Target action with noise
