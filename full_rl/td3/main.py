@@ -1177,7 +1177,7 @@ def main():
     
     def evaluate_policy(agent, episodes_per_map=2):
         """Deterministic evaluation on ALL maps without exploration noise"""
-        all_maps = ['Spielberg', 'MoscowRaceway', 'SaoPaulo']
+        all_maps = ['BrandsHatch', 'Spielberg', 'Nuerburgring']  # Match training curriculum
         
         total_reward_all_maps = 0
         total_laps_completed = 0
