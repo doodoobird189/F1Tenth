@@ -168,6 +168,7 @@ class PerformanceEvaluator:
             done = False
             steps = 0
             collision = False
+            lap_completed = False
             
             trajectory = []
             speeds = []
@@ -197,7 +198,15 @@ class PerformanceEvaluator:
                 if terminated:
                     collision = True
                 
-                done = terminated or truncated
+                # Check if lap completed (using F1Tenth's lap tracking)
+                if self.config.USE_LAP_COMPLETION and 'lap_counts' in obs:
+                    if obs['lap_counts'][0] >= 1:
+                        lap_completed = True
+                        done = True
+                
+                if not done:
+                    done = terminated or truncated
+                    
                 state = get_state_td3(obs, last_action=action)
                 steps += 1
             
@@ -210,7 +219,7 @@ class PerformanceEvaluator:
             results['lap_times'].append(lap_time)
             results['steps'].append(steps)
             results['collisions'].append(1 if collision else 0)
-            results['success'].append(0 if collision else 1)
+            results['success'].append(1 if lap_completed and not collision else 0)
             results['speeds'].extend(speeds)
             results['steerings'].extend(steerings)
             results['trajectories'].append(trajectory)
@@ -255,6 +264,7 @@ class PerformanceEvaluator:
             done = False
             steps = 0
             collision = False
+            lap_completed = False
             
             trajectory = []
             speeds = []
@@ -284,7 +294,15 @@ class PerformanceEvaluator:
                 if terminated:
                     collision = True
                 
-                done = terminated or truncated
+                # Check if lap completed (using F1Tenth's lap tracking)
+                if self.config.USE_LAP_COMPLETION and 'lap_counts' in obs:
+                    if obs['lap_counts'][0] >= 1:
+                        lap_completed = True
+                        done = True
+                
+                if not done:
+                    done = terminated or truncated
+                    
                 state = get_state_sac(obs, last_action=action)
                 steps += 1
             
@@ -297,7 +315,7 @@ class PerformanceEvaluator:
             results['lap_times'].append(lap_time)
             results['steps'].append(steps)
             results['collisions'].append(1 if collision else 0)
-            results['success'].append(0 if collision else 1)
+            results['success'].append(1 if lap_completed and not collision else 0)
             results['speeds'].extend(speeds)
             results['steerings'].extend(steerings)
             results['trajectories'].append(trajectory)
@@ -348,6 +366,7 @@ class PerformanceEvaluator:
             done = False
             steps = 0
             collision = False
+            lap_completed = False
             
             trajectory = []
             speeds = []
@@ -375,7 +394,15 @@ class PerformanceEvaluator:
                 if terminated:
                     collision = True
                 
-                done = terminated or truncated
+                # Check if lap completed (using F1Tenth's lap tracking)
+                if self.config.USE_LAP_COMPLETION and 'lap_counts' in obs:
+                    if obs['lap_counts'][0] >= 1:
+                        lap_completed = True
+                        done = True
+                
+                if not done:
+                    done = terminated or truncated
+                    
                 steps += 1
             
             # Compute metrics (path deviation measured against raceline)
@@ -387,7 +414,7 @@ class PerformanceEvaluator:
             results['lap_times'].append(lap_time)
             results['steps'].append(steps)
             results['collisions'].append(1 if collision else 0)
-            results['success'].append(0 if collision else 1)
+            results['success'].append(1 if lap_completed and not collision else 0)
             results['speeds'].extend(speeds)
             results['steerings'].extend(steerings)
             results['trajectories'].append(trajectory)
@@ -440,6 +467,7 @@ class PerformanceEvaluator:
             done = False
             steps = 0
             collision = False
+            lap_completed = False
             
             trajectory = []
             speeds = []
@@ -467,7 +495,15 @@ class PerformanceEvaluator:
                 if terminated:
                     collision = True
                 
-                done = terminated or truncated
+                # Check if lap completed (using F1Tenth's lap tracking)
+                if self.config.USE_LAP_COMPLETION and 'lap_counts' in obs:
+                    if obs['lap_counts'][0] >= 1:
+                        lap_completed = True
+                        done = True
+                
+                if not done:
+                    done = terminated or truncated
+                    
                 steps += 1
             
             # Compute metrics (path deviation measured against raceline)
@@ -479,7 +515,7 @@ class PerformanceEvaluator:
             results['lap_times'].append(lap_time)
             results['steps'].append(steps)
             results['collisions'].append(1 if collision else 0)
-            results['success'].append(0 if collision else 1)
+            results['success'].append(1 if lap_completed and not collision else 0)
             results['speeds'].extend(speeds)
             results['steerings'].extend(steerings)
             results['trajectories'].append(trajectory)

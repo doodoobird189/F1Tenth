@@ -1166,74 +1166,103 @@ def main():
         print(f"📂 Checkpoint loaded: {filepath} (reward: {checkpoint['reward']:.1f})")
         return checkpoint['episode'], checkpoint['reward'], checkpoint.get('total_steps', 0)
     
-    def evaluate_policy(agent, env, centerline, episodes=3):
-        """Deterministic evaluation without exploration noise"""
-        total_reward = 0
-        laps_completed = 0
+    def evaluate_policy(agent, episodes_per_map=2):
+        """Deterministic evaluation on ALL maps without exploration noise"""
+        all_maps = ['Spielberg', 'MoscowRaceway', 'SaoPaulo']
         
-        for _ in range(episodes):
-            obs = reset_env_start_centerline(env, centerline)  # Start at beginning for consistent evaluation
-            state = get_state(obs, centerline=centerline)
-            episode_reward = 0
+        total_reward_all_maps = 0
+        total_laps_completed = 0
+        total_episodes = 0
+        map_results = {}
+        
+        for map_name in all_maps:
+            # Create environment and load centerline for this map
+            eval_env = create_env_with_map(map_name)
+            eval_centerline = load_centerline_for_map(map_name)
             
-            # Track starting position for relative progress
-            car_x_start = obs.get('poses_x', [0.0])[0]
-            car_y_start = obs.get('poses_y', [0.0])[0]
-            distances_start = np.sqrt((centerline['x_m'] - car_x_start)**2 + (centerline['y_m'] - car_y_start)**2)
-            start_idx = np.argmin(distances_start)
+            map_reward = 0
+            map_laps = 0
             
-            prev_progress_eval = 0.0
-            lap_count_eval = 0  # Track completed laps for evaluation
-            lap_completed_eval = False
-            current_action_eval = None  # Track current action (t)
-            prev_action_eval = None     # Track previous action (t-1)
-            
-            # Lap completion tracking for evaluation (NEW SYSTEM)
-            prev_x_eval, prev_y_eval = None, None
-            cumulative_distance_eval = 0.0
-            
-            for step in range(3000):  # Enough steps for lap completion
-                # NO NOISE - deterministic policy
-                action = agent.actor(torch.FloatTensor(state).unsqueeze(0).to(agent.device)).cpu().data.numpy().flatten()
-                action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
+            for _ in range(episodes_per_map):
+                obs = reset_env_start_centerline(eval_env, eval_centerline)
+                state = get_state(obs, centerline=eval_centerline)
+                episode_reward = 0
                 
-                control_inputs = np.array([[action[0], action[1]]])
-                next_obs, _, done, truncated, _ = env.step(control_inputs)
-                next_state = get_state(next_obs, last_action=action, prev_action=current_action_eval, centerline=centerline)
-
-                # Use selected reward function
-                reward, current_progress_eval, lap_count_eval = compute_reward(next_obs, done or truncated, centerline, prev_progress_eval, start_idx, lap_count_eval, action, current_action_eval)
-                # Still need position tracking for evaluation
-                car_x_eval = next_obs.get('poses_x', [0.0])[0]
-                car_y_eval = next_obs.get('poses_y', [0.0])[0]
-                if prev_x_eval is not None and prev_y_eval is not None:
-                    distance_traveled = np.sqrt((car_x_eval - prev_x_eval)**2 + (car_y_eval - prev_y_eval)**2)
-                    cumulative_distance_eval += distance_traveled
+                # Track starting position for relative progress
+                car_x_start = obs.get('poses_x', [0.0])[0]
+                car_y_start = obs.get('poses_y', [0.0])[0]
+                distances_start = np.sqrt((eval_centerline['x_m'] - car_x_start)**2 + (eval_centerline['y_m'] - car_y_start)**2)
+                start_idx = np.argmin(distances_start)
                 
-                # Check for lap completion (IMPROVED: position + distance + progress based)
-                if not lap_completed_eval:
-                    lap_completed_eval = check_lap_completion(car_x_eval, car_y_eval, car_x_start, car_y_start, 
-                                                            cumulative_distance_eval, current_progress_eval, lap_count_eval)
-                    if lap_completed_eval:
-                        laps_completed += 1
+                prev_progress_eval = 0.0
+                lap_count_eval = 0
+                lap_completed_eval = False
+                current_action_eval = None
+                prev_action_eval = None
                 
-                # Update tracking variables
-                prev_progress_eval = current_progress_eval
-                prev_x_eval, prev_y_eval = car_x_eval, car_y_eval
-                prev_action_eval = current_action_eval  # Shift: prev = current (t-1)
-                current_action_eval = action            # Update: current = new action (t)
-                episode_reward += reward
+                # Lap completion tracking
+                prev_x_eval, prev_y_eval = None, None
+                cumulative_distance_eval = 0.0
                 
-                if done or truncated or lap_completed_eval:
-                    break
+                for step in range(3000):
+                    # NO NOISE - deterministic policy
+                    action = agent.actor(torch.FloatTensor(state).unsqueeze(0).to(agent.device)).cpu().data.numpy().flatten()
+                    action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
                     
-                obs = next_obs
-                state = next_state
-                
-            total_reward += episode_reward
+                    control_inputs = np.array([[action[0], action[1]]])
+                    next_obs, _, done, truncated, _ = eval_env.step(control_inputs)
+                    next_state = get_state(next_obs, last_action=action, prev_action=current_action_eval, centerline=eval_centerline)
+
+                    reward, current_progress_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, start_idx, lap_count_eval, action, current_action_eval)
+                    
+                    car_x_eval = next_obs.get('poses_x', [0.0])[0]
+                    car_y_eval = next_obs.get('poses_y', [0.0])[0]
+                    if prev_x_eval is not None and prev_y_eval is not None:
+                        distance_traveled = np.sqrt((car_x_eval - prev_x_eval)**2 + (car_y_eval - prev_y_eval)**2)
+                        cumulative_distance_eval += distance_traveled
+                    
+                    if not lap_completed_eval:
+                        lap_completed_eval = check_lap_completion(car_x_eval, car_y_eval, car_x_start, car_y_start, 
+                                                                cumulative_distance_eval, current_progress_eval, lap_count_eval)
+                        if lap_completed_eval:
+                            map_laps += 1
+                    
+                    prev_progress_eval = current_progress_eval
+                    prev_x_eval, prev_y_eval = car_x_eval, car_y_eval
+                    prev_action_eval = current_action_eval
+                    current_action_eval = action
+                    episode_reward += reward
+                    
+                    if done or truncated or lap_completed_eval:
+                        break
+                        
+                    obs = next_obs
+                    state = next_state
+                    
+                map_reward += episode_reward
+            
+            eval_env.close()
+            
+            # Store per-map results
+            avg_map_reward = map_reward / episodes_per_map
+            map_results[map_name] = {
+                'reward': avg_map_reward,
+                'laps': map_laps,
+                'episodes': episodes_per_map
+            }
+            
+            total_reward_all_maps += map_reward
+            total_laps_completed += map_laps
+            total_episodes += episodes_per_map
         
-        avg_reward = total_reward / episodes
-        print(f"  📊 Evaluation: {laps_completed}/{episodes} laps completed")
+        avg_reward = total_reward_all_maps / total_episodes
+        
+        # Print detailed results
+        print(f"  📊 Evaluation Results (ALL MAPS):")
+        for map_name, results in map_results.items():
+            print(f"    {map_name}: {results['reward']:.1f} reward, {results['laps']}/{results['episodes']} laps")
+        print(f"  📊 Overall: {avg_reward:.1f} avg reward, {total_laps_completed}/{total_episodes} total laps")
+        
         return avg_reward
     
     # Safeguard variables
@@ -1524,11 +1553,11 @@ def main():
         if episode % 50 == 0 and episode > 250:
             save_checkpoint(agent, episode, episode_reward, f"./data/models/checkpoint_ep_{episode}.pth")
 
-        # 3. DETERMINISTIC EVALUATION EVERY 50 EPISODES
+        # 3. DETERMINISTIC EVALUATION EVERY 25 EPISODES (ALL MAPS)
         if episode % 25 == 0 and episode > 250:
-            eval_reward = evaluate_policy(agent, current_env, centerline)
+            eval_reward = evaluate_policy(agent, episodes_per_map=2)
             best_display = "N/A" if best_eval_reward == -float('inf') else f"{best_eval_reward:.1f}"
-            print(f"🎯 Deterministic Eval Reward: {eval_reward:.1f} (best: {best_display})")
+            print(f"🎯 Deterministic Eval Reward (All Maps): {eval_reward:.1f} (best: {best_display})")
             
             if eval_reward > best_eval_reward:
                     best_eval_reward = eval_reward

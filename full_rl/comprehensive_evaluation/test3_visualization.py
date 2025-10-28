@@ -36,65 +36,128 @@ class VisualizationAnalyzer:
         return load_results_json(filepath)
     
     def plot_lap_time_comparison(self, results: Dict, save_path: str):
-        """Bar plot comparing average lap times"""
-        fig, ax = plt.subplots(figsize=(14, 8))
+        """Professional line plot with confidence intervals for lap times"""
+        fig, ax = plt.subplots(figsize=(12, 7))
         
         algorithms = ['TD3', 'SAC', 'FTG', 'PP']
         maps = self.config.ALL_TEST_MAPS
+        colors = {'TD3': '#1f77b4', 'SAC': '#ff7f0e', 'FTG': '#2ca02c', 'PP': '#d62728'}
+        markers = {'TD3': 'o', 'SAC': 's', 'FTG': '^', 'PP': 'D'}
         
         x = np.arange(len(maps))
-        width = 0.2
         
-        for i, algo in enumerate(algorithms):
-            lap_times = []
-            errors = []
+        for algo in algorithms:
+            lap_times_mean = []
+            lap_times_ci = []
+            
             for map_name in maps:
                 times = results[algo][map_name]['lap_times']
-                lap_times.append(np.mean(times))
-                errors.append(np.std(times))
+                mean = np.mean(times)
+                # 95% confidence interval
+                ci = 1.96 * np.std(times) / np.sqrt(len(times))
+                lap_times_mean.append(mean)
+                lap_times_ci.append(ci)
             
-            ax.bar(x + i*width, lap_times, width, 
-                  label=algo, yerr=errors, capsize=5)
+            # Plot line with markers
+            ax.plot(x, lap_times_mean, marker=markers[algo], markersize=8,
+                   linewidth=2.5, label=algo, color=colors[algo], alpha=0.8)
+            
+            # Add confidence interval as shaded region
+            ax.fill_between(x, 
+                           np.array(lap_times_mean) - np.array(lap_times_ci),
+                           np.array(lap_times_mean) + np.array(lap_times_ci),
+                           alpha=0.2, color=colors[algo])
         
-        ax.set_xlabel('Map', fontsize=12, fontweight='bold')
-        ax.set_ylabel('Average Lap Time (s)', fontsize=12, fontweight='bold')
-        ax.set_title('Lap Time Comparison Across Maps', fontsize=14, fontweight='bold')
-        ax.set_xticks(x + width * 1.5)
-        ax.set_xticklabels(maps)
-        ax.legend(fontsize=10)
-        ax.grid(True, alpha=0.3)
+        ax.set_xlabel('Track', fontsize=13, fontweight='bold')
+        ax.set_ylabel('Lap Time (s)', fontsize=13, fontweight='bold')
+        ax.set_title('Lap Time Performance Comparison', fontsize=15, fontweight='bold')
+        ax.set_xticks(x)
+        ax.set_xticklabels(maps, fontsize=11)
+        ax.legend(fontsize=11, frameon=True, shadow=True, loc='best')
+        ax.grid(True, alpha=0.3, linestyle='--')
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
         
         plt.tight_layout()
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
         print(f"✅ Lap time comparison plot saved to {save_path}")
     
+    def plot_lap_time_boxplot(self, results: Dict, save_path: str):
+        """Box plot showing lap time distributions (more professional)"""
+        algorithms = ['TD3', 'SAC', 'FTG', 'PP']
+        maps = self.config.ALL_TEST_MAPS
+        colors = {'TD3': '#1f77b4', 'SAC': '#ff7f0e', 'FTG': '#2ca02c', 'PP': '#d62728'}
+        
+        fig, axes = plt.subplots(1, len(maps), figsize=(15, 6), sharey=True)
+        if len(maps) == 1:
+            axes = [axes]
+        
+        for idx, map_name in enumerate(maps):
+            ax = axes[idx]
+            data = []
+            labels = []
+            
+            for algo in algorithms:
+                times = results[algo][map_name]['lap_times']
+                data.append(times)
+                labels.append(algo)
+            
+            # Create box plot
+            bp = ax.boxplot(data, labels=labels, patch_artist=True,
+                           widths=0.6, showmeans=True,
+                           meanprops=dict(marker='D', markerfacecolor='red', markersize=6))
+            
+            # Color the boxes
+            for patch, algo in zip(bp['boxes'], algorithms):
+                patch.set_facecolor(colors[algo])
+                patch.set_alpha(0.7)
+            
+            ax.set_title(f'{map_name}', fontsize=12, fontweight='bold')
+            ax.set_ylabel('Lap Time (s)', fontsize=11, fontweight='bold') if idx == 0 else None
+            ax.grid(True, alpha=0.3, axis='y', linestyle='--')
+            ax.spines['top'].set_visible(False)
+            ax.spines['right'].set_visible(False)
+            
+            # Rotate x labels if needed
+            ax.tick_params(axis='x', labelsize=10)
+        
+        plt.suptitle('Lap Time Distribution Comparison', fontsize=15, fontweight='bold', y=1.02)
+        plt.tight_layout()
+        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+        plt.close()
+        print(f"✅ Lap time box plot saved to {save_path}")
+    
     def plot_success_rate_comparison(self, results: Dict, save_path: str):
-        """Bar plot comparing success rates"""
-        fig, ax = plt.subplots(figsize=(14, 8))
+        """Professional line plot for success rates"""
+        fig, ax = plt.subplots(figsize=(12, 7))
         
         algorithms = ['TD3', 'SAC', 'FTG', 'PP']
         maps = self.config.ALL_TEST_MAPS
+        colors = {'TD3': '#1f77b4', 'SAC': '#ff7f0e', 'FTG': '#2ca02c', 'PP': '#d62728'}
+        markers = {'TD3': 'o', 'SAC': 's', 'FTG': '^', 'PP': 'D'}
         
         x = np.arange(len(maps))
-        width = 0.2
         
-        for i, algo in enumerate(algorithms):
+        for algo in algorithms:
             success_rates = []
             for map_name in maps:
                 successes = results[algo][map_name]['success']
                 success_rates.append(np.mean(successes) * 100)
             
-            ax.bar(x + i*width, success_rates, width, label=algo)
+            ax.plot(x, success_rates, marker=markers[algo], markersize=8,
+                   linewidth=2.5, label=algo, color=colors[algo], alpha=0.8)
         
-        ax.set_xlabel('Map', fontsize=12, fontweight='bold')
-        ax.set_ylabel('Success Rate (%)', fontsize=12, fontweight='bold')
-        ax.set_title('Success Rate Comparison Across Maps', fontsize=14, fontweight='bold')
-        ax.set_xticks(x + width * 1.5)
-        ax.set_xticklabels(maps)
+        ax.set_xlabel('Track', fontsize=13, fontweight='bold')
+        ax.set_ylabel('Success Rate (%)', fontsize=13, fontweight='bold')
+        ax.set_title('Success Rate Comparison', fontsize=15, fontweight='bold')
+        ax.set_xticks(x)
+        ax.set_xticklabels(maps, fontsize=11)
         ax.set_ylim([0, 105])
-        ax.legend(fontsize=10)
-        ax.grid(True, alpha=0.3)
+        ax.legend(fontsize=11, frameon=True, shadow=True, loc='best')
+        ax.grid(True, alpha=0.3, linestyle='--')
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
         
         plt.tight_layout()
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
@@ -161,7 +224,7 @@ class VisualizationAnalyzer:
         print(f"✅ Steering distribution plot saved to {save_path}")
     
     def plot_trajectories(self, results: Dict, map_name: str, save_path: str):
-        """Plot trajectories for all algorithms"""
+        """Plot trajectories for all algorithms (handles both full and compressed data)"""
         centerline = load_centerline(map_name)
         
         fig, axes = plt.subplots(2, 2, figsize=(16, 14))
@@ -175,8 +238,18 @@ class VisualizationAnalyzer:
             ax.plot(centerline['x_m'], centerline['y_m'],
                    'k--', linewidth=2, alpha=0.5, label='Centerline')
             
-            # Plot first trajectory
-            traj = results[algo][map_name]['trajectories'][0]
+            # Handle both compressed and uncompressed trajectory data
+            if 'trajectory_sample' in results[algo][map_name]:
+                # Compressed format: single trajectory sample
+                traj = np.array(results[algo][map_name]['trajectory_sample'])
+            elif 'trajectories' in results[algo][map_name]:
+                # Uncompressed format: list of trajectories
+                traj_list = results[algo][map_name]['trajectories']
+                traj = np.array(traj_list[0]) if traj_list and len(traj_list) > 0 else np.array([])
+            else:
+                traj = np.array([])
+            
+            # Plot trajectory
             if len(traj) > 0:
                 ax.plot(traj[:, 0], traj[:, 1],
                        color=colors[i], linewidth=1.5, alpha=0.8, label=algo)
@@ -323,6 +396,12 @@ class VisualizationAnalyzer:
         self.plot_lap_time_comparison(
             results,
             os.path.join(self.config.PLOTS_DIR, f"lap_time_comparison_{timestamp}.png")
+        )
+        
+        # Lap time box plot (shows full distributions)
+        self.plot_lap_time_boxplot(
+            results,
+            os.path.join(self.config.PLOTS_DIR, f"lap_time_boxplot_{timestamp}.png")
         )
         
         # Success rate comparison

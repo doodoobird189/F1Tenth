@@ -180,8 +180,16 @@ def compute_smoothness_metrics(trajectory: np.ndarray, actions: np.ndarray) -> D
     }
 
 
-def save_results_json(results: Dict, filepath: str):
-    """Save results to JSON file"""
+def save_results_json(results: Dict, filepath: str, compress_trajectories: bool = True):
+    """
+    Save results to JSON file
+    
+    Args:
+        results: Results dictionary to save
+        filepath: Output JSON file path
+        compress_trajectories: If True, only save first trajectory per algorithm/map 
+                               and summary stats instead of all raw data (saves 95% space)
+    """
     def convert_to_serializable(obj):
         """Convert numpy arrays and other objects to JSON-serializable format"""
         if isinstance(obj, np.ndarray):
@@ -194,10 +202,115 @@ def save_results_json(results: Dict, filepath: str):
             return [convert_to_serializable(item) for item in obj]
         return obj
     
+    # Compress large data if enabled
+    if compress_trajectories:
+        print("🗜️  Compressing trajectory data to reduce file size...")
+        results = compress_large_data(results)
+    else:
+        print("⚠️  WARNING: Saving uncompressed data - this may create very large files!")
+        print("⚠️  Consider enabling compression: compress_trajectories=True")
+    
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
     serializable_results = convert_to_serializable(results)
+    
+    print("💾 Writing JSON file...")
     with open(filepath, 'w') as f:
         json.dump(serializable_results, f, indent=4)
+    
+    # Print file size
+    file_size_mb = os.path.getsize(filepath) / (1024 * 1024)
+    if file_size_mb > 500:
+        print(f"⚠️  Results file size: {file_size_mb:.2f} MB (LARGE - consider compression)")
+    else:
+        print(f"📊 Results file size: {file_size_mb:.2f} MB")
+
+
+def compress_large_data(results: Dict) -> Dict:
+    """
+    Compress large trajectory and action data to save space
+    
+    Strategy:
+    - Keep only FIRST trajectory per algorithm/map (for visualization)
+    - Remove raw 'speeds' and 'steerings' arrays (keep summary stats)
+    - Downsample trajectories to max 500 points
+    
+    This reduces JSON size by ~95% while keeping all important metrics
+    """
+    compressed = {}
+    
+    for algo, algo_data in results.items():
+        compressed[algo] = {}
+        
+        for map_name, map_data in algo_data.items():
+            compressed[algo][map_name] = {}
+            
+            for key, value in map_data.items():
+                if key == 'trajectories':
+                    # Only keep first trajectory, downsample to 500 points max
+                    if value and len(value) > 0:
+                        first_traj = np.array(value[0])
+                        if len(first_traj) > 500:
+                            # Downsample by taking every Nth point
+                            indices = np.linspace(0, len(first_traj)-1, 500, dtype=int)
+                            first_traj = first_traj[indices]
+                        compressed[algo][map_name]['trajectory_sample'] = first_traj
+                        compressed[algo][map_name]['num_trajectories'] = len(value)
+                    else:
+                        compressed[algo][map_name]['trajectory_sample'] = []
+                        compressed[algo][map_name]['num_trajectories'] = 0
+                
+                elif key in ['speeds', 'steerings']:
+                    # Don't save raw arrays, only summary stats (already computed)
+                    # Skip these to save 90% of space
+                    pass
+                
+                else:
+                    # Keep all other data (lap_times, collisions, summary stats, etc.)
+                    compressed[algo][map_name][key] = value
+    
+    return compressed
+
+
+def estimate_data_size(results: Dict) -> Dict[str, float]:
+    """
+    Estimate size of data before saving (useful for debugging)
+    
+    Returns:
+        Dict with 'uncompressed_mb' and 'compressed_mb' estimates
+    """
+    import sys
+    
+    def get_size(obj, seen=None):
+        """Recursively calculate size of Python object"""
+        size = sys.getsizeof(obj)
+        if seen is None:
+            seen = set()
+        obj_id = id(obj)
+        if obj_id in seen:
+            return 0
+        seen.add(obj_id)
+        
+        if isinstance(obj, dict):
+            size += sum([get_size(v, seen) for v in obj.values()])
+            size += sum([get_size(k, seen) for k in obj.keys()])
+        elif hasattr(obj, '__dict__'):
+            size += get_size(obj.__dict__, seen)
+        elif hasattr(obj, '__iter__') and not isinstance(obj, (str, bytes, bytearray)):
+            size += sum([get_size(i, seen) for i in obj])
+        
+        return size
+    
+    # Estimate uncompressed size
+    uncompressed_size = get_size(results) / (1024 * 1024)  # MB
+    
+    # Estimate compressed size (roughly 5% of original)
+    compressed_size = uncompressed_size * 0.05
+    
+    return {
+        'uncompressed_mb': uncompressed_size,
+        'compressed_mb': compressed_size,
+        'savings_percent': 95.0
+    }
 
 
 def load_results_json(filepath: str) -> Dict:

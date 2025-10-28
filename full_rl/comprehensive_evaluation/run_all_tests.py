@@ -11,8 +11,8 @@ from config_eval import EvaluationConfig
 
 def main():
     parser = argparse.ArgumentParser(description='Run comprehensive F1TENTH evaluation suite')
-    parser.add_argument('--test', type=str, choices=['all', '1', '2', '3'],
-                       default='all', help='Which test to run (default: all)')
+    parser.add_argument('--test', type=str, choices=['all', '1', '3'],
+                       default='all', help='Which test to run (default: all, test2 removed)')
     parser.add_argument('--episodes', type=int, default=None,
                        help='Override number of episodes per map')
     
@@ -58,17 +58,8 @@ def main():
     else:
         test1_results_path = None
     
-    # TEST 2: Robustness Tests
-    if args.test in ['all', '2']:
-        print("\n\n🚀 STARTING TEST 2: ROBUSTNESS AND GENERALIZATION")
-        print("="*80)
-        
-        from test2_robustness import RobustnessEvaluator
-        
-        evaluator = RobustnessEvaluator(config)
-        test2_results = evaluator.run_all_tests()
-        
-        print(f"\n✅ TEST 2 COMPLETE")
+    # TEST 2: REMOVED (Robustness tests deemed overkill for engineering project)
+    # Focusing on core performance metrics only
     
     # TEST 3: Visualization and Analysis
     if args.test in ['all', '3']:

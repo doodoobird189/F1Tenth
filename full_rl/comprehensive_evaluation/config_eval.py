@@ -25,12 +25,13 @@ class EvaluationConfig:
     ALL_TEST_MAPS = ["BrandsHatch", "Oschersleben", "Nuerburgring"]
     
     # ==================== ENVIRONMENT PARAMETERS ====================
-    MAX_STEPS_PER_EPISODE = 7000  # Maximum steps before episode terminates
+    USE_LAP_COMPLETION = True  # End episode when lap is completed (lap_counts >= 1)
+    MAX_STEPS_PER_EPISODE = 15000  # Safety limit to prevent infinite loops (150 seconds)
     TIMESTEP = 0.01
-    MAX_SPEED = 6.0  # Updated to match training config (physics-safe speed)
+    MAX_SPEED = 8.0  # Updated to match deployment (8.0 m/s)
     MAX_STEERING = 0.8
     
-    # ==================== NOISE ROBUSTNESS TESTING ====================
+    # ==================== NOISE ROBUSTNESS TESTING (DISABLED FOR PERFORMANCE FOCUS) ====================
     # Sensor noise levels (standard deviation multipliers)
     LIDAR_NOISE_LEVELS = [0.0, 0.01, 0.02, 0.05]  # 0%, 1%, 2%, 5% noise
     

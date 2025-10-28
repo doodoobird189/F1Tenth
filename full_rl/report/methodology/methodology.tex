@@ -646,7 +646,6 @@ For SAC specifically, actions are produced via a Gaussian policy followed by a $
 transformation with the associated log-probability correction, ensuring stable gradients and proper
 handling of action bounds.
 
----
 
 \subsubsection{Critic Network}
 
@@ -667,12 +666,11 @@ Each Q-network processes the fused features via:
 
 Q1 and Q2 share the encoder but maintain separate head parameters.
 
----
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-    node distance=0.7cm and 0.2cm,
+    node distance=0.5cm and 0.1cm,
     every node/.style={font=\small},
     encoder/.style={rectangle, rounded corners, draw=blue!50, thick,
     fill=blue!10, text width=3.5cm, align=center, minimum height=1cm},
@@ -732,8 +730,6 @@ Q1 and Q2 share the encoder but maintain separate head parameters.
 \caption{Hybrid convolutional---fully connected actor---critic network architecture with 720-beam downsampled LiDAR input, 7-D dynamics vector (including relative heading and two-timestep action memory), and optimized feature fusion (512 + 16 = 528-D).}
 \label{fig:network_architecture}
 \end{figure}
-
----
 
 
 \subsection{Architectural Advantages and Design Rationale}
