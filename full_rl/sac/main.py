@@ -1540,6 +1540,11 @@ def main():
             best_display = "N/A" if best_eval_reward == -float('inf') else f"{best_eval_reward:.1f}"
             print(f"🎯 Deterministic Eval Reward (All Maps): {eval_reward:.1f} (best: {best_display})")
             
+            # Log evaluation metrics to TensorBoard
+            writer.add_scalar('Evaluation/Reward', eval_reward, episode)
+            writer.add_scalar('Evaluation/Reward_vs_Steps', eval_reward, total_steps)
+            writer.add_scalar('Evaluation/Best_Reward', best_eval_reward if best_eval_reward != -float('inf') else 0, episode)
+            
             if eval_reward > best_eval_reward:
                     best_eval_reward = eval_reward
                     save_checkpoint(agent, episode, eval_reward, "./data/models/best_eval_checkpoint.pth")
