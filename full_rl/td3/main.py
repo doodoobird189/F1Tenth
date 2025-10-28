@@ -1027,29 +1027,20 @@ def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, cu
     
     # PRIMARY: If progress tracker detected a completed lap, check distance requirement
     # This prevents false positives from random spawns near the finish line
-    if lap_count >= 1 and cumulative_distance >= min_lap_distance:
+    if lap_count >= 1 and cumulative_distance >= (min_lap_distance * 0.8):
         return True
     
     # Calculate derived metrics
     distance_from_start = np.sqrt((car_x - start_x)**2 + (car_y - start_y)**2)
     base_progress = current_progress - lap_count if current_progress >= 1.0 else current_progress
     
-    # FALLBACK A: Traditional completion (near end of track, back at start)
+    # FALLBACK: Traditional completion (near end of track, back at start, traveled far)
+    # This catches cases where lap_count didn't increment due to missed wraparound detection
     distance_criterion = cumulative_distance >= min_lap_distance
-    progress_criterion = base_progress >= min_progress
-    position_criterion = distance_from_start <= return_threshold
+    progress_criterion = base_progress >= min_progress  # HIGH progress (>80%) indicates near finish
+    position_criterion = distance_from_start <= return_threshold  # Back at start
     
     if distance_criterion and progress_criterion and position_criterion:
-        return True
-    
-    # FALLBACK B: WRAPAROUND DETECTION (catches missed lap increments)
-    # If we've driven far enough AND we're back at start AND progress is low,
-    # then we likely completed a lap but reward function missed the wraparound
-    wraparound_distance_criterion = cumulative_distance >= min_lap_distance
-    wraparound_position_criterion = distance_from_start <= return_threshold
-    wraparound_progress_criterion = base_progress < 0.3  # Low progress indicates wraparound
-    
-    if wraparound_distance_criterion and wraparound_position_criterion and wraparound_progress_criterion:
         return True
     
     return False
