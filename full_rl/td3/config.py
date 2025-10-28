@@ -81,7 +81,7 @@ class Config:
 
     # Lap completion parameters (improved system)
     LAP_COMPLETION = {
-        'min_lap_distance': 1200.0,    # Minimum distance to travel (meters)
+        'min_lap_distance': 250.0,     # Minimum distance to travel (meters) - tracks are ~320-360m
         'return_threshold': 25.0,      # Maximum distance from start for completion (meters)
         'min_progress': 0.8,           # Minimum track progress required (80%)
     }

@@ -991,8 +991,9 @@ def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, cu
     if min_progress is None:
         min_progress = Config.LAP_COMPLETION['min_progress']
     
-    # PRIMARY: If progress tracker detected a completed lap, that's sufficient!
-    if lap_count >= 1:
+    # PRIMARY: If progress tracker detected a completed lap, check distance requirement
+    # This prevents false positives from random spawns near the finish line
+    if lap_count >= 1 and cumulative_distance >= min_lap_distance:
         return True
     
     # Calculate derived metrics
