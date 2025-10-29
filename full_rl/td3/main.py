@@ -1556,7 +1556,7 @@ def main():
 
         # 3. DETERMINISTIC EVALUATION EVERY 25 EPISODES (ALL MAPS)
         if episode % 25 == 0 and episode > 250:
-            eval_reward = evaluate_policy(agent, episodes_per_map=2)
+            eval_reward = evaluate_policy(agent, laps_per_item=2)
             best_display = "N/A" if best_eval_reward == -float('inf') else f"{best_eval_reward:.1f}"
             print(f"🎯 Deterministic Eval Reward (All Maps): {eval_reward:.1f} (best: {best_display})")
             
