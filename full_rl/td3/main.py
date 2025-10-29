@@ -1372,7 +1372,7 @@ def main():
         exploration_just_ended = False  # Track if exploration just ended this episode
         
         # training loop - end when crashed or hit step limit
-        max_steps = 7000  # Fixed step limit per episode
+        max_steps = 10000  # Fixed step limit per episode
         while not done and episode_steps < max_steps: 
             
             # Check if exploration just ended and reset car to random position for diverse learning
