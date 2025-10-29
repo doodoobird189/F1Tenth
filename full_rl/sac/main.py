@@ -878,11 +878,13 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
         # Check for lap completion (wraparound at finish line)
         if (prev_idx - cur_idx) > centerline_len * 0.5:
             # Large negative jump = crossed finish line
-            cumulative_progress_gained = prev_progress - episode_start_progress
-            if cumulative_progress_gained >= 0.95:
+            # Check if we've made enough ACTUAL progress since episode start
+            if prev_progress >= 0.95:
+                # Passed validation: gained at least 95% progress
                 new_lap_count += 1
                 # Calculate progress delta across finish line
                 progress_delta = (centerline_len - prev_idx + cur_idx) / centerline_len
+            # else: didn't gain enough progress yet, no wraparound credit
         # else: small backward movement, no progress gained
     
     # Update cumulative progress
