@@ -1028,15 +1028,21 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # Speed changes less critical - removed for simplicity
     if current_action is not None and prev_action is not None:
         delta_steer = current_action[0] - prev_action[0]  # ∆δ
+        delta_speed = current_action[1] - prev_action[1]  # ∆v 
         
         # Normalize by max possible steering change (from -0.8 to +0.8 = range 1.6)
         max_steer_change = 1.6  # Max steering delta: 0.8 - (-0.8)
         norm_steer_change = abs(delta_steer) / max_steer_change  # [0, 1]
         
         # Strong penalty for steering jerk to prevent wall bouncing
-        r_smooth = -0.15 * norm_steer_change  # Range: [0, -0.15]
+        r_smooth = -0.2 * (norm_steer_change**2)  # Range: [0, -0.20]
+
+        max_speed_change = 7.0  # Max speed delta: 8.0 - 1.0
+        norm_speed_change = abs(delta_speed) / max_speed_change  # [0, 1]
+        r_smooth += -0.05 * (norm_speed_change**2)  # Range: [0, -0.05]
     else:
         r_smooth = 0.0
+
     
     # === TOTAL REWARD ===
     reward = r_prog + r_heading + r_speed + r_smooth
