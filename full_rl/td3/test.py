@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "Nuerburgring"  # Match training configuration
+map_name = "Spielberg"  # Match training configuration
 
 def create_env():
     map_path = os.path.join(
@@ -89,7 +89,7 @@ def test_policy(model_path, episodes=1):
     env.close()
 
 if __name__ == "__main__":
-    model_path = "./data/models/best_eval_checkpoint.pth"
-    #model_path = "./data/models/checkpoint_ep_750.pth"  # Use the best checkpoint (reward: 5603.67)
+    #model_path = "./data/models/best_eval_checkpoint.pth"
+    model_path = "./data/models/checkpoint_ep_400.pth"  # Use the best checkpoint (reward: 5603.67)
     #5200
     test_policy(model_path, episodes=5)

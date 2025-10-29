@@ -14,7 +14,7 @@ class Config:
     '''
     
     # Model loading (resume training)
-    LOAD_MODEL = None  # Set to checkpoint path to resume training, e.g., "./data/models/best_checkpoint.pth"
+    LOAD_MODEL = "./data/models/best_checkpoint.pth"  # Loading peak performance checkpoint (episode ~290)
     
     # Reward function selection and tuning
     REWARD_FUNCTION = "research"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced", "research"
@@ -46,18 +46,18 @@ class Config:
 
     # Discounting / target network
     GAMMA = 0.99
-    TAU = 0.015           # soft update, conservative for stability (matches SAC)
+    TAU = 0.015           # data-driven: no Q-drift detected, keep current
 
-    # Learning rates
-    ACTOR_LR = 7e-5      # matched to SAC for fair comparison
-    CRITIC_LR = 2e-4     # moderate critic LR for stable Q-value learning
+    # Learning rates (DATA-DRIVEN PRESCRIPTION - Episode 400 analysis)
+    ACTOR_LR = 1e-4      # INCREASED: actor learning stagnated (trend -0.16 → +0.003)
+    CRITIC_LR = 3e-4     # INCREASED: critic loss elevated (0.0375), TD error high (0.121)
     
-    # History: tau 0.01→0.015→0.005, criticlr 7e-4→3e-4→2e-4, actorlr 1e-4→5e-5→7e-5→1e-4
+    # History: tau 0.01→0.015→0.005→0.015, criticlr 7e-4→3e-4→2e-4→3e-4, actorlr 1e-4→5e-5→7e-5→1e-4
 
     # TD3 noise
     POLICY_NOISE = 0.2   # standard exploration
     NOISE_CLIP = 0.3     # slightly tighter than standard to avoid huge perturbations
-    POLICY_FREQ = 2      # update actor every 2 critic updates (default TD3)
+    POLICY_FREQ = 3      # INCREASED: delay actor updates, let critic converge first (was 2)
 
     # Replay buffer
     BUFFER_SIZE = int(5e5)    # 500k transitions
