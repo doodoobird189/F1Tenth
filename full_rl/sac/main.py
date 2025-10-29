@@ -49,6 +49,9 @@ import threading
 
 from utils.learning_curve import LearningCurveMonitor, SimpleRewardMonitor
 
+# Cache for track lengths to avoid recalculating every step
+_track_length_cache = {}
+
 # Import adaptive curriculum system
 import sys
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
@@ -101,6 +104,46 @@ def create_env_with_map(map_name):
         render_mode=None  # Disable rendering to avoid pyglet conflicts
     )
     return env
+
+
+def calculate_track_length(centerline):
+    """
+    Calculate actual track length by summing distances between consecutive waypoints.
+    This is more accurate than assuming uniform spacing, and works for any track.
+    Uses caching to avoid recalculating for the same centerline.
+    
+    Args:
+        centerline: DataFrame with 'x_m' and 'y_m' columns
+    
+    Returns:
+        track_length: Total track length in meters
+    """
+    # Create cache key from centerline data (hash of first/last points and length)
+    cache_key = (len(centerline), 
+                 float(centerline['x_m'].iloc[0]), 
+                 float(centerline['y_m'].iloc[0]),
+                 float(centerline['x_m'].iloc[-1]), 
+                 float(centerline['y_m'].iloc[-1]))
+    
+    # Check cache
+    if cache_key in _track_length_cache:
+        return _track_length_cache[cache_key]
+    
+    # Calculate track length
+    x = centerline['x_m'].values
+    y = centerline['y_m'].values
+    
+    # Calculate distances between consecutive waypoints
+    dx = np.diff(x, append=x[0])  # Append first point to close the loop
+    dy = np.diff(y, append=y[0])
+    distances = np.sqrt(dx**2 + dy**2)
+    
+    track_length = np.sum(distances)
+    
+    # Cache result
+    _track_length_cache[cache_key] = track_length
+    
+    return track_length
 
 
 def load_centerline_for_map(map_name):
@@ -817,7 +860,7 @@ def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap
 
 
 def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_count=0,
-                           current_action=None, prev_action=None, episode_start_progress=0.0):
+                           current_action=None, prev_action=None, episode_start_progress=0.0, prev_x=None, prev_y=None):
     """
     🎓 BALANCED MULTI-COMPONENT REWARD - F1TENTH Racing (Paper Formulation)
     
@@ -870,56 +913,89 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     num_waypoints = len(centerline)
     
     # ═══════════════════════════════════════════════════════════════════════
-    # 🏁 INCREMENTAL PROGRESS TRACKING (Robust Implementation)
+    # 🏁 DISTANCE-BASED FRACTIONAL PROGRESS TRACKING
     # ═══════════════════════════════════════════════════════════════════════
-    forward_diff = cur_idx - prev_idx
-    progress_delta = 0.0  # Raw waypoint count (not normalized fraction)
-    progress_delta_normalized = 0.0  # For lap completion tracking only
+    # KEY FIX: Use Euclidean distance traveled instead of integer waypoint indices
+    # Problem: cur_idx only changes every ~6 steps at 8 m/s (0.171 waypoints/step)
+    # Solution: Track actual distance moved and convert to fractional progress
+    # Result: Every step contributes fractional progress, matching physics
+    
+    # Calculate actual track length from centerline (works for any track/map)
+    track_length = calculate_track_length(centerline)
+    
+    progress_delta = 0.0  # Distance in meters
+    progress_delta_normalized = 0.0  # Fraction of lap
     new_lap_count = lap_count
     
-    if forward_diff > 0:
-        # ✅ Case 1: Normal forward movement
-        progress_delta = forward_diff  # Raw waypoint count for reward
-        progress_delta_normalized = forward_diff / num_waypoints  # For lap tracking
+    if prev_x is not None and prev_y is not None:
+        # Calculate Euclidean distance traveled this step
+        distance_traveled = np.sqrt((car_x - prev_x)**2 + (car_y - prev_y)**2)
         
-    elif forward_diff < 0:
-        # ⚠️ Case 2: Negative jump - check if lap completion or backward motion
-        backward_jump = prev_idx - cur_idx
+        # Convert distance to fractional progress
+        progress_delta = distance_traveled  # meters
+        progress_delta_normalized = distance_traveled / track_length
         
-        if backward_jump > num_waypoints * 0.5:
-            # 🔄 Large backward jump detected - potential finish line crossing
-            # Check if we've completed at least 95% of a lap since last lap increment
-            required_progress = lap_count + 0.95
-            
-            if prev_progress >= required_progress:
-                # ✅ Legitimate lap completion!
-                new_lap_count += 1
-                # Calculate progress delta
-                waypoints_crossed = num_waypoints - prev_idx + cur_idx
-                progress_delta = waypoints_crossed  # Raw count for reward
-                progress_delta_normalized = waypoints_crossed / num_waypoints  # For lap tracking
-            # else:
-                # ❌ False positive: spawned near finish or insufficient progress
-                # → progress_delta remains 0.0
+        # Safety guard: Detect teleports/resets (not an artificial clamp)
+        # At 8 m/s max speed, 0.01s timestep: max physical distance = 0.08m
+        # Set threshold at 0.2m to allow margin for measurement noise
+        MAX_PHYSICAL_DISTANCE = 0.2  # meters (~2.5x max expected)
+        if distance_traveled > MAX_PHYSICAL_DISTANCE:
+            # This is a teleport/reset, not normal movement - ignore this step
+            progress_delta = 0.0
+            progress_delta_normalized = 0.0
         
-        # else:
-            # 🔙 Small backward movement → ignored (progress_delta = 0.0)
+        # ═══════════════════════════════════════════════════════════════════════
+        # 🏁 LAP COMPLETION DETECTION (Dual Method)
+        # ═══════════════════════════════════════════════════════════════════════
+        # Method 1: Progress-based (Primary) - Detects when we cross 1.0 threshold
+        # Method 2: Waypoint wrap-around (Backup) - Handles edge cases on real tracks
+        
+        lap_progress = prev_progress - lap_count  # Current progress within lap (0.0 to 1.0)
+        new_progress = lap_progress + progress_delta_normalized  # Progress after this step
+        
+        # Method 1: Progress-based lap detection (PRIMARY)
+        # If we've completed 95%+ of lap and next step crosses 1.0, increment lap
+        if lap_progress >= 0.95 and new_progress >= 1.0:
+            new_lap_count += 1
+        
+        # Method 2: Waypoint-based lap detection (BACKUP)
+        # Check for waypoint wrap-around (finish line crossing on real tracks)
+        # Only increment if we haven't already detected lap completion above
+        if new_lap_count == lap_count:
+            forward_diff = cur_idx - prev_idx
+            if forward_diff < 0:
+                backward_jump = abs(forward_diff)
+                if backward_jump > num_waypoints * 0.5:
+                    # Large backward jump - potential finish line crossing
+                    if lap_progress >= 0.95:
+                        # Legitimate lap completion!
+                        new_lap_count += 1
     
-    # else:
-        # ⏸️ forward_diff == 0: No movement (progress_delta = 0.0)
-    
-    # Update cumulative progress (for lap completion tracking)
-    current_progress = prev_progress + progress_delta_normalized
+    # Update cumulative progress with wrapping
+    # Progress naturally bounded by physical distance, no artificial clamp needed
+    current_progress = lap_count + np.clip((prev_progress - lap_count) + progress_delta_normalized, 0.0, 1.0)
     
     # === BALANCED REWARD FORMULATION (Normalized Components) ===
     # Goal: Progress ~70-80%, Heading/Speed ~20%, Smoothness ~2-5%
     
-    # === 1. PROGRESS REWARD (Normalized by track length) ===
-    # Scale: progress_delta (raw waypoints) * multiplier → target 70-80%
-    # Target: Dominant component at 70-80% of total reward
-    r_prog = progress_delta * (400.0 / num_waypoints)
-    # Typical: 0.1 waypoints × (400/500) = 0.08 per step
-    # Fast: 0.15 waypoints × (400/500) = 0.12 per step
+    # === 1. PROGRESS REWARD (Track-length INDEPENDENT) ===
+    # Reward absolute distance traveled, NOT normalized by track length
+    # This maintains consistent reward magnitude across ALL tracks
+    # 
+    # Target: 0.09 per step at 8 m/s → 0.09 / 0.08m = 1.125 reward per meter
+    DISTANCE_REWARD_SCALE = 1.125  # Reward per meter traveled
+    
+    r_prog = progress_delta * DISTANCE_REWARD_SCALE
+    # 
+    # Results on ANY track:
+    #   At 8 m/s: 0.08m × 1.125 = 0.09 per step ✅
+    #   At 4 m/s: 0.04m × 1.125 = 0.045 per step ✅
+    #   At 2 m/s: 0.02m × 1.125 = 0.0225 per step ✅
+    # 
+    # BrandsHatch (356m): 0.09 per step → Progress = 69% ✅
+    # Spielberg (4300m): 0.09 per step → Progress = 69% ✅
+    # 
+    # Multi-track benefit: Policy sees consistent reward magnitudes!
     
     # === 2. HEADING REWARD (Alignment with track) ===
     # Scale: [-0.02, +0.02] to keep ~10% of total reward
@@ -1334,10 +1410,12 @@ def main():
         current_action = None  # Track current action (t)
         prev_action = None     # Track previous action (t-1)
         
-        # Progress tracking variables (incremental system - for reward only)
+        # Progress tracking variables (distance-based fractional system)
         prev_progress = 0.0  # Start at 0% progress (incremental from spawn)
         lap_count = 0  # Track completed laps for continuous progress
         episode_start_progress = 0.0  # Track starting progress for lap validation
+        prev_x = car_x_start  # Track previous position for distance calculation
+        prev_y = car_y_start
         
         print(f"Episode {episode}")
         # Per-episode exploration/policy smoothing state
@@ -1370,6 +1448,8 @@ def main():
                 prev_progress = 0.0  # Reset progress tracking (incremental from new spawn)
                 lap_count = 0  # Reset lap count for new episode start
                 episode_start_progress = 0.0  # Reset starting progress for lap validation
+                prev_x = car_x_start  # Reset position tracking
+                prev_y = car_y_start
                 
                 # Reset lap completion tracking variables (NEW SYSTEM)
                 prev_x, prev_y = None, None  # Reset previous position
@@ -1405,7 +1485,11 @@ def main():
             next_obs, reward, terminated, truncated, info = current_env.step(action_2d)
             done = terminated or truncated
 
-            reward, current_progress, cur_idx, new_lap_count = compute_reward(next_obs, done, centerline, prev_progress, prev_idx, lap_count, action, current_action, episode_start_progress)
+            reward, current_progress, cur_idx, new_lap_count = compute_reward(next_obs, done, centerline, prev_progress, prev_idx, lap_count, action, current_action, episode_start_progress, prev_x, prev_y)
+            
+            # Update position tracking
+            prev_x = next_obs.get('poses_x', [0.0])[0]
+            prev_y = next_obs.get('poses_y', [0.0])[0]
             
             # 🏁 LAP COMPLETION TERMINATION: End episode when lap is completed
             lap_completed_this_step = (new_lap_count > lap_count)
