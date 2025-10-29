@@ -816,10 +816,10 @@ def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap
     return reward, prev_progress, lap_count
 
 
-def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap_count=0,
+def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_count=0,
                            current_action=None, prev_action=None, episode_start_progress=0.0):
     """
-    🎓 RESEARCH-GRADE REWARD - Progress-Dominant Multi-Component Reward
+    🎓 RESEARCH-GRADE REWARD - Progress-Dominant Multi-Component Reward (INCREMENTAL TRACKING)
     
     Based on F1TENTH/autonomous racing literature:
     - B.D. Evans et al. "Deep RL for High-Speed Autonomous Racing" (2020)
@@ -836,7 +836,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     Key Design Principles:
     • Progress-dominant: ×100 weight ensures forward motion is primary objective
     • Dense rewards: All components provide signal at every timestep
-    • Normalized inputs: All components normalized to [0,1] before weighting
+    • Incremental tracking: Progress based on waypoint advancement, not absolute position
     • Multi-objective: Balances speed, stability, heading (NO centerline, NO LiDAR)
     • Curriculum-ready: Works across multiple maps with different difficulty levels
     
@@ -855,36 +855,38 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
         # Base crash penalty (reduced for faster learning)
         crash_penalty = -1.0
         
-        return crash_penalty, prev_progress, lap_count
+        return crash_penalty, prev_progress, prev_idx, lap_count
     
-    # === 1. PROGRESS REWARD (Arc-length per timestep) ===
+    # === 1. PROGRESS REWARD (Incremental waypoint tracking) ===
     car_x = obs.get('poses_x', [0.0])[0]
     car_y = obs.get('poses_y', [0.0])[0]
     
     # Find closest waypoint
     distances = np.sqrt((centerline['x_m'] - car_x)**2 + (centerline['y_m'] - car_y)**2)
-    closest_idx = np.argmin(distances)
+    cur_idx = np.argmin(distances)
     centerline_len = len(centerline)
     
-    # Continuous progress tracking
-    progress_from_start = (closest_idx - start_idx) % centerline_len
-    base_progress = progress_from_start / centerline_len
-    current_progress = base_progress + lap_count
-    progress_delta = current_progress - prev_progress
-    
-    # Lap completion detection with wraparound handling
+    # Incremental progress tracking (only count forward movement)
+    forward_diff = cur_idx - prev_idx
+    progress_delta = 0.0
     new_lap_count = lap_count
-    if prev_progress > 0.9 and base_progress < 0.1 and progress_delta < -0.5:
-        # Additional robustness check: must have gained at least 95% progress since episode start
-        cumulative_progress_gained = current_progress - episode_start_progress
-        if cumulative_progress_gained >= 0.95:
-            new_lap_count += 1
-            current_progress = base_progress + new_lap_count
-            progress_delta = current_progress - prev_progress
-    elif progress_delta > 0.5:
-        progress_delta -= 1.0
-    elif progress_delta < -0.5 and new_lap_count == lap_count:
-        progress_delta += 1.0
+    
+    if forward_diff > 0:
+        # Normal forward movement
+        progress_delta = forward_diff / centerline_len
+    elif forward_diff < 0:
+        # Check for lap completion (wraparound at finish line)
+        if (prev_idx - cur_idx) > centerline_len * 0.5:
+            # Large negative jump = crossed finish line
+            cumulative_progress_gained = prev_progress - episode_start_progress
+            if cumulative_progress_gained >= 0.95:
+                new_lap_count += 1
+                # Calculate progress delta across finish line
+                progress_delta = (centerline_len - prev_idx + cur_idx) / centerline_len
+        # else: small backward movement, no progress gained
+    
+    # Update cumulative progress
+    current_progress = prev_progress + progress_delta
     
     # Progress reward: DOMINANT signal (×100 to match scale of other components)
     # This ensures forward motion is the primary objective
@@ -895,9 +897,9 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     
     # Lookahead for track tangent (5-7 waypoints ≈ 2-3m ahead)
     lookahead_points = 5
-    next_idx = (closest_idx + lookahead_points) % centerline_len
-    dx = centerline.iloc[next_idx]['x_m'] - centerline.iloc[closest_idx]['x_m']
-    dy = centerline.iloc[next_idx]['y_m'] - centerline.iloc[closest_idx]['y_m']
+    next_idx = (cur_idx + lookahead_points) % centerline_len
+    dx = centerline.iloc[next_idx]['x_m'] - centerline.iloc[cur_idx]['x_m']
+    dy = centerline.iloc[next_idx]['y_m'] - centerline.iloc[cur_idx]['y_m']
     centerline_theta = np.arctan2(dy, dx)
     
     # Heading error (wrapped to [-π, π])
@@ -945,7 +947,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     # Clip to prevent extreme values (safety bound)
     #reward = float(np.clip(reward, -10.0, 3.0))
     
-    return reward, current_progress, new_lap_count
+    return reward, current_progress, cur_idx, new_lap_count
 
 
 def get_reward_function():
@@ -970,40 +972,20 @@ def get_reward_function():
         return compute_reward_paper_style
 
 
-def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, current_progress, lap_count=0,
-                        min_lap_distance=None, return_threshold=None, min_progress=None):
+def check_lap_completion(lap_count=0):
     """
-    IMPROVED lap completion logic with robust wraparound detection.
+    SIMPLIFIED lap completion logic using incremental progress tracking.
     
-    Detection hierarchy:
-    1. PRIMARY: Use lap_count if reward function detected wraparound
-    2. FALLBACK A: Traditional check (high progress + back at start)
-    3. FALLBACK B: Wraparound pattern (traveled far + back at start + low progress)
-       → Catches cases where reward function missed lap increment
+    With the new incremental waypoint system, lap completion is detected
+    during reward calculation when waypoint index wraps around the finish line.
     
     Args:
-        car_x, car_y: Current car position
-        start_x, start_y: Original spawn position 
-        cumulative_distance: Total distance traveled since spawn
-        current_progress: Current progress (can be >1.0 with continuous tracking)
         lap_count: Number of completed laps from progress tracker
-        min_lap_distance: Minimum distance to travel (None = use config)
-        return_threshold: Maximum distance from start position (None = use config)
-        min_progress: Minimum track progress required (None = use config)
     
     Returns:
         bool: True if lap completed
     """
-    # Use config defaults if not specified
-    if min_lap_distance is None:
-        min_lap_distance = Config.LAP_COMPLETION['min_lap_distance']
-    if return_threshold is None:
-        return_threshold = Config.LAP_COMPLETION['return_threshold']  
-    if min_progress is None:
-        min_progress = Config.LAP_COMPLETION['min_progress']
-    
-    # Lap completion: Trust the reward function's progress tracking
-    # If progress wrapped around (went from ~1.0 to ~0.0), a lap was completed
+    # Lap completion: Trust the reward function's incremental progress tracking
     if lap_count >= 1:
         return True
     
@@ -1154,11 +1136,11 @@ def main():
                 state = get_state(obs, centerline=eval_centerline)
                 episode_reward = 0
                 
-                # Track starting position for relative progress
+                # Track starting waypoint for incremental progress
                 car_x_start = obs.get('poses_x', [0.0])[0]
                 car_y_start = obs.get('poses_y', [0.0])[0]
                 distances_start = np.sqrt((eval_centerline['x_m'] - car_x_start)**2 + (eval_centerline['y_m'] - car_y_start)**2)
-                start_idx = np.argmin(distances_start)
+                prev_idx_eval = np.argmin(distances_start)
                 
                 prev_progress_eval = 0.0
                 lap_count_eval = 0
@@ -1166,10 +1148,6 @@ def main():
                 episode_start_progress_eval = 0.0
                 current_action_eval = None
                 prev_action_eval = None
-                
-                # Lap completion tracking
-                prev_x_eval, prev_y_eval = None, None
-                cumulative_distance_eval = 0.0
                 
                 for step in range(3000):
                     # Deterministic policy evaluation for SAC
@@ -1180,22 +1158,15 @@ def main():
                     next_obs, _, done, truncated, _ = eval_env.step(control_inputs)
                     next_state = get_state(next_obs, last_action=action, prev_action=current_action_eval, centerline=eval_centerline)
 
-                    reward, current_progress_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, start_idx, lap_count_eval, action, current_action_eval, episode_start_progress_eval)
-                    
-                    car_x_eval = next_obs.get('poses_x', [0.0])[0]
-                    car_y_eval = next_obs.get('poses_y', [0.0])[0]
-                    if prev_x_eval is not None and prev_y_eval is not None:
-                        distance_traveled = np.sqrt((car_x_eval - prev_x_eval)**2 + (car_y_eval - prev_y_eval)**2)
-                        cumulative_distance_eval += distance_traveled
+                    reward, current_progress_eval, cur_idx_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, prev_idx_eval, lap_count_eval, action, current_action_eval, episode_start_progress_eval)
                     
                     if not lap_completed_eval:
-                        lap_completed_eval = check_lap_completion(car_x_eval, car_y_eval, car_x_start, car_y_start, 
-                                                                cumulative_distance_eval, current_progress_eval, lap_count_eval)
+                        lap_completed_eval = check_lap_completion(lap_count_eval)
                         if lap_completed_eval:
                             map_laps += 1
                     
                     prev_progress_eval = current_progress_eval
-                    prev_x_eval, prev_y_eval = car_x_eval, car_y_eval
+                    prev_idx_eval = cur_idx_eval
                     episode_reward += reward
                     
                     # Update action tracking AFTER reward calculation (matches training loop)
@@ -1317,26 +1288,22 @@ def main():
         # Reset using random centerline position for better learning diversity
         obs = reset_env_random_centerline(current_env, centerline)
         
-        # Track starting position for relative progress calculation
+        # Track starting waypoint for incremental progress calculation
         car_x_start = obs.get('poses_x', [0.0])[0]
         car_y_start = obs.get('poses_y', [0.0])[0]
         distances_start = np.sqrt((centerline['x_m'] - car_x_start)**2 + (centerline['y_m'] - car_y_start)**2)
-        start_idx = np.argmin(distances_start)  # Remember where we started
+        prev_idx = np.argmin(distances_start)  # Remember where we started (for incremental tracking)
 
         state = get_state(obs, centerline=centerline)  # No last action at start
         done = False
         current_action = None  # Track current action (t)
         prev_action = None     # Track previous action (t-1)
         
-        # Progress tracking variables
-        prev_progress = 0.0  # Start at beginning of track
+        # Progress tracking variables (incremental system)
+        prev_progress = 0.0  # Start at 0% progress (incremental from spawn)
         lap_count = 0  # Track completed laps for continuous progress
         lap_completed = False
         episode_start_progress = 0.0  # Track starting progress for lap validation
-        
-        # Lap completion tracking variables (NEW SYSTEM)
-        prev_x, prev_y = None, None  # Previous position for distance calculation
-        cumulative_distance = 0.0  # Total distance traveled since spawn
         
         print(f"Episode {episode}")
         # Per-episode exploration/policy smoothing state
@@ -1356,17 +1323,17 @@ def main():
                 
                 obs = reset_env_random_centerline(current_env, centerline)
                 
-                # Track new starting position for relative progress calculation
+                # Track new starting waypoint for incremental progress calculation
                 car_x_start = obs.get('poses_x', [0.0])[0]
                 car_y_start = obs.get('poses_y', [0.0])[0]
                 distances_start = np.sqrt((centerline['x_m'] - car_x_start)**2 + (centerline['y_m'] - car_y_start)**2)
-                start_idx = np.argmin(distances_start)
+                prev_idx = np.argmin(distances_start)  # Reset to new spawn waypoint
 
                 # Reset and get new state without last action
                 state = get_state(obs, centerline=centerline)
                 current_action = None  # Reset current action (t)
                 prev_action = None     # Reset previous action (t-1)
-                prev_progress = 0.0  # Reset progress tracking (now relative to new start)
+                prev_progress = 0.0  # Reset progress tracking (incremental from new spawn)
                 lap_count = 0  # Reset lap count for new episode start
                 lap_completed = False
                 episode_start_progress = 0.0  # Reset starting progress for lap validation
@@ -1405,29 +1372,21 @@ def main():
             next_obs, reward, terminated, truncated, info = current_env.step(action_2d)
             done = terminated or truncated
 
-            reward, current_progress, lap_count = compute_reward(next_obs, done, centerline, prev_progress, start_idx, lap_count, action, current_action, episode_start_progress)
-            # Still need position tracking for lap completion
-            car_x = next_obs.get('poses_x', [0.0])[0]
-            car_y = next_obs.get('poses_y', [0.0])[0]
-            if prev_x is not None and prev_y is not None:
-                distance_traveled = np.sqrt((car_x - prev_x)**2 + (car_y - prev_y)**2)
-                cumulative_distance += distance_traveled
+            reward, current_progress, cur_idx, lap_count = compute_reward(next_obs, done, centerline, prev_progress, prev_idx, lap_count, action, current_action, episode_start_progress)
             
-            # Check for lap completion (IMPROVED: position + distance + progress based)
+            # Check for lap completion (simplified: uses lap_count from reward function)
             if not lap_completed:
-                lap_completed = check_lap_completion(car_x, car_y, car_x_start, car_y_start, 
-                                                   cumulative_distance, current_progress, lap_count)
+                lap_completed = check_lap_completion(lap_count)
                 if lap_completed:
-                    print(f"  🏁 LAP COMPLETED at step {episode_steps}! Distance: {cumulative_distance:.1f}m, Progress: {current_progress:.1%}")
+                    print(f"  🏁 LAP COMPLETED at step {episode_steps}! Progress: {current_progress:.1%}")
                 
                 # Debug info every 1000 steps to monitor progress
                 if episode_steps > 0 and episode_steps % 1000 == 0:
-                    distance_from_start = np.sqrt((car_x - car_x_start)**2 + (car_y - car_y_start)**2)
-                    print(f"  📊 Step {episode_steps}: Progress {current_progress:.1%}, Distance {cumulative_distance:.0f}m, From start {distance_from_start:.1f}m")
+                    print(f"  📊 Step {episode_steps}: Progress {current_progress:.1%}")
             
             # Update tracking variables
+            prev_idx = cur_idx
             prev_progress = current_progress
-            prev_x, prev_y = car_x, car_y  # Update position for next iteration
             
             # transitions (FIXED FOR BIAS) - include both current and previous actions + relative heading
             next_state = get_state(next_obs, last_action=action, prev_action=current_action, centerline=centerline)
