@@ -77,8 +77,16 @@ class SAC:
         self.critic_optimizer = torch.optim.Adam(self.critic.parameters(), lr=Config.CRITIC_LR, weight_decay=1e-6)
 
         # Entropy (alpha) automatic tuning
-        self.target_entropy = -float(action_dim)  # heuristic
-        self.log_alpha = torch.zeros(1, requires_grad=True, device=self.device)
+        # Adjusted target entropy for balanced exploration in racing environment
+        # Default: -action_dim = -2.0 (aggressive, low exploration)
+        # Adjusted: -action_dim * 0.5 = -1.0 (balanced exploration/exploitation)
+        self.target_entropy = -float(action_dim) * 0.5  # More exploration than default
+        
+        # ⚠️ CRITICAL FIX: Initialize log_alpha closer to target to speed up convergence
+        # Target entropy = -1.0 requires alpha ≈ 0.10 → log(0.10) ≈ -2.3
+        # Starting from log_alpha = -2.3 instead of 0.0 helps converge faster
+        # (Old value: 0.0 → alpha=1.0, too exploratory. New: -2.3 → alpha=0.10, balanced)
+        self.log_alpha = torch.tensor([-2.3], requires_grad=True, device=self.device)
         self.alpha_optimizer = torch.optim.Adam([self.log_alpha], lr=Config.ALPHA_LR)
 
         self.max_action = max_action

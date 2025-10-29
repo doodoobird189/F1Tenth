@@ -1040,28 +1040,27 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     
     r_heading = 0.02 * np.cos(delta_theta)  # Range: [-0.02, +0.02]
     
-    # === 3. SPEED REWARD (High speed when aligned) ===
-    # Scale: [-0.02, +0.02] to keep ~10% of total reward
+    # === 3. SPEED REWARD (Unconditional speed bonus) ===
+    # Scale: [0, +0.02] to keep ~10% of total reward
+    # Removed cos(delta_theta) multiplication to avoid double-counting alignment (already in heading reward)
     vx = obs['linear_vels_x'][0]
     vx_normalized = vx / Config.MAX_SPEED  # [0, 1]
     vx_normalized = np.clip(vx_normalized, 0.0, 1.0)
     
-    r_speed = 0.02 * vx_normalized * np.cos(delta_theta)  # Range: [-0.02, +0.02]
+    r_speed = 0.02 * vx_normalized  # Range: [0, +0.02] - Pure speed reward, no alignment dependency
     
-    # === 4. SMOOTHNESS PENALTY (Control quality) ===
-    # Scale: [0, -0.05] for stronger smoothness enforcement
+    # === 4. SMOOTHNESS PENALTY (Steering jerk only) ===
+    # Penalize rapid steering changes that cause wall bouncing
+    # Speed changes less critical - removed for simplicity
     if current_action is not None and prev_action is not None:
         delta_steer = current_action[0] - prev_action[0]  # ∆δ
-        delta_speed = current_action[1] - prev_action[1]  # ∆v
         
-        # Normalize by max possible change to keep penalty bounded
-        max_steer_change = 2.0 * 0.8  # Max steering range
-        max_speed_change = Config.MAX_SPEED - 1.0
+        # Normalize by max possible steering change (from -0.8 to +0.8 = range 1.6)
+        max_steer_change = 1.6  # Max steering delta: 0.8 - (-0.8)
+        norm_steer_change = abs(delta_steer) / max_steer_change  # [0, 1]
         
-        norm_steer_change = delta_steer / max_steer_change
-        norm_speed_change = delta_speed / max_speed_change
-        
-        r_smooth = -0.05 * (norm_steer_change**2 + norm_speed_change**2)  # Range: [0, -0.05]
+        # Strong penalty for steering jerk to prevent wall bouncing
+        r_smooth = -0.40 * norm_steer_change  # Range: [0, -0.40]
     else:
         r_smooth = 0.0
     
@@ -1283,7 +1282,9 @@ def main():
             while step < max_steps:
                 # NO NOISE - deterministic policy
                 action = agent.actor(torch.FloatTensor(state).unsqueeze(0).to(agent.device)).cpu().data.numpy().flatten()
-                action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
+                # Clip action components separately (match training loop)
+                action[0] = np.clip(action[0], -0.8, 0.8)   # Steering
+                action[1] = np.clip(action[1], 1.0, Config.MAX_SPEED)   # Speed
                 
                 control_inputs = np.array([[action[0], action[1]]])
                 next_obs, _, done, truncated, _ = eval_env.step(control_inputs)

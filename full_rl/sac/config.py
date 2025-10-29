@@ -46,7 +46,7 @@ class Config:
 
     # Learning rates (SAC-optimized)
     ACTOR_LR = 1e-4      # Match TD3 for consistency, SAC can handle this well
-    CRITIC_LR = 2e-4     # Match TD3 critic learning rate
+    CRITIC_LR = 1e-4     # REDUCED from 2e-4 → Stabilize learning, reduce variance (CV=0.80)
     ALPHA_LR = 3e-4      # Temperature parameter learning rate (SAC-specific)
 
     # SAC exploration (match TD3 where applicable)

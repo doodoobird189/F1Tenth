@@ -1014,28 +1014,27 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     
     r_heading = 0.02 * np.cos(delta_theta)  # Range: [-0.02, +0.02]
     
-    # === 3. SPEED REWARD (High speed when aligned) ===
-    # Scale: [-0.02, +0.02] to keep ~10% of total reward
+    # === 3. SPEED REWARD (Unconditional speed bonus) ===
+    # Scale: [0, +0.02] to keep ~10% of total reward
+    # Removed cos(delta_theta) multiplication to avoid double-counting alignment (already in heading reward)
     vx = obs['linear_vels_x'][0]
     vx_normalized = vx / Config.MAX_SPEED  # [0, 1]
     vx_normalized = np.clip(vx_normalized, 0.0, 1.0)
     
-    r_speed = 0.02 * vx_normalized * np.cos(delta_theta)  # Range: [-0.02, +0.02]
+    r_speed = 0.02 * vx_normalized  # Range: [0, +0.02] - Pure speed reward, no alignment dependency
     
-    # === 4. SMOOTHNESS PENALTY (Control quality) ===
-    # Scale: [0, -0.05] for stronger smoothness enforcement
+    # === 4. SMOOTHNESS PENALTY (Steering jerk only) ===
+    # Penalize rapid steering changes that cause wall bouncing
+    # Speed changes less critical - removed for simplicity
     if current_action is not None and prev_action is not None:
         delta_steer = current_action[0] - prev_action[0]  # ∆δ
-        delta_speed = current_action[1] - prev_action[1]  # ∆v
         
-        # Normalize by max possible change to keep penalty bounded
-        max_steer_change = 2.0 * 0.8  # Max steering range
-        max_speed_change = Config.MAX_SPEED - 1.0
+        # Normalize by max possible steering change (from -0.8 to +0.8 = range 1.6)
+        max_steer_change = 1.6  # Max steering delta: 0.8 - (-0.8)
+        norm_steer_change = abs(delta_steer) / max_steer_change  # [0, 1]
         
-        norm_steer_change = delta_steer / max_steer_change
-        norm_speed_change = delta_speed / max_speed_change
-        
-        r_smooth = -0.05 * (norm_steer_change**2 + norm_speed_change**2)  # Range: [0, -0.05]
+        # Strong penalty for steering jerk to prevent wall bouncing
+        r_smooth = -0.40 * norm_steer_change  # Range: [0, -0.40]
     else:
         r_smooth = 0.0
     
@@ -1164,6 +1163,20 @@ def main():
     # Initialize agent with prioritized replay
     agent = SAC(state_dim, action_dim, max_action, training_device=device, use_prioritized=False)
     
+    # 🔧 HOT FIX: Reset log_alpha if it's stuck at old target value
+    # This handles the case where training started with target_entropy=-2.0 (alpha converged to 0.004)
+    # but we've now changed to target_entropy=-1.0 (needs alpha≈0.10)
+    current_alpha = agent.log_alpha.exp().item()
+    if current_alpha < 0.02:  # If alpha is too low (stuck at old target)
+        print(f"\n🔧 HOT FIX: Detected low alpha ({current_alpha:.4f}), resetting for new target entropy")
+        print(f"   Old target: -2.0 → alpha≈0.004 (too greedy)")
+        print(f"   New target: -1.0 → alpha≈0.10 (balanced)")
+        # Reset log_alpha to value that gives alpha≈0.10: log(0.10) = -2.3
+        agent.log_alpha.data = torch.tensor([-2.3], device=agent.device)
+        # Reset optimizer state to avoid momentum from old convergence
+        agent.alpha_optimizer = torch.optim.Adam([agent.log_alpha], lr=Config.ALPHA_LR)
+        print(f"   ✅ Alpha reset to {agent.log_alpha.exp().item():.4f} (will fine-tune to target)")
+    
     # Initialize the replay buffer after agent creation
     agent.init_replay_buffer(state_dim, action_dim)
     
@@ -1208,8 +1221,14 @@ def main():
         agent.actor_optimizer.load_state_dict(checkpoint['actor_optimizer_state_dict'])
         agent.critic_optimizer.load_state_dict(checkpoint['critic_optimizer_state_dict'])
         agent.alpha_optimizer.load_state_dict(checkpoint['alpha_optimizer_state_dict'])
-        agent.log_alpha = checkpoint['log_alpha']
+        
+        # ⚠️ CRITICAL: Do NOT restore log_alpha when target_entropy has changed!
+        # Let automatic entropy tuning adjust alpha to the new target (-1.0 instead of -2.0)
+        # Old checkpoint has log_alpha ≈ -5.5 (alpha=0.004), but new target needs alpha ≈ 0.10
+        # agent.log_alpha = checkpoint['log_alpha']  # DISABLED - use fresh log_alpha
         print(f"📂 Checkpoint loaded: {filepath} (reward: {checkpoint['reward']:.1f})")
+        print(f"⚠️  Alpha reset to initial value (log_alpha={agent.log_alpha.item():.3f}) for new target entropy")
+        
         return checkpoint['episode'], checkpoint['reward'], checkpoint.get('total_steps', 0)
     
     def evaluate_policy(agent, laps_per_item=2):
@@ -1247,6 +1266,10 @@ def main():
             current_action_eval = None
             prev_action_eval = None
             
+            # Initialize position tracking for distance-based progress (CRITICAL for lap detection!)
+            prev_x_eval = car_x_start
+            prev_y_eval = car_y_start
+            
             # Run until N laps completed OR crash OR timeout
             target_laps = laps_per_item
             max_steps = 15000  # Safety timeout (should complete 2 laps well before this)
@@ -1255,13 +1278,23 @@ def main():
             while step < max_steps:
                 # Deterministic policy evaluation for SAC
                 action = agent.select_action(state, evaluate=True)
-                action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
+                # Clip action components separately (match training loop)
+                action[0] = np.clip(action[0], -0.8, 0.8)   # Steering
+                action[1] = np.clip(action[1], 1.0, Config.MAX_SPEED)   # Speed
                 
                 control_inputs = np.array([[action[0], action[1]]])
                 next_obs, _, done, truncated, _ = eval_env.step(control_inputs)
                 next_state = get_state(next_obs, last_action=action, prev_action=current_action_eval, centerline=eval_centerline)
 
-                reward, current_progress_eval, cur_idx_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, prev_idx_eval, lap_count_eval, action, current_action_eval, episode_start_progress_eval)
+                # Pass prev_x_eval and prev_y_eval for distance-based lap detection (CRITICAL!)
+                reward, current_progress_eval, cur_idx_eval, lap_count_eval = compute_reward(
+                    next_obs, done or truncated, eval_centerline, prev_progress_eval, prev_idx_eval, 
+                    lap_count_eval, action, current_action_eval, episode_start_progress_eval, 
+                    prev_x_eval, prev_y_eval)
+                
+                # Update position tracking for next step
+                prev_x_eval = next_obs.get('poses_x', [0.0])[0]
+                prev_y_eval = next_obs.get('poses_y', [0.0])[0]
                 
                 prev_progress_eval = current_progress_eval
                 prev_idx_eval = cur_idx_eval
