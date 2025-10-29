@@ -46,10 +46,10 @@ class Config:
 
     # Discounting / target network
     GAMMA = 0.99
-    TAU = 0.005           # soft update, conservative for stability (matches SAC)
+    TAU = 0.015           # soft update, conservative for stability (matches SAC)
 
     # Learning rates
-    ACTOR_LR = 1e-4      # matched to SAC for fair comparison
+    ACTOR_LR = 7e-5      # matched to SAC for fair comparison
     CRITIC_LR = 2e-4     # moderate critic LR for stable Q-value learning
     
     # History: tau 0.01→0.015→0.005, criticlr 7e-4→3e-4→2e-4, actorlr 1e-4→5e-5→7e-5→1e-4
