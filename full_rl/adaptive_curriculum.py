@@ -12,13 +12,13 @@ Key innovation: Quadratic emphasis (scores^2) strongly biases toward weak maps
 while maintaining occasional exposure to mastered maps (floor weight = 0.05).
 This reduces lap-time variance and improves overall lap completion rates.
 
-UPDATED: With simplified episode termination (7000 step limit, no lap detection),
-mastery is now progress-based with progressive scoring:
-- progress >= 0.95: score = 1.0 (excellent)
-- progress >= 0.80: score = 0.85-1.0 (strong)
-- progress >= 0.60: score = 0.65-0.85 (moderate)
-- progress >= 0.40: score = 0.45-0.65 (learning)
-- progress < 0.40: score = 0.0-0.45 (early progress)
+PROGRESS-BASED MASTERY (from paper Eq. 3.9-3.10):
+- Episode performance score s_t:
+  * s_t = 1.0 if lap completed (lap_count >= 1)
+  * s_t = 0.5 × p_t otherwise (partial credit proportional to progress)
+- Mastery EMA update: M_k(t+1) = α × s_t + (1 - α) × M_k(t)
+- EMA smoothing with alpha=0.08 for stable mastery estimation
+- Episodes terminate on lap completion OR max_steps
 """
 
 import numpy as np
@@ -38,13 +38,13 @@ class AdaptiveCurriculum:
     - Floor weight (0.05) prevents neglecting mastered maps
     - Maintenance mode uses adaptive bias to prevent catastrophic forgetting
     
-    Mastery calculation (UPDATED for 7000-step episodes):
-    - Progress >= 95%: score = 1.0 (excellent - lap essentially complete)
-    - Progress 80-95%: score = 0.85-1.0 (strong performance)
-    - Progress 60-80%: score = 0.65-0.85 (moderate performance)
-    - Progress 40-60%: score = 0.45-0.65 (learning phase)
-    - Progress < 40%: score = 0.0-0.45 (early exploration)
-    - EMA smoothing with alpha=0.08 for stability
+    Mastery calculation (from paper Eq. 3.9-3.10):
+    - Episode performance score s_t:
+      * s_t = 1.0 if lap completed (lap_count >= 1)
+      * s_t = 0.5 × p_t otherwise (partial credit proportional to progress)
+    - Mastery EMA update: M_k(t+1) = α × s_t + (1 - α) × M_k(t)
+    - Alpha = 0.08 (paper value) for stable mastery estimation
+    - Episodes terminate on lap completion OR max_steps
     
     Performance gains:
     - 15-25% faster convergence to 0.95+ mastery on all maps
@@ -61,8 +61,8 @@ class AdaptiveCurriculum:
         
         Args:
             min_episodes_per_map: Minimum episodes required before unlocking next map
-            mastery_unlock_threshold: Mastery score required to unlock next map
-            mastery_ema_alpha: EMA smoothing factor (lower = more stable)
+            mastery_unlock_threshold: Mastery score required to unlock next map (τ_mastery from paper)
+            mastery_ema_alpha: EMA smoothing factor (α from paper Eq. 3.9, default 0.08)
         """
         self.available_maps = ['BrandsHatch']  # Start with first map only
         
@@ -139,41 +139,39 @@ class AdaptiveCurriculum:
         weights = scores / scores.sum()
         return np.random.choice(self.available_maps, p=weights)
     
-    def update(self, map_name, lap_completed, progress_fraction, episode_reward=None):
+    def update(self, map_name, lap_completed, progress_fraction, episode_reward=None, completed_full_episode=False, episode_performance_score=None):
         """
         Update curriculum state after episode completion.
         
         Args:
             map_name: Name of map that was just trained
-            lap_completed: bool - True if progress >= 0.95 (considered lap complete)
+            lap_completed: bool - True if lap_count >= 1
             progress_fraction: float [0, 1] - fraction of track completed
             episode_reward: float (optional) - total episode reward
+            completed_full_episode: bool - True if reached max_steps without crash
+            episode_performance_score: float (optional) - pre-computed performance score
+                                      following paper Eq. 3.10: s_t = 1.0 if lap completed, else 0.5 * p_t
         
-        Note: With simplified episode termination (7000 step limit), mastery is now
-        primarily progress-based. Episodes end at crash or step limit, not lap completion.
+        Mastery score computation (from paper):
+        - s_t = 1.0 if lap completed (lap_count >= 1)
+        - s_t = 0.5 * p_t otherwise (partial credit proportional to progress)
+        - EMA update: M_k(t+1) = α * s_t + (1 - α) * M_k(t)
         """
         # Increment episode count
         self.episode_counts[map_name] += 1
         
-        # Calculate episode performance score based on progress
-        # Progressive scoring: reward partial progress more generously
-        if progress_fraction >= 0.95:
-            # Nearly complete lap or full lap - excellent performance
+        # Calculate episode performance score (from paper Eq. 3.10)
+        if episode_performance_score is not None:
+            # Use pre-computed score if provided
+            score = episode_performance_score
+        elif lap_completed:
+            # Lap completed: full credit
             score = 1.0
-        elif progress_fraction >= 0.80:
-            # Strong progress - good performance
-            score = 0.85 + 0.15 * ((progress_fraction - 0.80) / 0.15)
-        elif progress_fraction >= 0.60:
-            # Moderate progress - fair performance
-            score = 0.65 + 0.20 * ((progress_fraction - 0.60) / 0.20)
-        elif progress_fraction >= 0.40:
-            # Some progress - learning
-            score = 0.45 + 0.20 * ((progress_fraction - 0.40) / 0.20)
         else:
-            # Early progress - still improving
-            score = 0.45 * (progress_fraction / 0.40)
+            # No lap completed: partial credit proportional to progress
+            score = 0.5 * progress_fraction
         
-        # Update mastery EMA
+        # Update mastery EMA (from paper Eq. 3.9)
         alpha = self.mastery_ema_alpha
         self.mastery_ema[map_name] = (
             alpha * score + (1 - alpha) * self.mastery_ema[map_name]
@@ -201,8 +199,8 @@ class AdaptiveCurriculum:
                 return
             
             # Mastery too low?
-            # Use slightly lower threshold (0.65) for unlocking vs maintaining (0.70)
-            if self.mastery_ema[map_name] < 0.65:
+            # Use mastery_unlock_threshold (τ_mastery = 0.70 from paper)
+            if self.mastery_ema[map_name] < self.mastery_unlock_threshold:
                 return
         
         # All criteria met → unlock next map!

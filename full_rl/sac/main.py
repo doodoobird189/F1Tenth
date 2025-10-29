@@ -819,44 +819,45 @@ def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap
 def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_count=0,
                            current_action=None, prev_action=None, episode_start_progress=0.0):
     """
-    🎓 RESEARCH-GRADE REWARD - Progress-Dominant Multi-Component Reward (INCREMENTAL TRACKING)
+    🎓 BALANCED MULTI-COMPONENT REWARD - F1TENTH Racing (Paper Formulation)
     
-    Based on F1TENTH/autonomous racing literature:
-    - B.D. Evans et al. "Deep RL for High-Speed Autonomous Racing" (2020)
+    ✨ NORMALIZED & PROPERLY SCALED ✨
+    
+    Based on F1TENTH/autonomous racing literature with proper component balancing:
+    - Evans et al. "Deep RL for High-Speed Autonomous Racing" (2020)
     - Wymann et al. "TORCS: The Open Racing Car Simulator" (2000)
-    - Kiumarsi et al. "RL with Reward Shaping for Autonomous Racing" (2021)
     
-    Components (Normalized to [0,1], then scaled):
-    ✅ r_progress (×100):           Arc-length progress per timestep [DOMINANT - 80-90%]
-    ✅ r_heading (×0.05):           Heading alignment with track tangent [5-10%]
-    ✅ r_speed (×0.05):             Speed reward modulated by heading [5-10%]
-    ✅ r_smoothness (×0.02):        Control smoothness penalty [<5%]
-    ✅ r_crash (−1.0):              Collision penalty [OVERRIDES ALL]
+    Components (Properly Normalized & Balanced):
+    ✅ r_progress:     0.0 → +0.30  (70-80% of reward) - Drive forward
+    ✅ r_heading:     -0.05 → +0.05 (~10%) - Track alignment
+    ✅ r_speed:       -0.05 → +0.05 (~10%) - High speed when aligned
+    ✅ r_smoothness:  -0.02 → 0.00  (2-5%) - Penalize oscillation
+    ✅ r_crash:       -1.0          (Terminal) - Collision penalty
+    
+    Target Reward Distribution (per timestep):
+    • Good racing:      +0.30 to +0.40 (progress-dominated, smooth)
+    • Moderate racing:  +0.15 to +0.25 (slower or misaligned)
+    • Poor racing:      +0.05 to +0.10 (very slow or oscillating)
+    • Crash:            -1.0
     
     Key Design Principles:
-    • Progress-dominant: ×100 weight ensures forward motion is primary objective (80-90% of reward)
-    • Dense rewards: All components provide signal at every timestep
-    • Incremental tracking: Progress based on waypoint advancement, not absolute position
-    • Multi-objective: Balances speed, stability, heading (NO centerline, NO LiDAR)
-    • Curriculum-ready: Works across multiple maps with different difficulty levels
+    • Progress NORMALIZED by track length (prevents domination)
+    • All components in comparable magnitude ranges
+    • Stable gradients for policy learning
+    • Incremental tracking: Spawn-independent progress
+    • Robust lap detection: 95% threshold prevents false positives
+    • Clipped to [-1.0, +1.0] for training stability
     
-    Weight Rationale (following research best practices):
-    • Progress (×100): DOMINANT (80-90%) - discrete: 0 to ~0.4 per step
-    • Heading (×0.05): Secondary (5-10%) - range: -0.05 to +0.05
-    • Speed (×0.05): Tertiary (5-10%) - range: -0.05 to +0.05
-    • Smoothness (×0.02): Minimal (<5%) - range: 0.0 to -0.04
-    
-    Typical reward ranges:
-    • Good racing: +0.2 to +0.5 per step (progress-dominated)
-    • Crash: -1.0
+    Incremental Progress Tracking:
+    1. forward_diff > 0: Normal forward movement
+    2. forward_diff < 0 + backward_jump > 50%: Potential lap completion
+       → Verify with 95% progress threshold
+    3. Otherwise: Ignore (backward motion or spawn near finish)
     """
     
-    # === CRASH PENALTY (Speed-scaled) ===
+    # === CRASH PENALTY ===
     if done:
-        
-        # Base crash penalty (reduced for faster learning)
         crash_penalty = -1.0
-        
         return crash_penalty, prev_progress, prev_idx, lap_count
     
     # === 1. PROGRESS REWARD (Incremental waypoint tracking) ===
@@ -866,93 +867,107 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # Find closest waypoint
     distances = np.sqrt((centerline['x_m'] - car_x)**2 + (centerline['y_m'] - car_y)**2)
     cur_idx = np.argmin(distances)
-    centerline_len = len(centerline)
+    num_waypoints = len(centerline)
     
-    # Incremental progress tracking (only count forward movement)
+    # ═══════════════════════════════════════════════════════════════════════
+    # 🏁 INCREMENTAL PROGRESS TRACKING (Robust Implementation)
+    # ═══════════════════════════════════════════════════════════════════════
     forward_diff = cur_idx - prev_idx
-    progress_delta = 0.0
+    progress_delta = 0.0  # Raw waypoint count (not normalized fraction)
+    progress_delta_normalized = 0.0  # For lap completion tracking only
     new_lap_count = lap_count
     
     if forward_diff > 0:
-        # Normal forward movement
-        progress_delta = forward_diff / centerline_len
+        # ✅ Case 1: Normal forward movement
+        progress_delta = forward_diff  # Raw waypoint count for reward
+        progress_delta_normalized = forward_diff / num_waypoints  # For lap tracking
+        
     elif forward_diff < 0:
-        # Check for lap completion (wraparound at finish line)
+        # ⚠️ Case 2: Negative jump - check if lap completion or backward motion
         backward_jump = prev_idx - cur_idx
-        if backward_jump > centerline_len * 0.5:
-            # Large negative jump = crossed finish line
-            # FIXED: Check if we've driven at least 95% of a lap since last lap completion
-            # This handles: spawns near finish, multiple crossings, and multi-lap scenarios
+        
+        if backward_jump > num_waypoints * 0.5:
+            # 🔄 Large backward jump detected - potential finish line crossing
+            # Check if we've completed at least 95% of a lap since last lap increment
             required_progress = lap_count + 0.95
             
             if prev_progress >= required_progress:
-                # Legitimate lap completion
+                # ✅ Legitimate lap completion!
                 new_lap_count += 1
-                # Calculate progress delta across finish line
-                progress_delta = (centerline_len - prev_idx + cur_idx) / centerline_len
-        # else: small backward movement, no progress gained
+                # Calculate progress delta
+                waypoints_crossed = num_waypoints - prev_idx + cur_idx
+                progress_delta = waypoints_crossed  # Raw count for reward
+                progress_delta_normalized = waypoints_crossed / num_waypoints  # For lap tracking
+            # else:
+                # ❌ False positive: spawned near finish or insufficient progress
+                # → progress_delta remains 0.0
+        
+        # else:
+            # 🔙 Small backward movement → ignored (progress_delta = 0.0)
     
-    # Update cumulative progress
-    current_progress = prev_progress + progress_delta
+    # else:
+        # ⏸️ forward_diff == 0: No movement (progress_delta = 0.0)
     
-    # Progress reward: DOMINANT signal (×100 ensures forward motion is primary objective)
-    # With discrete waypoint tracking: 0 waypoints = 0 reward, 1 waypoint = ~0.2, 2 waypoints = ~0.4
-    # Typical per step: 0-0.4 depending on speed
-    r_progress = progress_delta * 100.0
+    # Update cumulative progress (for lap completion tracking)
+    current_progress = prev_progress + progress_delta_normalized
     
-    # === 2. HEADING ALIGNMENT (Track tangent alignment) ===
+    # === BALANCED REWARD FORMULATION (Normalized Components) ===
+    # Goal: Progress ~70-80%, Heading/Speed ~20%, Smoothness ~2-5%
+    
+    # === 1. PROGRESS REWARD (Normalized by track length) ===
+    # Scale: progress_delta (raw waypoints) * multiplier → target 70-80%
+    # Target: Dominant component at 70-80% of total reward
+    r_prog = progress_delta * (400.0 / num_waypoints)
+    # Typical: 0.1 waypoints × (400/500) = 0.08 per step
+    # Fast: 0.15 waypoints × (400/500) = 0.12 per step
+    
+    # === 2. HEADING REWARD (Alignment with track) ===
+    # Scale: [-0.02, +0.02] to keep ~10% of total reward
     car_theta = obs.get('poses_theta', [0.0])[0]
     
     # Lookahead for track tangent (5-7 waypoints ≈ 2-3m ahead)
     lookahead_points = 5
-    next_idx = (cur_idx + lookahead_points) % centerline_len
+    next_idx = (cur_idx + lookahead_points) % num_waypoints
     dx = centerline.iloc[next_idx]['x_m'] - centerline.iloc[cur_idx]['x_m']
     dy = centerline.iloc[next_idx]['y_m'] - centerline.iloc[cur_idx]['y_m']
     centerline_theta = np.arctan2(dy, dx)
     
-    # Heading error (wrapped to [-π, π])
+    # Heading error ∆θ (wrapped to [-π, π])
     delta_theta = car_theta - centerline_theta
     delta_theta = np.arctan2(np.sin(delta_theta), np.cos(delta_theta))
     
-    # Cosine reward: +1.0 when aligned, 0.0 perpendicular, -1.0 backwards
-    heading_alignment = np.cos(delta_theta)
-    r_heading = 0.05 * heading_alignment  # Range: -0.05 to +0.05 (secondary component)
+    r_heading = 0.02 * np.cos(delta_theta)  # Range: [-0.02, +0.02]
     
-    # === 3. SPEED REWARD (Velocity × Heading Alignment) ===
-    # Encourages high speed when aligned with track
+    # === 3. SPEED REWARD (High speed when aligned) ===
+    # Scale: [-0.02, +0.02] to keep ~10% of total reward
     vx = obs['linear_vels_x'][0]
-    vx_normalized = vx / Config.MAX_SPEED  # Normalize to [0, 1]
+    vx_normalized = vx / Config.MAX_SPEED  # [0, 1]
     vx_normalized = np.clip(vx_normalized, 0.0, 1.0)
     
-    # Speed reward modulated by heading: Only reward fast when driving straight
-    r_speed = 0.05 * vx_normalized * np.cos(delta_theta)  # Range: -0.05 to +0.05 (tertiary component)
+    r_speed = 0.02 * vx_normalized * np.cos(delta_theta)  # Range: [-0.02, +0.02]
     
     # === 4. SMOOTHNESS PENALTY (Control quality) ===
-    # Quadratic penalties for both steering jerk and speed changes
+    # Scale: [0, -0.05] for stronger smoothness enforcement
     if current_action is not None and prev_action is not None:
-        delta_steer = current_action[0] - prev_action[0]
-        delta_speed = current_action[1] - prev_action[1]
+        delta_steer = current_action[0] - prev_action[0]  # ∆δ
+        delta_speed = current_action[1] - prev_action[1]  # ∆v
         
-        # Normalize by max possible changes
-        # Steering bounds: [-0.8, 0.8], Speed bounds: [1.0, MAX_SPEED]
-        max_steer_change = 2.0 * 0.8  # Max = 1.6 (from -0.8 to +0.8)
-        max_speed_change = Config.MAX_SPEED - 1.0  # Max = 6.0 (from 1.0 to 7.0)
+        # Normalize by max possible change to keep penalty bounded
+        max_steer_change = 2.0 * 0.8  # Max steering range
+        max_speed_change = Config.MAX_SPEED - 1.0
         
-        # Normalized quadratic penalty
-        normalized_steer_jerk = (delta_steer / max_steer_change) ** 2
-        normalized_speed_jerk = (delta_speed / max_speed_change) ** 2
+        norm_steer_change = delta_steer / max_steer_change
+        norm_speed_change = delta_speed / max_speed_change
         
-        # Combined jerk penalty: minimal influence
-        jerk_penalty = normalized_steer_jerk + normalized_speed_jerk
-        r_smoothness = -0.02 * jerk_penalty  # Range: 0.0 to -0.04 (minimal penalty)
+        r_smooth = -0.05 * (norm_steer_change**2 + norm_speed_change**2)  # Range: [0, -0.05]
     else:
-        r_smoothness = 0.0
+        r_smooth = 0.0
     
     # === TOTAL REWARD ===
-    reward = r_progress + r_heading + r_speed + r_smoothness
+    reward = r_prog + r_heading + r_speed + r_smooth
     
-    # Clip to prevent extreme values (safety bound)
-    #reward = float(np.clip(reward, -10.0, 3.0))
+    # Clip to stable training range [-1.0, +1.0]
+    reward = float(np.clip(reward, -1.0, 1.0))
     
     return reward, current_progress, cur_idx, new_lap_count
 
@@ -1121,13 +1136,13 @@ def main():
         print(f"📂 Checkpoint loaded: {filepath} (reward: {checkpoint['reward']:.1f})")
         return checkpoint['episode'], checkpoint['reward'], checkpoint.get('total_steps', 0)
     
-    def evaluate_policy(agent, episodes_per_map=2):
-        """Deterministic evaluation on ALL maps without exploration noise"""
+    def evaluate_policy(agent, laps_per_item=2):
+        """Deterministic evaluation on ALL maps - complete N laps per item"""
         all_maps = ['BrandsHatch', 'Spielberg', 'Nuerburgring']  # Match training curriculum
         
         total_reward_all_maps = 0
         total_laps_completed = 0
-        total_episodes = 0
+        total_items = 0
         map_results = {}
         
         for map_name in all_maps:
@@ -1137,76 +1152,91 @@ def main():
             
             map_reward = 0
             map_laps = 0
+            map_crashes = 0
             
-            for _ in range(episodes_per_map):
-                obs = reset_env_start_centerline(eval_env, eval_centerline)
-                state = get_state(obs, centerline=eval_centerline)
-                episode_reward = 0
+            # Start car at beginning of centerline
+            obs = reset_env_start_centerline(eval_env, eval_centerline)
+            state = get_state(obs, centerline=eval_centerline)
+            episode_reward = 0
+            
+            # Track starting waypoint for incremental progress (for reward calculation only)
+            car_x_start = obs.get('poses_x', [0.0])[0]
+            car_y_start = obs.get('poses_y', [0.0])[0]
+            distances_start = np.sqrt((eval_centerline['x_m'] - car_x_start)**2 + (eval_centerline['y_m'] - car_y_start)**2)
+            prev_idx_eval = np.argmin(distances_start)
+            
+            prev_progress_eval = 0.0
+            lap_count_eval = 0
+            episode_start_progress_eval = 0.0
+            current_action_eval = None
+            prev_action_eval = None
+            
+            # Run until N laps completed OR crash OR timeout
+            target_laps = laps_per_item
+            max_steps = 15000  # Safety timeout (should complete 2 laps well before this)
+            step = 0
+            
+            while step < max_steps:
+                # Deterministic policy evaluation for SAC
+                action = agent.select_action(state, evaluate=True)
+                action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
                 
-                # Track starting waypoint for incremental progress
-                car_x_start = obs.get('poses_x', [0.0])[0]
-                car_y_start = obs.get('poses_y', [0.0])[0]
-                distances_start = np.sqrt((eval_centerline['x_m'] - car_x_start)**2 + (eval_centerline['y_m'] - car_y_start)**2)
-                prev_idx_eval = np.argmin(distances_start)
-                
-                prev_progress_eval = 0.0
-                lap_count_eval = 0
-                episode_start_progress_eval = 0.0
-                current_action_eval = None
-                prev_action_eval = None
-                
-                for step in range(7000):  # Match training step limit
-                    # Deterministic policy evaluation for SAC
-                    action = agent.select_action(state, evaluate=True)
-                    action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
-                    
-                    control_inputs = np.array([[action[0], action[1]]])
-                    next_obs, _, done, truncated, _ = eval_env.step(control_inputs)
-                    next_state = get_state(next_obs, last_action=action, prev_action=current_action_eval, centerline=eval_centerline)
+                control_inputs = np.array([[action[0], action[1]]])
+                next_obs, _, done, truncated, _ = eval_env.step(control_inputs)
+                next_state = get_state(next_obs, last_action=action, prev_action=current_action_eval, centerline=eval_centerline)
 
-                    reward, current_progress_eval, cur_idx_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, prev_idx_eval, lap_count_eval, action, current_action_eval, episode_start_progress_eval)
+                reward, current_progress_eval, cur_idx_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, prev_idx_eval, lap_count_eval, action, current_action_eval, episode_start_progress_eval)
+                
+                prev_progress_eval = current_progress_eval
+                prev_idx_eval = cur_idx_eval
+                episode_reward += reward
+                
+                # Update action tracking AFTER reward calculation (matches training loop)
+                prev_action_eval = current_action_eval
+                current_action_eval = action
+                
+                # Check F1Tenth environment's lap count (ego agent is index 0)
+                env_lap_count = next_obs.get('lap_counts', [0])[0]
+                
+                # Terminate if crashed
+                if done or truncated:
+                    map_crashes += 1
+                    break
+                
+                # Terminate if completed target laps
+                if env_lap_count >= target_laps:
+                    map_laps = target_laps
+                    break
                     
-                    # Count laps based on progress
-                    if prev_progress_eval < 0.95 and current_progress_eval >= 0.95:
-                        map_laps += 1
-                    
-                    prev_progress_eval = current_progress_eval
-                    prev_idx_eval = cur_idx_eval
-                    episode_reward += reward
-                    
-                    # Update action tracking AFTER reward calculation (matches training loop)
-                    prev_action_eval = current_action_eval
-                    current_action_eval = action
-                    
-                    if done or truncated:
-                        break
-                        
-                    obs = next_obs
-                    state = next_state
-                    
-                map_reward += episode_reward
+                obs = next_obs
+                state = next_state
+                step += 1
+            
+            map_reward += episode_reward
             
             eval_env.close()
             
             # Store per-map results
-            avg_map_reward = map_reward / episodes_per_map
             map_results[map_name] = {
-                'reward': avg_map_reward,
-                'laps': map_laps,
-                'episodes': episodes_per_map
+                'reward': map_reward,
+                'laps_completed': map_laps,
+                'target_laps': target_laps,
+                'crashes': map_crashes,
+                'success': map_laps >= target_laps
             }
             
             total_reward_all_maps += map_reward
             total_laps_completed += map_laps
-            total_episodes += episodes_per_map
+            total_items += 1
         
-        avg_reward = total_reward_all_maps / total_episodes
+        avg_reward = total_reward_all_maps / total_items
         
         # Print detailed results
-        print(f"  📊 Evaluation Results (ALL MAPS):")
+        print(f"  📊 Evaluation Results ({laps_per_item} laps per map):")
         for map_name, results in map_results.items():
-            print(f"    {map_name}: {results['reward']:.1f} reward, {results['laps']}/{results['episodes']} laps")
-        print(f"  📊 Overall: {avg_reward:.1f} avg reward, {total_laps_completed}/{total_episodes} total laps")
+            status = "✓" if results['success'] else "✗"
+            print(f"    {status} {map_name}: {results['reward']:.1f} reward, {results['laps_completed']}/{results['target_laps']} laps")
+        print(f"  📊 Overall: {avg_reward:.1f} avg reward, {total_laps_completed}/{len(all_maps)*laps_per_item} total laps")
         
         return avg_reward
     
@@ -1375,11 +1405,20 @@ def main():
             next_obs, reward, terminated, truncated, info = current_env.step(action_2d)
             done = terminated or truncated
 
-            reward, current_progress, cur_idx, lap_count = compute_reward(next_obs, done, centerline, prev_progress, prev_idx, lap_count, action, current_action, episode_start_progress)
+            reward, current_progress, cur_idx, new_lap_count = compute_reward(next_obs, done, centerline, prev_progress, prev_idx, lap_count, action, current_action, episode_start_progress)
+            
+            # 🏁 LAP COMPLETION TERMINATION: End episode when lap is completed
+            lap_completed_this_step = (new_lap_count > lap_count)
+            if lap_completed_this_step:
+                done = True  # Terminate episode on lap completion
+                print(f"  🎉 LAP {new_lap_count} COMPLETED at step {episode_steps}! Progress: {current_progress:.2f}")
+            
+            # Update lap count
+            lap_count = new_lap_count
             
             # Debug info every 1000 steps to monitor progress
             if episode_steps > 0 and episode_steps % 1000 == 0:
-                print(f"  📊 Step {episode_steps}: Progress {current_progress:.1%}")
+                print(f"  📊 Step {episode_steps}: Progress {current_progress:.1%}, Laps: {lap_count}")
             
             # Update tracking variables
             prev_idx = cur_idx
@@ -1423,16 +1462,28 @@ def main():
         # Update adaptive curriculum (only after exploration warmup)
         if total_steps >= Config.START_TIMESTEPS:
             # Calculate progress fraction for mastery tracking
-            progress_fraction = prev_progress - int(prev_progress)  # Get fractional part (0.0-1.0)
+            # Extract fractional part (0.0-1.0) representing progress within current lap
+            progress_fraction = prev_progress - int(prev_progress)
             
-            # Consider lap completed if progress >= 95%
-            lap_completed_for_curriculum = (prev_progress >= 0.95)
+            # Mastery score computation (from paper Eq. 3.10):
+            # s_t = 1.0 if lap completed, else 0.5 * p_t
+            # where p_t is fraction of track completed
+            lap_completed_this_episode = (lap_count >= 1)
+            if lap_completed_this_episode:
+                episode_performance_score = 1.0  # Full credit for lap completion
+            else:
+                episode_performance_score = 0.5 * progress_fraction  # Partial credit proportional to progress
+            
+            # Check if completed full 7000 steps without crashing
+            completed_full_episode = (episode_steps >= max_steps)
             
             curriculum.update(
                 map_name=current_map,
-                lap_completed=lap_completed_for_curriculum,
+                lap_completed=lap_completed_this_episode,
                 progress_fraction=progress_fraction,
-                episode_reward=episode_reward
+                episode_reward=episode_reward,
+                completed_full_episode=completed_full_episode,
+                episode_performance_score=episode_performance_score  # NEW: Pass performance score
             )
         
         # TensorBoard logging
@@ -1448,9 +1499,11 @@ def main():
         if total_steps >= Config.START_TIMESTEPS:
             writer.add_scalar('Training/Map', hash(current_map) % 100, episode)  # Simple map encoding
             writer.add_scalar('Training/Progress', prev_progress, episode)
-            lap_completed_for_logging = (prev_progress >= 0.95)
+            writer.add_scalar('Training/Lap_Count', lap_count, episode)  # Log actual lap count
+            lap_completed_for_logging = (lap_count >= 1)
             writer.add_scalar('Training/Lap_Completed', 1.0 if lap_completed_for_logging else 0.0, episode)
             writer.add_scalar('Training/Success_Rate_vs_Steps', 1.0 if lap_completed_for_logging else 0.0, total_steps)
+            writer.add_scalar('Training/Performance_Score', episode_performance_score, episode)  # NEW: Log performance score
             # Log curriculum metrics
             writer.add_scalar('Curriculum/Mastery_' + current_map, curriculum.mastery_ema[current_map], episode)
             writer.add_scalar('Curriculum/Episodes_' + current_map, curriculum.episode_counts[current_map], episode)
