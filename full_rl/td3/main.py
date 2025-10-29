@@ -843,7 +843,7 @@ def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap
 
 
 def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap_count=0,
-                           current_action=None, prev_action=None):
+                           current_action=None, prev_action=None, episode_start_progress=0.0):
     """
     🎓 RESEARCH-GRADE REWARD - Progress-Dominant Multi-Component Reward
     
@@ -901,9 +901,12 @@ def compute_reward_research(obs, done, centerline, prev_progress, start_idx, lap
     # Lap completion detection with wraparound handling
     new_lap_count = lap_count
     if prev_progress > 0.9 and base_progress < 0.1 and progress_delta < -0.5:
-        new_lap_count += 1
-        current_progress = base_progress + new_lap_count
-        progress_delta = current_progress - prev_progress
+        # Additional robustness check: must have gained at least 95% progress since episode start
+        cumulative_progress_gained = current_progress - episode_start_progress
+        if cumulative_progress_gained >= 0.95:
+            new_lap_count += 1
+            current_progress = base_progress + new_lap_count
+            progress_delta = current_progress - prev_progress
     elif progress_delta > 0.5:
         progress_delta -= 1.0
     elif progress_delta < -0.5 and new_lap_count == lap_count:
@@ -1025,30 +1028,9 @@ def check_lap_completion(car_x, car_y, start_x, start_y, cumulative_distance, cu
     if min_progress is None:
         min_progress = Config.LAP_COMPLETION['min_progress']
     
-    # PRIMARY: If progress tracker detected a completed lap, check distance requirement
-    # This prevents false positives from random spawns near the finish line
-    if lap_count >= 1 and cumulative_distance >= (min_lap_distance * 0.8):
-        print(f"    🔍 LAP CHECK: PRIMARY triggered! lap_count={lap_count}, distance={cumulative_distance:.1f}m")
-        return True
-    
-    # Calculate derived metrics
-    distance_from_start = np.sqrt((car_x - start_x)**2 + (car_y - start_y)**2)
-    base_progress = current_progress - lap_count if current_progress >= 1.0 else current_progress
-    
-    # FALLBACK: Traditional completion (near end of track, back at start, traveled far)
-    # This catches cases where lap_count didn't increment due to missed wraparound detection
-    distance_criterion = cumulative_distance >= min_lap_distance
-    progress_criterion = base_progress >= min_progress  # HIGH progress (>80%) indicates near finish
-    position_criterion = distance_from_start <= return_threshold  # Back at start
-    
-    # DEBUG: Print why lap completion is NOT triggered
-    if lap_count >= 1 or cumulative_distance >= 100:
-        print(f"    🔍 LAP CHECK: lap_count={lap_count}, dist={cumulative_distance:.1f}m, base_prog={base_progress:.3f}, from_start={distance_from_start:.1f}m")
-        print(f"        PRIMARY: lap_count>=1? {lap_count>=1}, dist>={min_lap_distance*0.8:.0f}? {cumulative_distance >= (min_lap_distance * 0.8)}")
-        print(f"        FALLBACK: dist>={min_lap_distance:.0f}? {distance_criterion}, prog>=0.8? {progress_criterion}, pos<={return_threshold:.0f}? {position_criterion}")
-    
-    if distance_criterion and progress_criterion and position_criterion:
-        print(f"    🔍 LAP CHECK: FALLBACK triggered!")
+    # Lap completion: Trust the reward function's progress tracking
+    # If progress wrapped around (went from ~1.0 to ~0.0), a lap was completed
+    if lap_count >= 1:
         return True
     
     return False
@@ -1205,6 +1187,7 @@ def main():
                 prev_progress_eval = 0.0
                 lap_count_eval = 0
                 lap_completed_eval = False
+                episode_start_progress_eval = 0.0
                 current_action_eval = None
                 prev_action_eval = None
                 
@@ -1221,7 +1204,7 @@ def main():
                     next_obs, _, done, truncated, _ = eval_env.step(control_inputs)
                     next_state = get_state(next_obs, last_action=action, prev_action=current_action_eval, centerline=eval_centerline)
 
-                    reward, current_progress_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, start_idx, lap_count_eval, action, current_action_eval)
+                    reward, current_progress_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, start_idx, lap_count_eval, action, current_action_eval, episode_start_progress_eval)
                     
                     car_x_eval = next_obs.get('poses_x', [0.0])[0]
                     car_y_eval = next_obs.get('poses_y', [0.0])[0]
@@ -1373,6 +1356,7 @@ def main():
         prev_progress = 0.0  # Start at beginning of track
         lap_count = 0  # Track completed laps for continuous progress
         lap_completed = False
+        episode_start_progress = 0.0  # Track starting progress for lap validation
         
         # Lap completion tracking variables (NEW SYSTEM)
         prev_x, prev_y = None, None  # Previous position for distance calculation
@@ -1409,6 +1393,7 @@ def main():
                 prev_progress = 0.0  # Reset progress tracking (now relative to new start)
                 lap_count = 0  # Reset lap count for new episode start
                 lap_completed = False
+                episode_start_progress = 0.0  # Reset starting progress for lap validation
                 
                 # Reset lap completion tracking variables (NEW SYSTEM)
                 prev_x, prev_y = None, None  # Reset previous position
@@ -1439,7 +1424,7 @@ def main():
             next_obs, reward, terminated, truncated, info = current_env.step(action_2d)
             done = terminated or truncated
 
-            reward, current_progress, lap_count = compute_reward(next_obs, done, centerline, prev_progress, start_idx, lap_count, action, current_action)
+            reward, current_progress, lap_count = compute_reward(next_obs, done, centerline, prev_progress, start_idx, lap_count, action, current_action, episode_start_progress)
             # Still need position tracking for lap completion
             car_x = next_obs.get('poses_x', [0.0])[0]
             car_y = next_obs.get('poses_y', [0.0])[0]
