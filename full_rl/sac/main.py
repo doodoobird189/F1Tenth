@@ -1002,7 +1002,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     car_theta = obs.get('poses_theta', [0.0])[0]
     
     # Lookahead for track tangent (2 waypoints ≈ 0.9m ahead for immediate feedback)
-    lookahead_points = 2
+    lookahead_points = 2 # testing to see if this is here
     next_idx = (cur_idx + lookahead_points) % num_waypoints
     dx = centerline.iloc[next_idx]['x_m'] - centerline.iloc[cur_idx]['x_m']
     dy = centerline.iloc[next_idx]['y_m'] - centerline.iloc[cur_idx]['y_m']
