@@ -1001,8 +1001,8 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # Scale: [-0.02, +0.02] to keep ~10% of total reward
     car_theta = obs.get('poses_theta', [0.0])[0]
     
-    # Lookahead for track tangent (5-7 waypoints ≈ 2-3m ahead)
-    lookahead_points = 5
+    # Lookahead for track tangent (2 waypoints ≈ 0.9m ahead for immediate feedback)
+    lookahead_points = 2
     next_idx = (cur_idx + lookahead_points) % num_waypoints
     dx = centerline.iloc[next_idx]['x_m'] - centerline.iloc[cur_idx]['x_m']
     dy = centerline.iloc[next_idx]['y_m'] - centerline.iloc[cur_idx]['y_m']
@@ -1034,7 +1034,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
         norm_steer_change = abs(delta_steer) / max_steer_change  # [0, 1]
         
         # Strong penalty for steering jerk to prevent wall bouncing
-        r_smooth = -0.40 * norm_steer_change  # Range: [0, -0.40]
+        r_smooth = -0.15 * norm_steer_change  # Range: [0, -0.15]
     else:
         r_smooth = 0.0
     
