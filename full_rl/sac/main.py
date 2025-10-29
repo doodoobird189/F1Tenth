@@ -876,15 +876,18 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
         progress_delta = forward_diff / centerline_len
     elif forward_diff < 0:
         # Check for lap completion (wraparound at finish line)
-        if (prev_idx - cur_idx) > centerline_len * 0.5:
+        backward_jump = prev_idx - cur_idx
+        if backward_jump > centerline_len * 0.5:
             # Large negative jump = crossed finish line
-            # Check if we've made enough ACTUAL progress since episode start
-            if prev_progress >= 0.95:
-                # Passed validation: gained at least 95% progress
+            # FIXED: Check if we've driven at least 95% of a lap since last lap completion
+            # This handles: spawns near finish, multiple crossings, and multi-lap scenarios
+            required_progress = lap_count + 0.95
+            
+            if prev_progress >= required_progress:
+                # Legitimate lap completion
                 new_lap_count += 1
                 # Calculate progress delta across finish line
                 progress_delta = (centerline_len - prev_idx + cur_idx) / centerline_len
-            # else: didn't gain enough progress yet, no wraparound credit
         # else: small backward movement, no progress gained
     
     # Update cumulative progress
@@ -1146,12 +1149,11 @@ def main():
                 
                 prev_progress_eval = 0.0
                 lap_count_eval = 0
-                lap_completed_eval = False
                 episode_start_progress_eval = 0.0
                 current_action_eval = None
                 prev_action_eval = None
                 
-                for step in range(3000):
+                for step in range(7000):  # Match training step limit
                     # Deterministic policy evaluation for SAC
                     action = agent.select_action(state, evaluate=True)
                     action = np.clip(action, [-0.8, 0.8], [1.0, Config.MAX_SPEED])
@@ -1162,10 +1164,9 @@ def main():
 
                     reward, current_progress_eval, cur_idx_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, prev_idx_eval, lap_count_eval, action, current_action_eval, episode_start_progress_eval)
                     
-                    if not lap_completed_eval:
-                        lap_completed_eval = check_lap_completion(lap_count_eval)
-                        if lap_completed_eval:
-                            map_laps += 1
+                    # Count laps based on progress
+                    if prev_progress_eval < 0.95 and current_progress_eval >= 0.95:
+                        map_laps += 1
                     
                     prev_progress_eval = current_progress_eval
                     prev_idx_eval = cur_idx_eval
@@ -1175,7 +1176,7 @@ def main():
                     prev_action_eval = current_action_eval
                     current_action_eval = action
                     
-                    if done or truncated or lap_completed_eval:
+                    if done or truncated:
                         break
                         
                     obs = next_obs
@@ -1301,10 +1302,9 @@ def main():
         current_action = None  # Track current action (t)
         prev_action = None     # Track previous action (t-1)
         
-        # Progress tracking variables (incremental system)
+        # Progress tracking variables (incremental system - for reward only)
         prev_progress = 0.0  # Start at 0% progress (incremental from spawn)
         lap_count = 0  # Track completed laps for continuous progress
-        lap_completed = False
         episode_start_progress = 0.0  # Track starting progress for lap validation
         
         print(f"Episode {episode}")
@@ -1315,9 +1315,9 @@ def main():
         safety_msg_count = 0  # Reset safety message counter per episode
         exploration_just_ended = False  # Track if exploration just ended this episode
         
-        # training loop - end when lap completed or crashed
-        max_steps = 2000 if total_steps < Config.START_TIMESTEPS else 20000  # More steps for lap completion
-        while not done and not lap_completed and episode_steps < max_steps: 
+        # training loop - end when crashed or hit step limit
+        max_steps = 7000  # Fixed step limit per episode
+        while not done and episode_steps < max_steps: 
 
             # Check if exploration just ended and reset car to random position for diverse learning
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
@@ -1337,7 +1337,6 @@ def main():
                 prev_action = None     # Reset previous action (t-1)
                 prev_progress = 0.0  # Reset progress tracking (incremental from new spawn)
                 lap_count = 0  # Reset lap count for new episode start
-                lap_completed = False
                 episode_start_progress = 0.0  # Reset starting progress for lap validation
                 
                 # Reset lap completion tracking variables (NEW SYSTEM)
@@ -1376,15 +1375,9 @@ def main():
 
             reward, current_progress, cur_idx, lap_count = compute_reward(next_obs, done, centerline, prev_progress, prev_idx, lap_count, action, current_action, episode_start_progress)
             
-            # Check for lap completion (simplified: uses lap_count from reward function)
-            if not lap_completed:
-                lap_completed = check_lap_completion(lap_count)
-                if lap_completed:
-                    print(f"  🏁 LAP COMPLETED at step {episode_steps}! Progress: {current_progress:.1%}")
-                
-                # Debug info every 1000 steps to monitor progress
-                if episode_steps > 0 and episode_steps % 1000 == 0:
-                    print(f"  📊 Step {episode_steps}: Progress {current_progress:.1%}")
+            # Debug info every 1000 steps to monitor progress
+            if episode_steps > 0 and episode_steps % 1000 == 0:
+                print(f"  📊 Step {episode_steps}: Progress {current_progress:.1%}")
             
             # Update tracking variables
             prev_idx = cur_idx
@@ -1430,9 +1423,12 @@ def main():
             # Calculate progress fraction for mastery tracking
             progress_fraction = prev_progress - int(prev_progress)  # Get fractional part (0.0-1.0)
             
+            # Consider lap completed if progress >= 95%
+            lap_completed_for_curriculum = (prev_progress >= 0.95)
+            
             curriculum.update(
                 map_name=current_map,
-                lap_completed=lap_completed,
+                lap_completed=lap_completed_for_curriculum,
                 progress_fraction=progress_fraction,
                 episode_reward=episode_reward
             )
@@ -1450,8 +1446,9 @@ def main():
         if total_steps >= Config.START_TIMESTEPS:
             writer.add_scalar('Training/Map', hash(current_map) % 100, episode)  # Simple map encoding
             writer.add_scalar('Training/Progress', prev_progress, episode)
-            writer.add_scalar('Training/Lap_Completed', 1.0 if lap_completed else 0.0, episode)
-            writer.add_scalar('Training/Success_Rate_vs_Steps', 1.0 if lap_completed else 0.0, total_steps)
+            lap_completed_for_logging = (prev_progress >= 0.95)
+            writer.add_scalar('Training/Lap_Completed', 1.0 if lap_completed_for_logging else 0.0, episode)
+            writer.add_scalar('Training/Success_Rate_vs_Steps', 1.0 if lap_completed_for_logging else 0.0, total_steps)
             # Log curriculum metrics
             writer.add_scalar('Curriculum/Mastery_' + current_map, curriculum.mastery_ema[current_map], episode)
             writer.add_scalar('Curriculum/Episodes_' + current_map, curriculum.episode_counts[current_map], episode)
@@ -1463,10 +1460,7 @@ def main():
         print(f"Episode {episode} finished:")
         if total_steps >= Config.START_TIMESTEPS:
             print(f"  Map: {current_map} (Mastery: {curriculum.mastery_ema[current_map]:.1%})")
-            if lap_completed:
-                print(f"  🏁 LAP COMPLETED! Progress: {prev_progress:.3f}")
-            else:
-                print(f"  ❌ Lap not completed. Progress: {prev_progress:.3f} ({prev_progress*100:.1f}%)")
+            print(f"  Progress: {prev_progress:.3f} ({prev_progress*100:.1f}%)")
         print(f"  Reward: {episode_reward:.1f}")
         print(f"  Avg (last 10): {avg_reward:.1f}")
         print(f"  Steps: {episode_steps}")

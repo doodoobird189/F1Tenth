@@ -11,6 +11,14 @@ Ensures balanced training across all maps with mastery-based progression:
 Key innovation: Quadratic emphasis (scores^2) strongly biases toward weak maps
 while maintaining occasional exposure to mastered maps (floor weight = 0.05).
 This reduces lap-time variance and improves overall lap completion rates.
+
+UPDATED: With simplified episode termination (7000 step limit, no lap detection),
+mastery is now progress-based with progressive scoring:
+- progress >= 0.95: score = 1.0 (excellent)
+- progress >= 0.80: score = 0.85-1.0 (strong)
+- progress >= 0.60: score = 0.65-0.85 (moderate)
+- progress >= 0.40: score = 0.45-0.65 (learning)
+- progress < 0.40: score = 0.0-0.45 (early progress)
 """
 
 import numpy as np
@@ -30,9 +38,12 @@ class AdaptiveCurriculum:
     - Floor weight (0.05) prevents neglecting mastered maps
     - Maintenance mode uses adaptive bias to prevent catastrophic forgetting
     
-    Mastery calculation:
-    - Lap completed: score = 1.0
-    - Lap not completed: score = 0.5 × progress_fraction
+    Mastery calculation (UPDATED for 7000-step episodes):
+    - Progress >= 95%: score = 1.0 (excellent - lap essentially complete)
+    - Progress 80-95%: score = 0.85-1.0 (strong performance)
+    - Progress 60-80%: score = 0.65-0.85 (moderate performance)
+    - Progress 40-60%: score = 0.45-0.65 (learning phase)
+    - Progress < 40%: score = 0.0-0.45 (early exploration)
     - EMA smoothing with alpha=0.08 for stability
     
     Performance gains:
@@ -134,19 +145,33 @@ class AdaptiveCurriculum:
         
         Args:
             map_name: Name of map that was just trained
-            lap_completed: bool - True if full lap completed
+            lap_completed: bool - True if progress >= 0.95 (considered lap complete)
             progress_fraction: float [0, 1] - fraction of track completed
             episode_reward: float (optional) - total episode reward
+        
+        Note: With simplified episode termination (7000 step limit), mastery is now
+        primarily progress-based. Episodes end at crash or step limit, not lap completion.
         """
         # Increment episode count
         self.episode_counts[map_name] += 1
         
-        # Calculate episode performance score
-        if lap_completed:
-            score = 1.0  # Full credit for lap completion
+        # Calculate episode performance score based on progress
+        # Progressive scoring: reward partial progress more generously
+        if progress_fraction >= 0.95:
+            # Nearly complete lap or full lap - excellent performance
+            score = 1.0
+        elif progress_fraction >= 0.80:
+            # Strong progress - good performance
+            score = 0.85 + 0.15 * ((progress_fraction - 0.80) / 0.15)
+        elif progress_fraction >= 0.60:
+            # Moderate progress - fair performance
+            score = 0.65 + 0.20 * ((progress_fraction - 0.60) / 0.20)
+        elif progress_fraction >= 0.40:
+            # Some progress - learning
+            score = 0.45 + 0.20 * ((progress_fraction - 0.40) / 0.20)
         else:
-            # Partial credit based on progress
-            score = 0.5 * progress_fraction
+            # Early progress - still improving
+            score = 0.45 * (progress_fraction / 0.40)
         
         # Update mastery EMA
         alpha = self.mastery_ema_alpha
