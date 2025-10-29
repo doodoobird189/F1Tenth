@@ -853,26 +853,28 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     - Kiumarsi et al. "RL with Reward Shaping for Autonomous Racing" (2021)
     
     Components (Normalized to [0,1], then scaled):
-    ✅ r_progress (×100):           Arc-length progress per timestep [DOMINANT - 70-85%]
-    ✅ r_heading (×0.2):            Heading alignment with track tangent [10-20%]
-    ✅ r_speed (×0.1):              Speed reward modulated by heading [5-10%]
-    ✅ r_smoothness (×0.1):         Control smoothness penalty [5-10%]
-    ✅ r_crash (−5.0 to −7.0):      Speed-scaled collision penalty [OVERRIDES ALL]
+    ✅ r_progress (×100):           Arc-length progress per timestep [DOMINANT - 80-90%]
+    ✅ r_heading (×0.05):           Heading alignment with track tangent [5-10%]
+    ✅ r_speed (×0.05):             Speed reward modulated by heading [5-10%]
+    ✅ r_smoothness (×0.02):        Control smoothness penalty [<5%]
+    ✅ r_crash (−1.0):              Collision penalty [OVERRIDES ALL]
     
     Key Design Principles:
-    • Progress-dominant: ×100 weight ensures forward motion is primary objective
+    • Progress-dominant: ×100 weight ensures forward motion is primary objective (80-90% of reward)
     • Dense rewards: All components provide signal at every timestep
     • Incremental tracking: Progress based on waypoint advancement, not absolute position
     • Multi-objective: Balances speed, stability, heading (NO centerline, NO LiDAR)
     • Curriculum-ready: Works across multiple maps with different difficulty levels
     
     Weight Rationale (following research best practices):
-    • Progress (×100): DOMINANT (70-85%) - primary driver for forward motion
-    • Heading (×0.2): Secondary (10-20%) - alignment without overriding progress
-    • Speed (×0.1): Minimal (5-10%) - encourages fast motion
-    • Smoothness (×0.1): Minimal (5-10%) - penalizes jerky control
+    • Progress (×100): DOMINANT (80-90%) - discrete: 0 to ~0.4 per step
+    • Heading (×0.05): Secondary (5-10%) - range: -0.05 to +0.05
+    • Speed (×0.05): Tertiary (5-10%) - range: -0.05 to +0.05
+    • Smoothness (×0.02): Minimal (<5%) - range: 0.0 to -0.04
     
-    Total typical range: +0.2 to +0.6 per step (normal racing), Crash: -5 to -7
+    Typical reward ranges:
+    • Good racing: +0.2 to +0.5 per step (progress-dominated)
+    • Crash: -1.0
     """
     
     # === CRASH PENALTY (Speed-scaled) ===
@@ -919,9 +921,10 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # Update cumulative progress
     current_progress = prev_progress + progress_delta
     
-    # Progress reward: DOMINANT signal (×100 to match scale of other components)
-    # This ensures forward motion is the primary objective
-    r_progress = progress_delta * 100.0  # Range: +0.02 to +0.13 per step (1-8 m/s)
+    # Progress reward: DOMINANT signal (×100 ensures forward motion is primary objective)
+    # With discrete waypoint tracking: 0 waypoints = 0 reward, 1 waypoint = ~0.2, 2 waypoints = ~0.4
+    # Typical per step: 0-0.4 depending on speed
+    r_progress = progress_delta * 100.0
     
     # === 2. HEADING ALIGNMENT (Track tangent alignment) ===
     car_theta = obs.get('poses_theta', [0.0])[0]
@@ -939,7 +942,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     
     # Cosine reward: +1.0 when aligned, 0.0 perpendicular, -1.0 backwards
     heading_alignment = np.cos(delta_theta)
-    r_heading = 0.2 * heading_alignment  # Range: -0.2 to +0.2 (10-20% relative to progress)
+    r_heading = 0.05 * heading_alignment  # Range: -0.05 to +0.05 (secondary component)
     
     # === 3. SPEED REWARD (Velocity × Heading Alignment) ===
     # Encourages high speed when aligned with track
@@ -948,8 +951,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     vx_normalized = np.clip(vx_normalized, 0.0, 1.0)
     
     # Speed reward modulated by heading: Only reward fast when driving straight
-    # Weight keeps speed as secondary component (10-20% of total reward)
-    r_speed = 0.2 * vx_normalized * np.cos(delta_theta)  # Range: -0.5 to +0.5
+    r_speed = 0.05 * vx_normalized * np.cos(delta_theta)  # Range: -0.05 to +0.05 (tertiary component)
     
     # === 4. SMOOTHNESS PENALTY (Control quality) ===
     # Quadratic penalties for both steering jerk and speed changes
@@ -957,7 +959,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
         delta_steer = current_action[0] - prev_action[0]
         delta_speed = current_action[1] - prev_action[1]
         
-        # Normalize by max possible changes to keep in range [-0.2, 0.0]
+        # Normalize by max possible changes
         # Steering bounds: [-0.8, 0.8], Speed bounds: [1.0, MAX_SPEED]
         max_steer_change = 2.0 * 0.8  # Max = 1.6 (from -0.8 to +0.8)
         max_speed_change = Config.MAX_SPEED - 1.0  # Max = 6.0 (from 1.0 to 7.0)
@@ -966,9 +968,9 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
         normalized_steer_jerk = (delta_steer / max_steer_change) ** 2
         normalized_speed_jerk = (delta_speed / max_speed_change) ** 2
         
-        # Combined jerk penalty: normalized to [0, 1], scaled to [-0.2, 0.0]
+        # Combined jerk penalty: minimal influence
         jerk_penalty = normalized_steer_jerk + normalized_speed_jerk
-        r_smoothness = -0.1 * jerk_penalty  # Range: 0.0 to -0.2 (as intended)
+        r_smoothness = -0.02 * jerk_penalty  # Range: 0.0 to -0.04 (minimal penalty)
     else:
         r_smoothness = 0.0
     
