@@ -63,20 +63,20 @@ class Config:
 
     # Discounting / target network
     GAMMA = 0.995         # Slightly higher than standard (0.99) for longer horizon in racing
-    TAU = 0.005           # More conservative (paper default) - prevents critic overestimation
+    TAU = 0.003           # REDUCED from 0.005 - even more conservative target updates for map 3 stability
 
-    # Learning rates (F1TENTH-optimized)
-    ACTOR_LR = 1e-4       # Conservative for stable policy in unforgiving environment
-    CRITIC_LR = 3e-4      # Standard rate for fast Q-value learning from crashes
+    # Learning rates (F1TENTH-optimized - ULTRA CONSERVATIVE for map curriculum)
+    ACTOR_LR = 3e-5       # REDUCED from 5e-5 - ultra conservative for hard map stability
+    CRITIC_LR = 1e-4      # Kept at 1e-4 (3:1 ratio with actor)
 
-    # TD3 target policy smoothing
-    POLICY_NOISE = 0.2    # Standard exploration noise for target smoothing
-    NOISE_CLIP = 0.5      # Standard clipping range (Fujimoto et al. 2018)
-    POLICY_FREQ = 2       # Delayed updates: let critic stabilize before actor update
+    # TD3 target policy smoothing (INCREASED for hard map robustness)
+    POLICY_NOISE = 0.3    # INCREASED from 0.2 - more regularization on target policy
+    NOISE_CLIP = 0.6      # INCREASED from 0.5 - allow more smoothing range
+    POLICY_FREQ = 6       # INCREASED from 4 to 6 - even more critic stabilization time
 
     # Replay buffer
     BUFFER_SIZE = int(5e5)    # 500k transitions
-    BATCH_SIZE = 256           # Large batch for stable gradients with high-dim state
+    BATCH_SIZE = 128           # REDUCED from 256 - smaller batches for more conservative updates on hard maps
     START_TIMESTEPS = 25_000   # Random warmup before learning starts
 
     # Exploration caps
