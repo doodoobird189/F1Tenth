@@ -1357,7 +1357,7 @@ def main():
     best_eval_reward = -float('inf')
     last_eval_reward = 0
     collapse_counter = 0
-    exploration_noise = 0.2  # Not used for SAC (policy is already stochastic)
+    exploration_noise = Config.POLICY_NOISE  # Start with full noise
     critic_loss_history = []
     
     # Training variables
