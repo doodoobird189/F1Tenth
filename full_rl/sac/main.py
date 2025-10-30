@@ -1355,10 +1355,6 @@ def main():
     # Safeguard variables
     best_reward = -float('inf')
     best_eval_reward = -float('inf')
-    last_eval_reward = 0
-    collapse_counter = 0
-    exploration_noise = Config.POLICY_NOISE  # Start with full noise
-    critic_loss_history = []
     
     # Training variables
     total_steps = 0
