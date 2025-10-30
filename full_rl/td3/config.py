@@ -63,20 +63,20 @@ class Config:
 
     # Discounting / target network
     GAMMA = 0.995         # Slightly higher than standard (0.99) for longer horizon in racing
-    TAU = 0.003           # REDUCED from 0.005 - even more conservative target updates for map 3 stability
+    TAU = 0.004           # Balanced: 0.003 too slow, 0.005 too fast for hard maps
 
-    # Learning rates (F1TENTH-optimized - ULTRA CONSERVATIVE for map curriculum)
-    ACTOR_LR = 3e-5       # REDUCED from 5e-5 - ultra conservative for hard map stability
-    CRITIC_LR = 1e-4      # Kept at 1e-4 (3:1 ratio with actor)
+    # Learning rates (F1TENTH-optimized - BALANCED for curriculum learning)
+    ACTOR_LR = 4e-5       # Balanced: 3e-5 too slow, 5e-5 caused collapse
+    CRITIC_LR = 1e-4      # Kept at 1e-4 (2.5:1 ratio with actor)
 
-    # TD3 target policy smoothing (INCREASED for hard map robustness)
-    POLICY_NOISE = 0.3    # INCREASED from 0.2 - more regularization on target policy
-    NOISE_CLIP = 0.6      # INCREASED from 0.5 - allow more smoothing range
-    POLICY_FREQ = 6       # INCREASED from 4 to 6 - even more critic stabilization time
+    # TD3 target policy smoothing (BALANCED regularization)
+    POLICY_NOISE = 0.25   # Balanced: 0.2 too little, 0.3 too much
+    NOISE_CLIP = 0.5      # Keep standard
+    POLICY_FREQ = 5       # Balanced: 4 too fast, 6 too slow
 
     # Replay buffer
     BUFFER_SIZE = int(5e5)    # 500k transitions
-    BATCH_SIZE = 128           # REDUCED from 256 - smaller batches for more conservative updates on hard maps
+    BATCH_SIZE = 256           # Keep standard - smaller batches (128) were too noisy
     START_TIMESTEPS = 25_000   # Random warmup before learning starts
 
     # Exploration caps
