@@ -41,18 +41,16 @@ class Config:
     }
 
     # Discounting / target network
-    GAMMA = 0.99
-    TAU = 0.005          # soft update, keeps target stable
+    GAMMA = 0.99          # Standard discount factor
+    TAU = 0.01            # F1TENTH: 2× faster than paper (racing needs reactive adaptation)
 
-    # Learning rates (SAC-optimized)
-    ACTOR_LR = 1e-4      # Match TD3 for consistency, SAC can handle this well
-    CRITIC_LR = 1e-4     # REDUCED from 2e-4 → Stabilize learning, reduce variance (CV=0.80)
-    ALPHA_LR = 3e-4      # Temperature parameter learning rate (SAC-specific)
+    # Learning rates (F1TENTH-optimized for high-dimensional LiDAR + fast dynamics)
+    ACTOR_LR = 1e-4       # Conservative for stable policy in unforgiving environment
+    CRITIC_LR = 3e-4      # Higher critic LR to learn Q-values quickly from sparse crashes
+    ALPHA_LR = 3e-4       # Standard entropy tuning rate
 
-    # SAC exploration (match TD3 where applicable)
-    POLICY_NOISE = 0.2   # standard exploration noise (for action selection)
-    NOISE_CLIP = 0.3     # clip noise to avoid huge perturbations
-    POLICY_FREQ = 1      # SAC updates actor every step (unlike TD3's delayed updates)
+    # SAC-specific (no additional noise needed - policy is already stochastic)
+    POLICY_FREQ = 1       # SAC updates actor every step (critical for racing reactions)
 
     # Replay buffer
     BUFFER_SIZE = int(5e5)    # 500k transitions

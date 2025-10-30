@@ -1027,8 +1027,10 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # Scale: [-0.02, +0.02] to keep ~10% of total reward
     car_theta = obs.get('poses_theta', [0.0])[0]
     
-    # Lookahead for track tangent (2 waypoints ≈ 0.9m ahead for immediate feedback)
-    lookahead_points = 2
+    # Adaptive lookahead: scales with speed to maintain ~1-2 timesteps ahead
+    # 4 m/s → 2 waypoints, 6 m/s → 3 waypoints, 8 m/s → 4 waypoints
+    vx = obs['linear_vels_x'][0]
+    lookahead_points = max(2, min(5, round(vx * 0.5)))
     next_idx = (cur_idx + lookahead_points) % num_waypoints
     dx = centerline.iloc[next_idx]['x_m'] - centerline.iloc[cur_idx]['x_m']
     dy = centerline.iloc[next_idx]['y_m'] - centerline.iloc[cur_idx]['y_m']
@@ -1038,18 +1040,14 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     delta_theta = car_theta - centerline_theta
     delta_theta = np.arctan2(np.sin(delta_theta), np.cos(delta_theta))
     
-    r_heading = 0.02 * np.cos(delta_theta)  # Range: [-0.02, +0.02]
+    r_heading = 0.04 * np.cos(delta_theta)  # Range: [-0.04, +0.04]
     
-    # === 3. SPEED REWARD (Unconditional speed bonus) ===
-    # Scale: [0, +0.02] to keep ~10% of total reward
-    # Removed cos(delta_theta) multiplication to avoid double-counting alignment (already in heading reward)
-    vx = obs['linear_vels_x'][0]
-    vx_normalized = vx / Config.MAX_SPEED  # [0, 1]
-    vx_normalized = np.clip(vx_normalized, 0.0, 1.0)
+    # === 3. LATERAL DRIFT PENALTY ===
+    # Penalize sideways sliding which indicates loss of control and can lead to wall bouncing
+    vy = obs.get('linear_vels_y', [0.0])[0]
+    r_lateral = -0.05 * abs(vy)  # Range: [0, ~-0.1] for typical lateral speeds
     
-    r_speed = 0.02 * vx_normalized  # Range: [0, +0.02] - Pure speed reward, no alignment dependency
-    
-    # === 4. SMOOTHNESS PENALTY (Steering jerk only) ===
+    # === 4. SMOOTHNESS PENALTY (Steering and speed jerk) ===
     # Penalize rapid steering changes that cause wall bouncing
     # Speed changes less critical - removed for simplicity
     if current_action is not None and prev_action is not None:
@@ -1070,7 +1068,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
         r_smooth = 0.0
     
     # === TOTAL REWARD ===
-    reward = r_prog + r_heading + r_speed + r_smooth
+    reward = r_prog + r_heading + r_lateral + r_smooth
     
     # Clip to stable training range [-1.0, +1.0]
     reward = float(np.clip(reward, -1.0, 1.0))
