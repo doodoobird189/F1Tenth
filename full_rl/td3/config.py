@@ -65,14 +65,14 @@ class Config:
     GAMMA = 0.995         # Slightly higher than standard (0.99) for longer horizon in racing
     TAU = 0.004           # Balanced: 0.003 too slow, 0.005 too fast for hard maps
 
-    # Learning rates (F1TENTH-optimized - BALANCED for curriculum learning)
-    ACTOR_LR = 4e-5       # Balanced: 3e-5 too slow, 5e-5 caused collapse
-    CRITIC_LR = 1e-4      # Kept at 1e-4 (2.5:1 ratio with actor)
+    # Learning rates (F1TENTH-optimized - TESTING: Keep normal LR, fix with POLICY_FREQ)
+    ACTOR_LR = 5e-5       # Keep original - let each update be meaningful
+    CRITIC_LR = 1e-4      # Keep reduced (2:1 ratio with actor)
 
-    # TD3 target policy smoothing (BALANCED regularization)
-    POLICY_NOISE = 0.25   # Balanced: 0.2 too little, 0.3 too much
-    NOISE_CLIP = 0.5      # Keep standard
-    POLICY_FREQ = 5       # Balanced: 4 too fast, 6 too slow
+    # TD3 target policy smoothing (FOCUS: High POLICY_FREQ for stability)
+    POLICY_NOISE = 0.2    # Back to standard
+    NOISE_CLIP = 0.5      # Standard
+    POLICY_FREQ = 6       # HIGH FREQ = Wait for critic to stabilize before updating policy
 
     # Replay buffer
     BUFFER_SIZE = int(5e5)    # 500k transitions
