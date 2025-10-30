@@ -51,6 +51,7 @@ class Config:
 
     # SAC-specific (no additional noise needed - policy is already stochastic)
     POLICY_FREQ = 1       # SAC updates actor every step (critical for racing reactions)
+    POLICY_NOISE = 0.2    # Standard exploration noise for target smoothing
 
     # Replay buffer
     BUFFER_SIZE = int(5e5)    # 500k transitions
