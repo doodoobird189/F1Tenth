@@ -900,7 +900,8 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # === CRASH PENALTY ===
     if done:
         crash_penalty = -1.0
-        return crash_penalty, prev_progress, prev_idx, lap_count
+        # Scale crash penalty to match reward scale
+        return crash_penalty * Config.REWARD_SCALE, prev_progress, prev_idx, lap_count
     
     # === 1. PROGRESS REWARD (Incremental waypoint tracking) ===
     car_x = obs.get('poses_x', [0.0])[0]
@@ -1044,8 +1045,13 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # === TOTAL REWARD ===
     reward = r_prog + r_heading + r_lateral + r_smooth
     
-    # Clip to stable training range [-1.0, +1.0]
-    reward = float(np.clip(reward, -1.0, 1.0))
+    # 🔧 SCALE REWARD for critic learning (Config.REWARD_SCALE = 5.0)
+    # This amplifies reward magnitude without changing proportions
+    # Result: Q-values move from [3, 8] → [15, 40] range (better for gradients)
+    reward = reward * Config.REWARD_SCALE
+    
+    # Clip to wider range (scaled accordingly)
+    reward = float(np.clip(reward, -5.0, 5.0))
     
     return reward, current_progress, cur_idx, new_lap_count
 
@@ -1065,7 +1071,8 @@ def get_reward_function():
         print("🌟 Using ENHANCED reward function (Normalized + Heading + Side Clearance)")
         return compute_reward_enhanced
     elif Config.REWARD_FUNCTION == "research":
-        print("🎓 Using RESEARCH-GRADE reward function (Multi-Component Dense Reward)")
+        print(f"🎓 Using RESEARCH-GRADE reward function (Multi-Component Dense Reward)")
+        print(f"   Reward Scale: {Config.REWARD_SCALE}× (amplifies magnitude for better gradients)")
         return compute_reward_research
     else:
         print("📄 Using PAPER_STYLE reward function (original)")
@@ -1307,16 +1314,13 @@ def main():
                 prev_action_eval = current_action_eval
                 current_action_eval = action
                 
-                # Check F1Tenth environment's lap count (ego agent is index 0)
-                env_lap_count = next_obs.get('lap_counts', [0])[0]
-                
                 # Terminate if crashed
                 if done or truncated:
                     map_crashes += 1
                     break
                 
-                # Terminate if completed target laps
-                if env_lap_count >= target_laps:
+                # Terminate if completed target laps (using training's lap detection)
+                if lap_count_eval >= target_laps:
                     map_laps = target_laps
                     break
                     

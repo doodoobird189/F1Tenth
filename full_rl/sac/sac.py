@@ -306,7 +306,7 @@ class SAC:
             self.writer.add_scalar('Critic/Target_Q_Mean', target_Q.mean().item(), self.total_it)
 
             if hasattr(self.actor, "sample"):
-                self.writer.add_scalar('SAC/Alpha', alpha.item(), self.total_it)
+                self.writer.add_scalar('SAC/Alpha', self.log_alpha.exp().item(), self.total_it)
                 self.writer.add_scalar('SAC/Entropy', self.last_entropy, self.total_it)
                 self.writer.add_scalar('Policy/Steering_Mean', actor_actions[:, 0].mean().item(), self.total_it)
                 self.writer.add_scalar('Policy/Steering_Std', actor_actions[:, 0].std().item(), self.total_it)

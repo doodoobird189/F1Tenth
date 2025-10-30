@@ -106,8 +106,9 @@ def evaluate_checkpoint(checkpoint_path, maps, episodes_per_map=2):
                 episode_reward += reward
                 steps += 1
                 
-                # Check lap completion
-                if 'lap_counts' in obs and obs['lap_counts'][0] >= 1:
+                # Check lap completion (2 full laps)
+                TARGET_LAPS = 2
+                if 'lap_counts' in obs and obs['lap_counts'][0] >= TARGET_LAPS:
                     lap_completed = True
                     done = True
                 

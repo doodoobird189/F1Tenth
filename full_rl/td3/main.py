@@ -927,7 +927,8 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # === CRASH PENALTY ===
     if done:
         crash_penalty = -1.0
-        return crash_penalty, prev_progress, prev_idx, lap_count
+        # Scale crash penalty to match reward scale
+        return crash_penalty * Config.REWARD_SCALE, prev_progress, prev_idx, lap_count
     
     # === 1. PROGRESS REWARD (Incremental waypoint tracking) ===
     car_x = obs.get('poses_x', [0.0])[0]
@@ -1070,8 +1071,13 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # === TOTAL REWARD ===
     reward = r_prog + r_heading + r_lateral + r_smooth
     
-    # Clip to stable training range [-1.0, +1.0]
-    reward = float(np.clip(reward, -1.0, 1.0))
+    # 🔧 SCALE REWARD for critic learning (Config.REWARD_SCALE = 5.0)
+    # This amplifies reward magnitude without changing proportions
+    # Result: Q-values move from [3, 8] → [15, 40] range (better for gradients)
+    reward = reward * Config.REWARD_SCALE
+    
+    # Clip to wider range (scaled accordingly)
+    reward = float(np.clip(reward, -5.0, 5.0))
     
     return reward, current_progress, cur_idx, new_lap_count
 
@@ -1091,7 +1097,8 @@ def get_reward_function():
         print("🌟 Using ENHANCED reward function (normalized + heading + side clearance)")
         return compute_reward_enhanced
     elif Config.REWARD_FUNCTION == "research":
-        print("🎓 Using RESEARCH-GRADE reward function (Progress-Dominant Multi-Component)")
+        print(f"🎓 Using RESEARCH-GRADE reward function (Progress-Dominant Multi-Component)")
+        print(f"   Reward Scale: {Config.REWARD_SCALE}× (amplifies magnitude for better gradients)")
         return compute_reward_research
     else:
         print("📄 Using PAPER_STYLE reward function (original)")
@@ -1273,7 +1280,7 @@ def main():
             current_action_eval = None
             prev_action_eval = None
             
-            # Position tracking for distance-based progress
+            # Initialize position tracking for distance-based progress (CRITICAL for lap detection!)
             prev_x_eval = car_x_start
             prev_y_eval = car_y_start
             
@@ -1293,30 +1300,31 @@ def main():
                 next_obs, _, done, truncated, _ = eval_env.step(control_inputs)
                 next_state = get_state(next_obs, last_action=action, prev_action=current_action_eval, centerline=eval_centerline)
 
-                reward, current_progress_eval, cur_idx_eval, lap_count_eval = compute_reward(next_obs, done or truncated, eval_centerline, prev_progress_eval, prev_idx_eval, lap_count_eval, action, current_action_eval, episode_start_progress_eval, prev_x_eval, prev_y_eval)
-                
-                prev_progress_eval = current_progress_eval
-                prev_idx_eval = cur_idx_eval
-                episode_reward += reward
+                # Pass prev_x_eval and prev_y_eval for distance-based lap detection (CRITICAL!)
+                reward, current_progress_eval, cur_idx_eval, lap_count_eval = compute_reward(
+                    next_obs, done or truncated, eval_centerline, prev_progress_eval, prev_idx_eval, 
+                    lap_count_eval, action, current_action_eval, episode_start_progress_eval, 
+                    prev_x_eval, prev_y_eval)
                 
                 # Update position tracking for next step
                 prev_x_eval = next_obs.get('poses_x', [0.0])[0]
                 prev_y_eval = next_obs.get('poses_y', [0.0])[0]
                 
+                prev_progress_eval = current_progress_eval
+                prev_idx_eval = cur_idx_eval
+                episode_reward += reward
+                
                 # Update action tracking AFTER reward calculation (matches training loop)
                 prev_action_eval = current_action_eval
                 current_action_eval = action
-                
-                # Check F1Tenth environment's lap count (ego agent is index 0)
-                env_lap_count = next_obs.get('lap_counts', [0])[0]
                 
                 # Terminate if crashed
                 if done or truncated:
                     map_crashes += 1
                     break
                 
-                # Terminate if completed target laps
-                if env_lap_count >= target_laps:
+                # Terminate if completed target laps (using training's lap detection)
+                if lap_count_eval >= target_laps:
                     map_laps = target_laps
                     break
                     

@@ -15,6 +15,12 @@ class Config:
     # Reward function selection and tuning
     REWARD_FUNCTION = "research"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced", "research"
 
+    # 🔧 REWARD SCALING (Critical for critic learning!)
+    # Problem: Small rewards ([0.05, 0.15]) → small Q-values ([3, 8]) → vanishing gradients
+    # Solution: Scale by 5× → rewards ([0.25, 0.75]) → Q-values ([15, 40]) → meaningful gradients
+    # This doesn't change reward proportions, just makes signals loud enough for neural network to learn
+    REWARD_SCALE = 5.0  # Multiply all rewards by this factor (default: 5.0)
+
     # Smoothness penalty tuning (only affects balanced reward)
     SMOOTHNESS_LAMBDA = 0.1  # Default 0.1. Lower = allow more aggressive steering (0.05-0.02), Higher = force smoother (0.15-0.2)
     
@@ -56,8 +62,8 @@ class Config:
     # ==================================================================
 
     # Discounting / target network
-    GAMMA = 0.99          # Standard discount factor
-    TAU = 0.01            # 2× faster than paper (0.005) - racing needs reactive adaptation
+    GAMMA = 0.995         # Slightly higher than standard (0.99) for longer horizon in racing
+    TAU = 0.005           # More conservative (paper default) - prevents critic overestimation
 
     # Learning rates (F1TENTH-optimized)
     ACTOR_LR = 1e-4       # Conservative for stable policy in unforgiving environment
