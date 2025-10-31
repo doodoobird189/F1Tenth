@@ -62,21 +62,21 @@ class Config:
     # ==================================================================
 
     # Discounting / target network
-    GAMMA = 0.995         # Slightly higher than standard (0.99) for longer horizon in racing
-    TAU = 0.004           # Balanced: 0.003 too slow, 0.005 too fast for hard maps
+    GAMMA = 0.99          # Standard (BDEvan5 uses 0.99)
+    TAU = 0.005           # Standard (BDEvan5 uses 0.005)
 
-    # Learning rates (F1TENTH-optimized - TESTING: Keep normal LR, fix with POLICY_FREQ)
-    ACTOR_LR = 5e-5       # Keep original - let each update be meaningful
-    CRITIC_LR = 1e-4      # Keep reduced (2:1 ratio with actor)
+    # Learning rates - MATCHING BDEVAN5'S WORKING SETTINGS
+    ACTOR_LR = 3e-4       # BDEvan5's proven value (3e-3 was too aggressive for curriculum)
+    CRITIC_LR = 3e-4      # BDEvan5's proven value
 
-    # TD3 target policy smoothing (FOCUS: High POLICY_FREQ for stability)
-    POLICY_NOISE = 0.2    # Back to standard
-    NOISE_CLIP = 0.5      # Standard
-    POLICY_FREQ = 6       # HIGH FREQ = Wait for critic to stabilize before updating policy
+    # TD3 target policy smoothing - STANDARD SETTINGS
+    POLICY_NOISE = 0.2    # Standard (BDEvan5 uses 0.2)
+    NOISE_CLIP = 0.5      # Standard (BDEvan5 uses 0.5)
+    POLICY_FREQ = 2       # STANDARD - BDEvan5 uses 2 (was 6!)
 
-    # Replay buffer
+    # Replay buffer - MATCHING BDEVAN5
     BUFFER_SIZE = int(5e5)    # 500k transitions
-    BATCH_SIZE = 256           # Keep standard - smaller batches (128) were too noisy
+    BATCH_SIZE = 100          # Smaller batches = faster updates (BDEvan5 uses 100)
     START_TIMESTEPS = 25_000   # Random warmup before learning starts
 
     # Exploration caps

@@ -21,4 +21,4 @@ full_rl/comprehensive_evaluation/results/**/*.json
 *.npy
 *.npz
 *.log
-
+f1tenth_drl/

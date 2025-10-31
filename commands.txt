@@ -15,6 +15,7 @@ add target speed 3m/s in reward
 ros stuff:
 
 colcon build --packages-select f1tenth_gym_ros
+source install/setup.bash
 
 cd /home/ethan/F1Tenth/full_rl/td3/car_deployment/ros2_ws && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 launch f1tenth_gym_ros gym_bridge_launch.py
 pkill -f gym_bridge && pkill -f rviz2
@@ -55,4 +56,22 @@ bibtex stellenbosch_ee_report
 pdflatex stellenbosch_ee_report.tex
 
 pdflatex stellenbosch_ee_report.tex
+
+
+for ros is might be possible to make the camera follow the car???? ********
+
+
+source:
+
+https://arxiv.org/pdf/2509.16894
+https://arxiv.org/pdf/2306.07003
+https://arxiv.org/html/2509.16894v1?utm_source=chatgpt.com
+https://arxiv.org/html/2402.18558v2?utm_source=chatgpt.com
+https://arxiv.org/pdf/2402.18558
+https://proceedings.mlr.press/v123/o-kelly20a/o-kelly20a.pdf?utm_source=chatgpt.com
+
+image:sources
+https://www.researchgate.net/figure/The-f1tenth-race-car-used-in-the-experiments_fig1_358517210
+https://www.raspitt.org/projects/f1tenth.html
+https://penntoday.upenn.edu/news/penn-engineering-racing-cars-f1tenth
 

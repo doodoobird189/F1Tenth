@@ -56,24 +56,13 @@ class TD3:
         self.actor_target = Actor(state_dim, action_dim, max_action).to(self.device)
         self.actor_target.load_state_dict(self.actor.state_dict())
         
-        # CRITICAL FIX: Selective weight decay - exclude final layer to preserve ultra-conservative initialization
-        actor_params_with_decay = []
-        actor_params_no_decay = []
-        for name, param in self.actor.named_parameters():
-            if 'l6' in name:  # Final layer (l6) - no weight decay
-                actor_params_no_decay.append(param)
-            else:  # All other layers - apply weight decay
-                actor_params_with_decay.append(param)
-        
-        self.actor_optimizer = torch.optim.Adam([
-            {'params': actor_params_with_decay, 'weight_decay': 1e-6},
-            {'params': actor_params_no_decay, 'weight_decay': 0.0}
-        ], lr=Config.ACTOR_LR)
+        # Simple optimizer setup (matching BDEvan5's working implementation)
+        self.actor_optimizer = torch.optim.Adam(self.actor.parameters(), lr=Config.ACTOR_LR)
 
         self.critic = Critic(state_dim, action_dim).to(self.device)
         self.critic_target = Critic(state_dim, action_dim).to(self.device)
         self.critic_target.load_state_dict(self.critic.state_dict())
-        self.critic_optimizer = torch.optim.Adam(self.critic.parameters(), lr=Config.CRITIC_LR, weight_decay=1e-6)
+        self.critic_optimizer = torch.optim.Adam(self.critic.parameters(), lr=Config.CRITIC_LR)
 
         self.max_action = max_action
         self.total_it = 0
