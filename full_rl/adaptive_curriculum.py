@@ -64,18 +64,18 @@ class AdaptiveCurriculum:
             mastery_unlock_threshold: Mastery score required to unlock next map (τ_mastery from paper)
             mastery_ema_alpha: EMA smoothing factor (α from paper Eq. 3.9, default 0.08)
         """
-        self.available_maps = ['BrandsHatch']  # Start with first map only
+        self.available_maps = ['IMS']  # Start with first map only
         
         self.episode_counts = {
+            'IMS': 0,
             'BrandsHatch': 0,
-            'Spielberg': 0,
-            'MoscowRaceway': 0
+            'Spielberg': 0
         }
         
         self.mastery_ema = {
+            'IMS': 0.0,
             'BrandsHatch': 0.0,
-            'Spielberg': 0.0,
-            'MoscowRaceway': 0.0
+            'Spielberg': 0.0
         }
         
         # Configuration
@@ -84,7 +84,7 @@ class AdaptiveCurriculum:
         self.mastery_ema_alpha = mastery_ema_alpha
         
         # Map unlock order
-        self.map_unlock_order = ['BrandsHatch', 'Spielberg', 'MoscowRaceway']
+        self.map_unlock_order = ['IMS', 'BrandsHatch', 'Spielberg']
 
     def select_map(self):
         """

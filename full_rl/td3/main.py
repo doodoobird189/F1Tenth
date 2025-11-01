@@ -1247,7 +1247,7 @@ def main():
     
     def evaluate_policy(agent, laps_per_item=2):
         """Deterministic evaluation on ALL maps - complete N laps per item"""
-        all_maps = ['BrandsHatch', 'Spielberg', 'MoscowRaceway']  # Match training curriculum
+        all_maps = ['IMS', 'BrandsHatch', 'Spielberg']  # Match training curriculum
         
         total_reward_all_maps = 0
         total_laps_completed = 0
@@ -1372,7 +1372,7 @@ def main():
     total_steps = 0
     episode = 0
     episode_rewards = []
-    current_map = 'BrandsHatch'  # Start with first map
+    current_map = 'IMS'  # Start with first map
     current_env = create_env_with_map(current_map)  # Create environment for first map
     
     # Initialize adaptive curriculum
@@ -1398,7 +1398,7 @@ def main():
             print(f"✅ Resumed from episode {episode}, total steps: {total_steps}")
             print(f"   Previous best reward: {checkpoint_reward:.1f}")
             print(f"⚠️  Note: Curriculum state not restored from checkpoint")
-            print(f"   Curriculum will restart from BrandsHatch")
+            print(f"   Curriculum will restart from IMS")
         else:
             print(f"⚠️ Checkpoint file not found: {Config.LOAD_MODEL}")
             print(f"   Starting training from scratch...")
@@ -1433,7 +1433,7 @@ def main():
                 # Print training distribution
                 dist = curriculum.get_training_distribution()
                 print(f"\n📊 Training Distribution:")
-                for map_name in ['BrandsHatch', 'Spielberg', 'MoscowRaceway']:
+                for map_name in ['IMS', 'BrandsHatch', 'Spielberg']:
                     print(f"  {map_name:15s}: {dist[map_name]:5.1f}%")
                 
                 # Adaptive Learning Rate Adjustment
@@ -1463,8 +1463,8 @@ def main():
                             print(f"\n✅ LR Normalized: All maps stable")
                             print(f"   Actor LR: {agent.current_actor_lr:.2e} | Critic LR: {agent.current_critic_lr:.2e}")
         else:
-            # During exploration warmup, use BrandsHatch only
-            current_map = 'BrandsHatch'
+            # During exploration warmup, use IMS only
+            current_map = 'IMS'
             centerline = load_centerline_for_map(current_map)
 
         # Reset using random centerline position for better learning diversity

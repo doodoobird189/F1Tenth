@@ -1,8 +1,8 @@
 class Config:
     ENV_NAME = "f110-v0"
-    MAP_NAME = "BrandsHatch"  # Default/starting map
+    MAP_NAME = "IMS"  # Default/starting map
     MAX_EPISODES = 1000
-    MAX_STEPS = 2_500_000
+    MAX_STEPS = 2_000_000
 
     MAX_SPEED = 8.0  # Increased from 6.0 m/s - higher speed target for faster lap times
     
@@ -38,12 +38,12 @@ class Config:
 
         # Phase 2: Rotate across multiple maps every 10 episodes
         'phase2_episodes': 800,  # Episodes 201-900 (700 episodes total)
-        'phase2_maps': ["BrandsHatch", "Spielberg", "MoscowRaceway"],
+        'phase2_maps': ["BrandsHatch", "IMS", "Spielberg"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
 
         # Phase 3: Random sampling from all maps
         'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
-        'phase3_maps': ["BrandsHatch", "Spielberg", "MoscowRaceway"],
+        'phase3_maps': ["BrandsHatch", "IMS", "Spielberg"],
     }
 
     # ==================================================================
@@ -66,8 +66,8 @@ class Config:
     TAU = 0.005           # Standard (BDEvan5 uses 0.005)
 
     # Learning rates - TD3 + Delayed Entropy settings
-    ACTOR_LR = 2e-4       # Higher LR safe with entropy regularization
-    CRITIC_LR = 5e-4      # Matching actor LR
+    ACTOR_LR = 1e-4       # Higher LR safe with entropy regularization
+    CRITIC_LR = 3e-4      # Matching actor LR
 
     # TD3 target policy smoothing - STANDARD SETTINGS
     POLICY_NOISE = 0.2    # Standard (BDEvan5 uses 0.2)
@@ -113,7 +113,7 @@ class Config:
         'base_critic_lr': 5e-4,         # Base LR for mastered maps
         'boost_actor_lr': 5e-4,         # Boosted LR for hard maps (5× increase)
         'boost_critic_lr': 1e-3,        # Boosted LR for hard maps (2× increase)
-        'hard_maps': ['MoscowRaceway'], # Maps that trigger LR boost
+        'hard_maps': ['Spielberg'],     # Maps that trigger LR boost
         'mastery_threshold': 0.50,      # Below this mastery → use boost LR
         'check_interval': 25,           # Episodes between LR adjustments
     }

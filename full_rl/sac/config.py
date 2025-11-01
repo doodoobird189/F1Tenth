@@ -1,8 +1,8 @@
 class Config:
     ENV_NAME = "f110-v0"
-    MAP_NAME = "BrandsHatch"  # Default/starting map
+    MAP_NAME = "IMS"  # Default/starting map
     MAX_EPISODES = 1000
-    MAX_STEPS = 2_500_000
+    MAX_STEPS = 2_000_000
 
     MAX_SPEED = 8.0  # Increased from 6.0 m/s - higher speed target for faster lap times
     
@@ -38,12 +38,12 @@ class Config:
 
         # Phase 2: Rotate across multiple maps every 10 episodes
         'phase2_episodes': 800,  # Episodes 201-900 (700 episodes total)
-        'phase2_maps': ["BrandsHatch", "Spielberg", "MoscowRaceway"],
+        'phase2_maps': ["BrandsHatch", "IMS", "Spielberg"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
 
         # Phase 3: Random sampling from all maps
         'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
-        'phase3_maps': ["BrandsHatch", "Spielberg", "MoscowRaceway"],
+        'phase3_maps': ["BrandsHatch", "IMS", "Spielberg"],
     }
 
     # Discounting / target network
@@ -51,7 +51,7 @@ class Config:
     TAU = 0.005           # More conservative than previous 0.01 (prevents critic overestimation)
 
     # Learning rates (F1TENTH-optimized for high-dimensional LiDAR + fast dynamics)
-    ACTOR_LR = 1e-4       # Conservative for stable policy in unforgiving environment
+    ACTOR_LR = 3e-4       # Conservative for stable policy in unforgiving environment
     CRITIC_LR = 3e-4      # Higher critic LR to learn Q-values quickly from sparse crashes
     ALPHA_LR = 3e-4       # Standard entropy tuning rate
 
