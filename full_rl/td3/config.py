@@ -2,7 +2,7 @@ class Config:
     ENV_NAME = "f110-v0"
     MAP_NAME = "IMS"  # Default/starting map
     MAX_EPISODES = 1000
-    MAX_STEPS = 2_000_000
+    MAX_STEPS = 2_500_000
 
     MAX_SPEED = 8.0  # Increased from 6.0 m/s - higher speed target for faster lap times
     
