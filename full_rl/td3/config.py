@@ -38,12 +38,12 @@ class Config:
 
         # Phase 2: Rotate across multiple maps every 10 episodes
         'phase2_episodes': 800,  # Episodes 201-900 (700 episodes total)
-        'phase2_maps': ["BrandsHatch", "Oschersleben", "Spielberg"],
+        'phase2_maps': ["BrandsHatch", "Spielberg", "MoscowRaceway"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
 
         # Phase 3: Random sampling from all maps
         'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
-        'phase3_maps': ["BrandsHatch", "Oschersleben", "Spielberg"],
+        'phase3_maps': ["BrandsHatch", "Spielberg", "MoscowRaceway"],
     }
 
     # ==================================================================
@@ -113,7 +113,7 @@ class Config:
         'base_critic_lr': 5e-4,         # Base LR for mastered maps
         'boost_actor_lr': 5e-4,         # Boosted LR for hard maps (5× increase)
         'boost_critic_lr': 1e-3,        # Boosted LR for hard maps (2× increase)
-        'hard_maps': ['Spielberg'],     # Maps that trigger LR boost
+        'hard_maps': ['MoscowRaceway'], # Maps that trigger LR boost
         'mastery_threshold': 0.50,      # Below this mastery → use boost LR
         'check_interval': 25,           # Episodes between LR adjustments
     }

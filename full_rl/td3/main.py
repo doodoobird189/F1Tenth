@@ -1247,7 +1247,7 @@ def main():
     
     def evaluate_policy(agent, laps_per_item=2):
         """Deterministic evaluation on ALL maps - complete N laps per item"""
-        all_maps = ['BrandsHatch', 'Oschersleben', 'Spielberg']  # Match training curriculum
+        all_maps = ['BrandsHatch', 'Spielberg', 'MoscowRaceway']  # Match training curriculum
         
         total_reward_all_maps = 0
         total_laps_completed = 0
@@ -1433,7 +1433,7 @@ def main():
                 # Print training distribution
                 dist = curriculum.get_training_distribution()
                 print(f"\n📊 Training Distribution:")
-                for map_name in ['BrandsHatch', 'Oschersleben', 'Spielberg']:
+                for map_name in ['BrandsHatch', 'Spielberg', 'MoscowRaceway']:
                     print(f"  {map_name:15s}: {dist[map_name]:5.1f}%")
                 
                 # Adaptive Learning Rate Adjustment
