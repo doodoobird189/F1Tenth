@@ -1247,7 +1247,7 @@ def main():
     
     def evaluate_policy(agent, laps_per_item=2):
         """Deterministic evaluation on ALL maps - complete N laps per item"""
-        all_maps = ['BrandsHatch', 'Spielberg', 'Nuerburgring']  # Match training curriculum
+        all_maps = ['BrandsHatch', 'Oschersleben', 'Spielberg']  # Match training curriculum
         
         total_reward_all_maps = 0
         total_laps_completed = 0
@@ -1433,8 +1433,35 @@ def main():
                 # Print training distribution
                 dist = curriculum.get_training_distribution()
                 print(f"\n📊 Training Distribution:")
-                for map_name in ['BrandsHatch', 'Spielberg', 'Nuerburgring']:
+                for map_name in ['BrandsHatch', 'Oschersleben', 'Spielberg']:
                     print(f"  {map_name:15s}: {dist[map_name]:5.1f}%")
+                
+                # Adaptive Learning Rate Adjustment
+                if Config.ADAPTIVE_LR['enable'] and episode % Config.ADAPTIVE_LR['check_interval'] == 0:
+                    # Check if any hard map has low mastery
+                    needs_lr_boost = False
+                    for hard_map in Config.ADAPTIVE_LR['hard_maps']:
+                        if hard_map in curriculum.mastery_ema:
+                            mastery = curriculum.mastery_ema[hard_map]
+                            if mastery < Config.ADAPTIVE_LR['mastery_threshold']:
+                                needs_lr_boost = True
+                                print(f"\n🔥 LR Boost: {hard_map} mastery ({mastery:.1%}) < threshold ({Config.ADAPTIVE_LR['mastery_threshold']:.1%})")
+                                break
+                    
+                    # Update learning rates based on need
+                    if needs_lr_boost:
+                        new_actor_lr = Config.ADAPTIVE_LR['boost_actor_lr']
+                        new_critic_lr = Config.ADAPTIVE_LR['boost_critic_lr']
+                        if agent.current_actor_lr != new_actor_lr:
+                            agent.update_learning_rate(new_actor_lr, new_critic_lr)
+                            print(f"   Actor LR: {agent.current_actor_lr:.2e} | Critic LR: {agent.current_critic_lr:.2e}")
+                    else:
+                        new_actor_lr = Config.ADAPTIVE_LR['base_actor_lr']
+                        new_critic_lr = Config.ADAPTIVE_LR['base_critic_lr']
+                        if agent.current_actor_lr != new_actor_lr:
+                            agent.update_learning_rate(new_actor_lr, new_critic_lr)
+                            print(f"\n✅ LR Normalized: All maps stable")
+                            print(f"   Actor LR: {agent.current_actor_lr:.2e} | Critic LR: {agent.current_critic_lr:.2e}")
         else:
             # During exploration warmup, use BrandsHatch only
             current_map = 'BrandsHatch'

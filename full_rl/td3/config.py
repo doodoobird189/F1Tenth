@@ -2,7 +2,7 @@ class Config:
     ENV_NAME = "f110-v0"
     MAP_NAME = "BrandsHatch"  # Default/starting map
     MAX_EPISODES = 1000
-    MAX_STEPS = 4_000_000
+    MAX_STEPS = 2_500_000
 
     MAX_SPEED = 8.0  # Increased from 6.0 m/s - higher speed target for faster lap times
     
@@ -38,12 +38,12 @@ class Config:
 
         # Phase 2: Rotate across multiple maps every 10 episodes
         'phase2_episodes': 800,  # Episodes 201-900 (700 episodes total)
-        'phase2_maps': ["BrandsHatch", "Oschersleben", "Nuerburgring"],
+        'phase2_maps': ["BrandsHatch", "Oschersleben", "Spielberg"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
 
         # Phase 3: Random sampling from all maps
         'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
-        'phase3_maps': ["BrandsHatch", "Oschersleben", "Nuerburgring"],
+        'phase3_maps': ["BrandsHatch", "Oschersleben", "Spielberg"],
     }
 
     # ==================================================================
@@ -65,14 +65,19 @@ class Config:
     GAMMA = 0.99          # Standard (BDEvan5 uses 0.99)
     TAU = 0.005           # Standard (BDEvan5 uses 0.005)
 
-    # Learning rates - MATCHING BDEVAN5'S WORKING SETTINGS
-    ACTOR_LR = 3e-4       # BDEvan5's proven value (3e-3 was too aggressive for curriculum)
-    CRITIC_LR = 3e-4      # BDEvan5's proven value
+    # Learning rates - TD3 + Delayed Entropy settings
+    ACTOR_LR = 2e-4       # Higher LR safe with entropy regularization
+    CRITIC_LR = 5e-4      # Matching actor LR
 
     # TD3 target policy smoothing - STANDARD SETTINGS
     POLICY_NOISE = 0.2    # Standard (BDEvan5 uses 0.2)
     NOISE_CLIP = 0.5      # Standard (BDEvan5 uses 0.5)
-    POLICY_FREQ = 2       # STANDARD - BDEvan5 uses 2 (was 6!)
+    POLICY_FREQ = 2       # STANDARD - BDEvan5 uses 2
+    
+        # Entropy regularization (like SAC but for TD3)
+    USE_DELAYED_ENTROPY = False  # DISABLED FOR TESTING
+    ENTROPY_ALPHA = 1.0
+    AUTO_ENTROPY_TUNING = False      # Use automatic alpha tuning (SAC-style)
 
     # Replay buffer - MATCHING BDEVAN5
     BUFFER_SIZE = int(5e5)    # 500k transitions
@@ -99,4 +104,16 @@ class Config:
         'min_lap_distance': 250.0,     # Minimum distance to travel (meters) - tracks are ~320-360m
         'return_threshold': 25.0,      # Maximum distance from start for completion (meters)
         'min_progress': 0.8,           # Minimum track progress required (80%)
+    }
+    
+    # Adaptive Learning Rate Configuration (DISABLED - using TD3+Delayed Entropy instead)
+    ADAPTIVE_LR = {
+        'enable': False,                 # DISABLED: Using entropy regularization for stability
+        'base_actor_lr': 1e-4,          # Base LR for mastered maps
+        'base_critic_lr': 5e-4,         # Base LR for mastered maps
+        'boost_actor_lr': 5e-4,         # Boosted LR for hard maps (5× increase)
+        'boost_critic_lr': 1e-3,        # Boosted LR for hard maps (2× increase)
+        'hard_maps': ['Spielberg'],     # Maps that trigger LR boost
+        'mastery_threshold': 0.50,      # Below this mastery → use boost LR
+        'check_interval': 25,           # Episodes between LR adjustments
     }

@@ -2,7 +2,7 @@ class Config:
     ENV_NAME = "f110-v0"
     MAP_NAME = "BrandsHatch"  # Default/starting map
     MAX_EPISODES = 1000
-    MAX_STEPS = 4_000_000
+    MAX_STEPS = 2_500_000
 
     MAX_SPEED = 8.0  # Increased from 6.0 m/s - higher speed target for faster lap times
     
@@ -38,12 +38,12 @@ class Config:
 
         # Phase 2: Rotate across multiple maps every 10 episodes
         'phase2_episodes': 800,  # Episodes 201-900 (700 episodes total)
-        'phase2_maps': ["BrandsHatch", "Oschersleben", "Nuerburgring"],
+        'phase2_maps': ["BrandsHatch", "Oschersleben", "Spielberg"],
         'phase2_rotation_interval': 10,  # Switch map every 10 episodes
 
         # Phase 3: Random sampling from all maps
         'phase3_episodes': float('inf'),  # Episodes 2701+ (unlimited)
-        'phase3_maps': ["BrandsHatch", "Oschersleben", "Nuerburgring"],
+        'phase3_maps': ["BrandsHatch", "Oschersleben", "Spielberg"],
     }
 
     # Discounting / target network

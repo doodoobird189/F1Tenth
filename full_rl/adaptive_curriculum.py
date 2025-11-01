@@ -68,14 +68,14 @@ class AdaptiveCurriculum:
         
         self.episode_counts = {
             'BrandsHatch': 0,
-            'Spielberg': 0,
-            'Nuerburgring': 0
+            'Oschersleben': 0,
+            'Spielberg': 0
         }
         
         self.mastery_ema = {
             'BrandsHatch': 0.0,
-            'Spielberg': 0.0,
-            'Nuerburgring': 0.0
+            'Oschersleben': 0.0,
+            'Spielberg': 0.0
         }
         
         # Configuration
@@ -84,7 +84,7 @@ class AdaptiveCurriculum:
         self.mastery_ema_alpha = mastery_ema_alpha
         
         # Map unlock order
-        self.map_unlock_order = ['BrandsHatch', 'Spielberg', 'Nuerburgring']
+        self.map_unlock_order = ['BrandsHatch', 'Oschersleben', 'Spielberg']
 
     def select_map(self):
         """

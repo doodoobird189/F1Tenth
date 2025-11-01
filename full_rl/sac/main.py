@@ -1243,7 +1243,7 @@ def main():
     
     def evaluate_policy(agent, laps_per_item=2):
         """Deterministic evaluation on ALL maps - complete N laps per item"""
-        all_maps = ['BrandsHatch', 'Spielberg', 'Nuerburgring']  # Match training curriculum
+        all_maps = ['BrandsHatch', 'Oschersleben', 'Spielberg']  # Match training curriculum
         
         total_reward_all_maps = 0
         total_laps_completed = 0

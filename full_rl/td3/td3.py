@@ -66,6 +66,28 @@ class TD3:
 
         self.max_action = max_action
         self.total_it = 0
+        
+        # Store initial learning rates for adaptive LR
+        self.base_actor_lr = Config.ACTOR_LR
+        self.base_critic_lr = Config.CRITIC_LR
+        self.current_actor_lr = Config.ACTOR_LR
+        self.current_critic_lr = Config.CRITIC_LR
+
+    def update_learning_rate(self, actor_lr, critic_lr):
+        """Update learning rates for both optimizers"""
+        self.current_actor_lr = actor_lr
+        self.current_critic_lr = critic_lr
+        
+        # Update optimizer learning rates
+        for param_group in self.actor_optimizer.param_groups:
+            param_group['lr'] = actor_lr
+        for param_group in self.critic_optimizer.param_groups:
+            param_group['lr'] = critic_lr
+        
+        # Log to TensorBoard
+        if self.writer:
+            self.writer.add_scalar('Training/Actor_LR', actor_lr, self.total_it)
+            self.writer.add_scalar('Training/Critic_LR', critic_lr, self.total_it)
 
     def init_replay_buffer(self, state_dim, action_dim):
         """Initialize replay buffer with correct dimensions"""
@@ -89,10 +111,10 @@ class TD3:
         with torch.no_grad():
             action = self.actor(state).cpu().data.numpy().flatten()
 
-        # Add annealed exploration noise
+        # Add constant exploration noise (matches BDEvan5's working implementation)
         noise = np.zeros_like(action)
-        noise[0] = np.random.normal(0, 0.16)     # Steering noise
-        noise[1] = np.random.normal(0, 0.7)    # Speed noise (scaled for 8 m/s)
+        noise[0] = np.random.normal(0, 0.1)      # Steering noise (reduced from 0.16)
+        noise[1] = np.random.normal(0, 0.42)     # Speed noise (reduced from 0.7)
 
         action = action + noise
         # Clip steering and speed separately
@@ -155,10 +177,10 @@ class TD3:
 
 
         with torch.no_grad():
-            # Target policy smoothing: Add noise to target actions for robustness
+            # Target policy smoothing: Add noise to target actions (matches BDEvan5)
             noise = torch.zeros_like(action)
-            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.16   
-            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.7  
+            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1    # Reduced from 0.16
+            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.42   # Reduced from 0.7
             noise = noise.clamp(-Config.NOISE_CLIP, Config.NOISE_CLIP)
 
             # Target action with noise
@@ -166,24 +188,20 @@ class TD3:
             target_action[:, 0] = target_action[:, 0].clamp(-0.8, 0.8)
             target_action[:, 1] = target_action[:, 1].clamp(1.0, Config.MAX_SPEED)
 
-            # Target Q
+            # Target Q-values
             target_Q1, target_Q2 = self.critic_target(next_state, target_action)
             target_Q = torch.min(target_Q1, target_Q2)
-            target_Q = reward + not_done * Config.GAMMA * target_Q
             
-            # CRITICAL: Clip target Q-values to prevent explosive overestimation
-            # Based on reward analysis: per-step reward ~0.5-3.0, episodes ~500 steps
-            # Theoretical max Q ~ 300 (infinite horizon), but empirical rewards suggest much lower
-            # Tight clipping (50.0) prevents bootstrapping from inflated estimates
-            target_Q = torch.clamp(target_Q, min=-20.0, max=50.0)
+            # Standard TD3 target
+            target_Q = reward + not_done * Config.GAMMA * target_Q
 
 
         # Critic update with Huber loss (more stable than MSE for outliers)
         current_Q1, current_Q2 = self.critic(state, action)
         
-        # Compute TD errors for priority updates (CRITICAL FIX: Use only Q1 to match actor loss)
+        # Compute TD errors for priority updates (matches BDEvan5)
         with torch.no_grad():
-            # FIXED: TD error should match what the actor is optimizing against (Q1 only)
+            # TD error should match what the actor is optimizing against (Q1 only)
             td_errors = torch.abs(target_Q - current_Q1).detach().cpu().numpy().flatten()
             
         # Weighted loss for importance sampling
@@ -211,21 +229,7 @@ class TD3:
                 self.writer.add_scalar('Critic/Target_Q_Mean', target_Q.mean().item(), self.total_it)
                 self.writer.add_scalar('Critic/Target_Q_Std', target_Q.std().item(), self.total_it)
                 
-                # Q-value clipping statistics
-                # Compute unclipped target Q for comparison
-                with torch.no_grad():
-                    target_Q1_unc, target_Q2_unc = self.critic_target(next_state, target_action)
-                    target_Q_unclipped = torch.min(target_Q1_unc, target_Q2_unc)
-                    target_Q_unclipped = reward + not_done * Config.GAMMA * target_Q_unclipped
-                    
-                    clip_upper_pct = (target_Q_unclipped > 50.0).float().mean().item() * 100
-                    clip_lower_pct = (target_Q_unclipped < -20.0).float().mean().item() * 100
-                    
-                    self.writer.add_scalar('Critic/Q_Clipping_Upper_Pct', clip_upper_pct, self.total_it)
-                    self.writer.add_scalar('Critic/Q_Clipping_Lower_Pct', clip_lower_pct, self.total_it)
-                    self.writer.add_scalar('Critic/Target_Q_Unclipped_Mean', target_Q_unclipped.mean().item(), self.total_it)
-                
-                # TD Error analysis (FIXED: consistent with PER computation - Q1 only)
+                # TD Error analysis
                 td_error = torch.abs(target_Q - current_Q1).mean()
                 self.writer.add_scalar('Critic/TD_Error', td_error.item(), self.total_it)
                 
@@ -241,7 +245,7 @@ class TD3:
         if self.use_prioritized and idxs is not None:
             replay_buffer.update_priorities(idxs, td_errors)
         
-        # SAFEGUARD: Gradient clipping to prevent TD error explosion
+        # Gradient clipping to prevent TD error explosion (matches BDEvan5)
         critic_grad_norm = torch.nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=10.0)
         
         # Track critic loss for safeguards
@@ -265,18 +269,20 @@ class TD3:
 
         # Delayed policy updates
         if self.total_it % Config.POLICY_FREQ == 0:
-            # Compute actor loss - Use Q1 only as per TD3 paper (PER weights NOT applied to actor)
+            # Compute actor actions
             actor_actions = self.actor(state)
-            actor_loss = -self.critic.Q1(state, actor_actions).mean()  # Standard TD3 - no PER weights
+            
+            # Standard TD3: maximize Q only
+            actor_loss = -self.critic.Q1(state, actor_actions).mean()
             
             # Print actor loss for debugging every policy update
-            if self.total_it % (Config.POLICY_FREQ * 250) == 0:  # Every 250 policy updates (500 steps if POLICY_FREQ=2)
+            if self.total_it % (Config.POLICY_FREQ * 250) == 0:  # Every 250 policy updates
 
                 # Log to TensorBoard
                 if self.writer:
                     self.writer.add_scalar('Training/Actor_Loss', actor_loss.item(), self.total_it)
                     
-                    # Action distribution analysis (same as terminal output)
+                    # Action distribution analysis
                     self.writer.add_scalar('Policy/Steering_Mean', actor_actions[:, 0].mean().item(), self.total_it)
                     self.writer.add_scalar('Policy/Steering_Std', actor_actions[:, 0].std().item(), self.total_it)
                     self.writer.add_scalar('Policy/Speed_Mean', actor_actions[:, 1].mean().item(), self.total_it)
@@ -289,9 +295,9 @@ class TD3:
             self.actor_optimizer.zero_grad()
             actor_loss.backward()
             
-            # Monitor gradient norms for actor (do this BEFORE clipping to see real norms)
+            # Gradient clipping (matches BDEvan5 - relaxed for better learning)
             if self.total_it % (Config.POLICY_FREQ * 250) == 0:
-                # Get gradient norm before clipping
+                # Log gradient norms before clipping
                 total_norm = 0
                 for p in self.actor.parameters():
                     if p.grad is not None:
@@ -299,9 +305,8 @@ class TD3:
                         total_norm += param_norm.item() ** 2
                 raw_grad_norm = total_norm ** (1. / 2)
                 
-                # Now clip gradients
-                actor_grad_norm = torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=5.0)
-                #print(f"[TD3 Debug] Step {self.total_it} | Actor grad norm (raw): {raw_grad_norm:.6f}, (clipped): {actor_grad_norm:.6f}")
+                # Clip gradients
+                actor_grad_norm = torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=10.0)
                 
                 # Log to TensorBoard
                 if self.writer:
@@ -311,16 +316,13 @@ class TD3:
                 if actor_grad_norm > 25.0:
                     print(f"[TD3 WARNING] Large actor gradients detected! Norm: {actor_grad_norm}")
             else:
-                torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=5.0)
+                torch.nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=10.0)
             
             self.actor_optimizer.step()
 
-            # Soft update of target networks
-            for param, target_param in zip(self.critic.parameters(), self.critic_target.parameters()):
-                target_param.data.copy_(Config.TAU * param.data + (1 - Config.TAU) * target_param.data)
-
-            for param, target_param in zip(self.actor.parameters(), self.actor_target.parameters()):
-                target_param.data.copy_(Config.TAU * param.data + (1 - Config.TAU) * target_param.data)
+            # Soft update of target networks using helper function
+            soft_update(self.critic, self.critic_target, Config.TAU)
+            soft_update(self.actor, self.actor_target, Config.TAU)
             
         # Return training metrics
         metrics = {
