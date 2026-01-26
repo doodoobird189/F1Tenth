@@ -549,43 +549,92 @@ ros2 launch f1tenth_td3 td3_driver.launch.py model_path:=path/to/model.pth
 - Establishes best practices for autonomous racing
 - Validates sim-to-real transfer capabilities
 
-## Training Performance Analysis
+## Complete Training Performance Analysis
+
+> **📋 Comprehensive Academic Analysis**: For detailed theoretical background, methodology, and complete statistical analysis, see the full academic report: **[`report/stellenbosch_ee_report.pdf`](report/stellenbosch_ee_report.pdf)** - This 157-page research document provides in-depth technical analysis, literature review, and complete experimental methodology.
 
 ### Deep Learning Metrics - TD3 Algorithm
 
 #### Temporal Difference Error & Q-Function Learning
 <p align="center">
-  <img src="td3/data/plots/tensorboard_exports/Critic_TD_Error.png" alt="TD3 Temporal Difference Error" width="400"/>
-  <img src="td3/data/plots/tensorboard_exports/Critic_Q1_Mean.png" alt="TD3 Q1 Value Function" width="400"/>
+  <img src="td3/data/plots/tensorboard_exports/Critic_TD_Error.png" alt="TD3 Temporal Difference Error" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Critic_Q1_Mean.png" alt="TD3 Q1 Value Function" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Critic_Q2_Mean.png" alt="TD3 Q2 Value Function" width="300"/>
 </p>
 
-*TD Error convergence demonstrates stable value function learning. Q-values stabilize as policy improves, indicating successful critic network training.*
-
-#### Actor-Critic Loss Functions & Gradient Analysis
+#### Value Function Uncertainty & Target Networks
 <p align="center">
-  <img src="td3/data/plots/tensorboard_exports/Training_Actor_Loss.png" alt="TD3 Actor Loss" width="400"/>
-  <img src="td3/data/plots/tensorboard_exports/Training_Critic_Loss.png" alt="TD3 Critic Loss" width="400"/>
+  <img src="td3/data/plots/tensorboard_exports/Critic_Q1_Std.png" alt="Q1 Standard Deviation" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Critic_Q2_Std.png" alt="Q2 Standard Deviation" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Critic_Target_Q_Mean.png" alt="Target Q Networks" width="300"/>
 </p>
 
-*Actor loss reduction shows policy improvement over training. Critic loss convergence indicates successful value function approximation with minimal temporal difference errors.*
+#### Actor-Critic Loss Functions & Network Optimization
+<p align="center">
+  <img src="td3/data/plots/tensorboard_exports/Training_Actor_Loss.png" alt="TD3 Actor Loss" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Training_Critic_Loss.png" alt="TD3 Critic Loss" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Training_Average_Reward.png" alt="Average Reward Evolution" width="300"/>
+</p>
+
+#### Gradient Analysis & Training Stability
+<p align="center">
+  <img src="td3/data/plots/tensorboard_exports/Training_Actor_Grad_Norm.png" alt="Actor Gradient Norms" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Training_Critic_Grad_Norm.png" alt="Critic Gradient Norms" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Training_Episode_Done_Rate.png" alt="Episode Success Rate" width="300"/>
+</p>
+
+#### Policy Learning & Action Space Analysis
+<p align="center">
+  <img src="td3/data/plots/tensorboard_exports/Policy_Speed_Mean.png" alt="Speed Policy Evolution" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Policy_Speed_Std.png" alt="Speed Policy Variance" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Policy_Steering_Mean.png" alt="Steering Policy Evolution" width="300"/>
+</p>
+
+#### Curriculum Learning & Episode Statistics
+<p align="center">
+  <img src="td3/data/plots/tensorboard_exports/Curriculum_Current_Map.png" alt="Training Map Progression" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Training_Episode_Length.png" alt="Episode Length Evolution" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Training_Reward_Std.png" alt="Reward Variance Analysis" width="300"/>
+</p>
 
 ### Deep Learning Metrics - SAC Algorithm  
 
 #### Temporal Difference Error & Entropy Regularization
 <p align="center">
-  <img src="sac/data/plots/tensorboard_exports/Critic_TD_Error.png" alt="SAC Temporal Difference Error" width="400"/>
-  <img src="sac/data/plots/tensorboard_exports/SAC_Alpha.png" alt="SAC Entropy Coefficient" width="400"/>
+  <img src="sac/data/plots/tensorboard_exports/Critic_TD_Error.png" alt="SAC Temporal Difference Error" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/SAC_Alpha.png" alt="SAC Entropy Coefficient" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Critic_Q1_Mean.png" alt="SAC Q1 Function" width="300"/>
 </p>
 
-*SAC TD error shows robust learning with entropy regularization. Automatic temperature tuning (alpha) balances exploration-exploitation trade-off throughout training.*
-
-#### Policy Learning & Action Statistics
+#### Twin Critic Architecture & Value Function Analysis
 <p align="center">
-  <img src="td3/data/plots/tensorboard_exports/Policy_Speed_Mean.png" alt="Speed Policy Evolution" width="400"/>
-  <img src="td3/data/plots/tensorboard_exports/Policy_Steering_Mean.png" alt="Steering Policy Evolution" width="400"/>
+  <img src="sac/data/plots/tensorboard_exports/Critic_Q2_Mean.png" alt="SAC Q2 Function" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Critic_Target_Q_Mean.png" alt="SAC Target Networks" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Training_Critic_Loss.png" alt="SAC Critic Loss" width="300"/>
 </p>
 
-*Policy evolution shows increasing speed confidence and refined steering control as training progresses. Action distributions converge to optimal racing strategies.*
+#### Stochastic Policy Learning & Gradient Dynamics
+<p align="center">
+  <img src="sac/data/plots/tensorboard_exports/Training_Actor_Loss.png" alt="SAC Actor Loss" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Training_Actor_Grad_Norm.png" alt="SAC Actor Gradients" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Training_Critic_Grad_Norm.png" alt="SAC Critic Gradients" width="300"/>
+</p>
+
+#### Action Distribution & Policy Statistics
+<p align="center">
+  <img src="sac/data/plots/tensorboard_exports/Policy_Speed_Mean.png" alt="SAC Speed Policy" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Policy_Speed_Std.png" alt="SAC Speed Variance" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Policy_Steering_Mean.png" alt="SAC Steering Policy" width="300"/>
+</p>
+
+#### Training Performance & Episode Analysis
+<p align="center">
+  <img src="sac/data/plots/tensorboard_exports/Training_Reward_Mean.png" alt="SAC Reward Evolution" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Training_Episode_Done_Rate.png" alt="SAC Success Rate" width="300"/>
+  <img src="sac/data/plots/tensorboard_exports/Policy_Steering_Std.png" alt="Steering Policy Variance" width="300"/>
+</p>
+
+*Complete training analysis demonstrates: **TD Error convergence** (stable value learning), **Loss minimization** (successful optimization), **Gradient stability** (well-conditioned training), **Policy evolution** (learned racing strategies), and **Performance improvement** (quantified learning progress). See **[full academic report](report/stellenbosch_ee_report.pdf)** for theoretical analysis and statistical significance testing.*
 
 ## Comprehensive Trajectory Analysis
 

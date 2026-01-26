@@ -253,52 +253,58 @@ ros2 launch f1tenth_sac sac_driver.launch.py \
     safety_mode:=false
 ```
 
-## Advanced Training Analytics & Deep Learning Metrics
+## Complete Training Analytics & Maximum Entropy Learning Analysis
 
-### Maximum Entropy Learning Dynamics
+> **📋 Comprehensive Academic Documentation**: For detailed theoretical background, statistical analysis, and complete experimental methodology, see the full research report: **[`../report/stellenbosch_ee_report.pdf`](../report/stellenbosch_ee_report.pdf)** - This provides in-depth SAC algorithm analysis, entropy regularization theory, and comparative evaluation.
 
-#### Temporal Difference Error & Value Function Convergence
+### Temporal Difference Learning & Value Function Convergence
 <p align="center">
-  <img src="data/plots/tensorboard_exports/Critic_TD_Error.png" alt="SAC TD Error Evolution" width="450"/>
-  <img src="data/plots/tensorboard_exports/Critic_Q1_Mean.png" alt="Q-Function Learning" width="450"/>
+  <img src="data/plots/tensorboard_exports/Critic_TD_Error.png" alt="SAC TD Error Evolution" width="280"/>
+  <img src="data/plots/tensorboard_exports/Critic_Q1_Mean.png" alt="Q1 Function Learning" width="280"/>
+  <img src="data/plots/tensorboard_exports/Critic_Q2_Mean.png" alt="Q2 Function Learning" width="280"/>
 </p>
 
-*TD error convergence with entropy regularization shows robust value learning. Q-function evolution demonstrates stable approximation with reduced overestimation bias through twin critic architecture.*
-
-#### Entropy Regularization & Automatic Temperature Tuning
+### Twin Critic Architecture & Target Networks
 <p align="center">
-  <img src="data/plots/tensorboard_exports/SAC_Alpha.png" alt="Entropy Coefficient Evolution" width="450"/>
-  <img src="data/plots/tensorboard_exports/Training_Actor_Loss.png" alt="Actor Loss with Entropy" width="450"/>
+  <img src="data/plots/tensorboard_exports/Critic_Q1_Std.png" alt="Q1 Value Uncertainty" width="280"/>
+  <img src="data/plots/tensorboard_exports/Critic_Q2_Std.png" alt="Q2 Value Uncertainty" width="280"/>
+  <img src="data/plots/tensorboard_exports/Critic_Target_Q_Mean.png" alt="Target Network Evolution" width="280"/>
 </p>
 
-*Automatic temperature (alpha) tuning balances exploration-exploitation without manual hyperparameter adjustment. Actor loss includes entropy term promoting diverse action sampling for robust policy learning.*
-
-### Network Optimization & Training Stability
-
-#### Loss Function Analysis
+### Maximum Entropy Framework & Automatic Temperature Tuning
 <p align="center">
-  <img src="data/plots/tensorboard_exports/Training_Critic_Loss.png" alt="Twin Critic Loss" width="450"/>
-  <img src="data/plots/tensorboard_exports/Training_Actor_Grad_Norm.png" alt="Policy Gradient Norms" width="450"/>
+  <img src="data/plots/tensorboard_exports/SAC_Alpha.png" alt="Entropy Coefficient Evolution" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Actor_Loss.png" alt="Actor Loss with Entropy" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Critic_Loss.png" alt="Twin Critic Loss" width="280"/>
 </p>
 
-*Twin critic loss minimization reduces Q-value overestimation. Stable gradient norms indicate well-conditioned optimization landscape for reliable policy improvement.*
-
-### Stochastic Policy Development
-
-#### Action Distribution Evolution
+### Gradient Dynamics & Network Optimization
 <p align="center">
-  <img src="data/plots/tensorboard_exports/Policy_Speed_Mean.png" alt="Speed Policy Statistics" width="450"/>
-  <img src="data/plots/tensorboard_exports/Policy_Steering_Mean.png" alt="Steering Policy Statistics" width="450"/>
+  <img src="data/plots/tensorboard_exports/Training_Actor_Grad_Norm.png" alt="Policy Gradient Norms" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Critic_Grad_Norm.png" alt="Critic Gradient Norms" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Reward_Mean.png" alt="Mean Reward Evolution" width="280"/>
 </p>
 
-*Policy statistics show evolution from exploration to refined control. Mean action values converge to optimal racing strategies while maintaining stochastic diversity for robustness.*
+### Stochastic Policy Learning & Action Statistics
+<p align="center">
+  <img src="data/plots/tensorboard_exports/Policy_Speed_Mean.png" alt="Speed Policy Statistics" width="280"/>
+  <img src="data/plots/tensorboard_exports/Policy_Speed_Std.png" alt="Speed Policy Variance" width="280"/>
+  <img src="data/plots/tensorboard_exports/Policy_Steering_Mean.png" alt="Steering Policy Statistics" width="280"/>
+</p>
 
-### Comprehensive Learning Overview
+### Advanced Policy Analysis & Exploration Dynamics
+<p align="center">
+  <img src="data/plots/tensorboard_exports/Policy_Steering_Std.png" alt="Steering Policy Variance" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Reward_Std.png" alt="Reward Variance Analysis" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Episode_Done_Rate.png" alt="Episode Success Rate" width="280"/>
+</p>
+
+### Complete Training Overview & Performance Summary
 <p align="center">
   <img src="data/plots/tensorboard_exports/training_summary.png" alt="SAC Training Dashboard" width="600"/>
 </p>
 
-*Complete training analysis demonstrates SAC's superior sample efficiency and stability through entropy-regularized learning, automatic temperature tuning, and twin critic architecture.*
+*This complete analysis demonstrates SAC's **maximum entropy learning**, **automatic temperature tuning**, **twin critic architecture**, and **stochastic policy optimization**. The metrics show superior sample efficiency, robust exploration-exploitation balance, and stable convergence through entropy regularization. The **automatic alpha tuning** eliminates manual hyperparameter adjustment while **twin critics** reduce Q-value overestimation bias. For theoretical foundations and statistical analysis, see the **[comprehensive academic report](../report/stellenbosch_ee_report.pdf)**.*
 
 ## Advanced Configuration
 

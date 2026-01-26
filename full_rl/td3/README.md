@@ -397,46 +397,67 @@ monitor = LearningCurveMonitor(
 - Early stopping detection  
 - Performance regression alerts
 
-## Advanced Training Analytics
+## Complete Training Analytics & Deep Learning Analysis
 
-### Temporal Difference Learning Analysis
+> **📋 For Complete Technical Analysis**: See the comprehensive academic report at **[`../report/stellenbosch_ee_report.pdf`](../report/stellenbosch_ee_report.pdf)** for detailed theoretical background, experimental methodology, statistical analysis, and comparative algorithm evaluation.
+
+### Value Function Learning & Temporal Difference Analysis
 <p align="center">
-  <img src="data/plots/tensorboard_exports/Critic_TD_Error.png" alt="TD Error Convergence" width="450"/>
-  <img src="data/plots/tensorboard_exports/Critic_Q1_Mean.png" alt="Q-Value Estimation" width="450"/>
+  <img src="data/plots/tensorboard_exports/Critic_TD_Error.png" alt="TD Error Convergence" width="280"/>
+  <img src="data/plots/tensorboard_exports/Critic_Q1_Mean.png" alt="Q1 Value Function" width="280"/>
+  <img src="data/plots/tensorboard_exports/Critic_Q2_Mean.png" alt="Q2 Value Function" width="280"/>
 </p>
 
-*TD error convergence demonstrates successful value function approximation. Q-value evolution shows policy improvement as the agent learns optimal racing strategies.*
-
-### Loss Function Analysis & Network Optimization
+### Twin Critic Architecture & Target Networks
 <p align="center">
-  <img src="data/plots/tensorboard_exports/Training_Actor_Loss.png" alt="Actor Network Loss" width="450"/>
-  <img src="data/plots/tensorboard_exports/Training_Critic_Loss.png" alt="Critic Network Loss" width="450"/>
+  <img src="data/plots/tensorboard_exports/Critic_Q1_Std.png" alt="Q1 Standard Deviation" width="280"/>
+  <img src="data/plots/tensorboard_exports/Critic_Q2_Std.png" alt="Q2 Standard Deviation" width="280"/>
+  <img src="data/plots/tensorboard_exports/Critic_Target_Q_Mean.png" alt="Target Q Networks" width="280"/>
 </p>
 
-*Actor loss reduction indicates successful policy gradient learning. Critic loss stabilization shows effective temporal difference error minimization for stable value estimation.*
-
-### Gradient Flow & Training Stability
+### Loss Function Evolution & Network Optimization
 <p align="center">
-  <img src="data/plots/tensorboard_exports/Training_Actor_Grad_Norm.png" alt="Actor Gradient Norms" width="450"/>
-  <img src="data/plots/tensorboard_exports/Training_Critic_Grad_Norm.png" alt="Critic Gradient Norms" width="450"/>
+  <img src="data/plots/tensorboard_exports/Training_Actor_Loss.png" alt="Actor Network Loss" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Critic_Loss.png" alt="Critic Network Loss" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Average_Reward.png" alt="Average Reward Progress" width="280"/>
 </p>
 
-*Gradient norm analysis reveals stable training dynamics without exploding or vanishing gradients. Consistent gradient magnitudes indicate well-tuned learning rates and network architectures.*
-
-### Policy Learning & Action Space Evolution
+### Gradient Flow Analysis & Training Stability
 <p align="center">
-  <img src="data/plots/tensorboard_exports/Policy_Speed_Mean.png" alt="Speed Policy Development" width="450"/>
-  <img src="data/plots/tensorboard_exports/Policy_Steering_Mean.png" alt="Steering Policy Refinement" width="450"/>
+  <img src="data/plots/tensorboard_exports/Training_Actor_Grad_Norm.png" alt="Actor Gradient Norms" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Critic_Grad_Norm.png" alt="Critic Gradient Norms" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Actor_Grad_Norm_Raw.png" alt="Raw Actor Gradients" width="280"/>
 </p>
 
-*Policy evolution shows increasing speed confidence and refined steering precision. Action space exploration gradually focuses on high-performance racing strategies.*
-
-### Comprehensive Training Summary
+### Policy Development & Action Space Evolution
 <p align="center">
-  <img src="data/plots/tensorboard_exports/training_summary.png" alt="Training Overview Dashboard" width="600"/>
+  <img src="data/plots/tensorboard_exports/Policy_Speed_Mean.png" alt="Speed Policy Development" width="280"/>
+  <img src="data/plots/tensorboard_exports/Policy_Speed_Std.png" alt="Speed Policy Variance" width="280"/>
+  <img src="data/plots/tensorboard_exports/Policy_Steering_Mean.png" alt="Steering Policy Refinement" width="280"/>
 </p>
 
-*Complete training dashboard provides holistic view of learning progress, combining reward evolution, loss convergence, and policy development metrics.*
+### Advanced Policy Statistics & Deterministic Control
+<p align="center">
+  <img src="data/plots/tensorboard_exports/Policy_Steering_Std.png" alt="Steering Policy Variance" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Reward_Mean.png" alt="Mean Reward Evolution" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Reward_Std.png" alt="Reward Variance Analysis" width="280"/>
+</p>
+
+### Episode Analysis & Curriculum Learning
+<p align="center">
+  <img src="data/plots/tensorboard_exports/Training_Episode_Length.png" alt="Episode Length Evolution" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Episode_Done_Rate.png" alt="Episode Success Rate" width="280"/>
+  <img src="data/plots/tensorboard_exports/Training_Episode_Reward.png" alt="Episode Reward Distribution" width="280"/>
+</p>
+
+### Curriculum Learning & Map Progression  
+<p align="center">
+  <img src="data/plots/tensorboard_exports/Curriculum_Current_Map.png" alt="Training Map Progression" width="280"/>
+  <img src="data/plots/tensorboard_exports/Curriculum_Training_Episode.png" alt="Curriculum Episode Tracking" width="280"/>
+  <img src="data/plots/tensorboard_exports/training_summary.png" alt="Complete Training Overview" width="280"/>
+</p>
+
+*This comprehensive analysis demonstrates TD3's **deterministic policy learning**, **twin critic stability**, **delayed policy updates**, and **target policy smoothing**. The metrics show successful convergence of value functions, stable gradient flow, and progressive policy improvement through curriculum learning. For detailed theoretical analysis and statistical significance testing, see the **[complete academic report](../report/stellenbosch_ee_report.pdf)**.*
 ```
 Episode 200:  [Cautious, wide lines, slow corners]
 Episode 800:  [Moderate aggression, tighter lines]  
