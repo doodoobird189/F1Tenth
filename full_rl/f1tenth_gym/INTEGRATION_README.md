@@ -189,7 +189,7 @@ env.close()
 map_path = os.path.abspath('path/to/map')
 ```
 
-## 🔬 Research Applications
+## Research Applications
 
 This environment setup supports:
 - **Algorithm Comparison**: TD3 vs SAC performance analysis

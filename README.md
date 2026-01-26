@@ -159,12 +159,13 @@ ros2 launch f1tenth_td3 complete_system.launch.py
 - **Gazebo**: 3D physics simulation
 - **Physical Car**: Real F1TENTH vehicle deployment
 
-## Training Visualizations
+## Training Performance Overview
 
-<p align="center">
-  <img src="full_rl/data/plots/learning_curve_td3.png" alt="TD3 Learning Curve" width="400"/>
-  <img src="full_rl/data/plots/sac_training_analysis.png" alt="SAC Training Analysis" width="400"/>
-</p>
+**TD3 Learning Dynamics**: The TD3 algorithm demonstrates strong learning progression through deterministic policy optimization. Training shows consistent reward improvement with characteristic temporal difference error reduction as the twin critic networks learn accurate value function approximations. The delayed policy updates and target policy smoothing contribute to stable convergence without the typical oscillations seen in standard actor-critic methods.
+
+**SAC Learning Characteristics**: SAC exhibits robust learning through maximum entropy reinforcement learning, automatically balancing exploration and exploitation via entropy regularization. The training dynamics show adaptive temperature tuning (alpha parameter) that optimally manages the exploration-exploitation trade-off without manual hyperparameter adjustment. This results in more sample-efficient learning and superior generalization across different racing scenarios.
+
+*For detailed training metrics including TD error evolution, loss functions, gradient analysis, and complete statistical evaluation, see the comprehensive training visualizations in the algorithm-specific documentation: [`full_rl/td3/README.md`](full_rl/td3/README.md) and [`full_rl/sac/README.md`](full_rl/sac/README.md).*
 
 ## Academic Documentation
 

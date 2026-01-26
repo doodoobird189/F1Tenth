@@ -284,13 +284,17 @@ ros2 launch f1tenth_td3 td3_driver.launch.py model_path:=path/to/model.pth
 - Establishes best practices for autonomous racing
 - Validates sim-to-real transfer capabilities
 
-## Visualization Gallery
+## Algorithm Learning Analysis
 
-### Learning Curves
-<p align="center">
-  <img src="data/plots/learning_curve_td3.png" alt="TD3 Learning Progress" width="300"/>
-  <img src="data/plots/sac_training_analysis.png" alt="SAC Training Analysis" width="300"/>
-</p>
+### TD3 Training Characteristics
+TD3 (Twin Delayed Deep Deterministic Policy Gradient) demonstrates exceptional learning stability through its three key innovations: **twin critic networks** that reduce overestimation bias, **delayed policy updates** that improve value function accuracy, and **target policy smoothing** that reduces variance. The training progression shows consistent reward improvement with characteristic deterministic policy convergence patterns.
+
+### SAC Training Dynamics  
+SAC (Soft Actor-Critic) exhibits superior sample efficiency through **maximum entropy learning**, where the algorithm automatically balances exploration and exploitation via entropy regularization. The **automatic temperature tuning** eliminates manual hyperparameter adjustment while maintaining optimal exploration throughout training. This results in more robust policies that generalize better across different racing conditions.
+
+*Complete training metrics including temporal difference error analysis, loss function evolution, gradient dynamics, and policy development statistics are available in the detailed algorithm documentation: [`td3/README.md`](td3/README.md) and [`sac/README.md`](sac/README.md). These provide comprehensive TensorBoard visualizations and statistical analysis of the learning process.*
+
+## Performance Visualization Gallery
 
 ### Performance Comparison  
 <p align="center">
@@ -421,22 +425,22 @@ ros2 launch f1tenth_td3 complete_system.launch.py
 
 ```
 full_rl/
-├── 🤖 td3/                          # TD3 Implementation
+├── td3/                          # TD3 Implementation
 │   ├── main.py                      # Training script
 │   ├── td3.py                       # Algorithm implementation  
 │   ├── model.py                     # Neural network architectures
 │   ├── config.py                    # Hyperparameters
 │   └── car_deployment/              # ROS2 integration
-├── 🤖 sac/                          # SAC Implementation  
+├── sac/                          # SAC Implementation  
 │   ├── main.py                      # Training script
 │   ├── sac.py                       # Algorithm implementation
 │   ├── model.py                     # Neural network architectures
 │   ├── config.py                    # Hyperparameters  
 │   └── car_deployment/              # ROS2 integration
-├── 🎮 pure_pursuit/                 # Pure Pursuit Controller
+├── pure_pursuit/                 # Pure Pursuit Controller
 │   ├── main.py                      # Implementation
 │   └── speed_profile_analysis.png   # Performance analysis
-├── 🎮 follow_the_gap/               # Follow-the-Gap Controller
+├── follow_the_gap/               # Follow-the-Gap Controller
 │   └── main.py                      # Implementation
 ├──  f1tenth_gym/                  # Racing Environment
 │   └── gym/                         # F1TENTH simulation
@@ -501,7 +505,7 @@ full_rl/
 - **Multi-track Training**: Generalization across track types
 - **Real-time Monitoring**: Live training visualization
 
-## 🚗 ROS2 Real-World Deployment
+## ROS2 Real-World Deployment
 
 ### Supported Deployment Modes
 
@@ -535,7 +539,7 @@ ros2 launch f1tenth_td3 td3_driver.launch.py model_path:=path/to/model.pth
 - **Control Loop**: 50Hz real-time decision making
 - **Safety Systems**: Emergency braking and collision avoidance
 
-## 🔬 Research Contributions
+## Research Contributions
 
 ### Technical Innovations
 1. **Enhanced State Representation**: LiDAR + dynamics fusion
@@ -696,13 +700,13 @@ ros2 launch f1tenth_td3 td3_driver.launch.py model_path:=path/to/model.pth
 3. Add launch files and parameters
 4. Test in simulation before hardware deployment
 
-## 🎓 Educational Value
+## Educational Value
 
 This project demonstrates mastery of:
 
-- **🤖 Deep Learning**: Neural network design, optimization, regularization
+- **Deep Learning**: Neural network design, optimization, regularization
 - ** Reinforcement Learning**: Policy gradient methods, value functions, exploration
-- **🚗 Robotics**: Sensor fusion, real-time control, ROS2 integration  
+- **Robotics**: Sensor fusion, real-time control, ROS2 integration  
 - ** Software Engineering**: Modular design, testing, documentation
 - ** Research Methodology**: Experimental design, statistical analysis, reporting
 
@@ -720,7 +724,7 @@ This project demonstrates mastery of:
 - **Human-AI Interaction**: Mixed racing scenarios
 - **Interpretability**: Understanding learned racing strategies
 
-## 📞 Technical Support
+## Technical Support
 
 ### Common Issues
 - **CUDA Setup**: Ensure PyTorch CUDA compatibility

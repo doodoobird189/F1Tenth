@@ -361,7 +361,7 @@ ros2 launch f1tenth_td3 td3_driver.launch.py \
     device:=cuda
 ```
 
-## 🔬 Advanced Features
+## Advanced Features
 
 ### Prioritized Experience Replay
 ```python

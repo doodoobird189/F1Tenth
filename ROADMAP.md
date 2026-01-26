@@ -18,7 +18,7 @@
 
 ##  Short-term Enhancements (3-6 months)
 
-### 🤖 **Algorithm Improvements**
+### Algorithm Improvements
 1. **PPO Implementation**: Add Proximal Policy Optimization for comparison
 2. **Distributional RL**: Implement distributional variants (Distributional TD3/SAC)
 3. **Model-Based Extensions**: Integrate world models for sample efficiency
@@ -36,7 +36,7 @@
 3. **Model Compression**: Quantization for edge deployment
 4. **Automated CI/CD**: Continuous integration for algorithm testing
 
-## 🌟 Medium-term Goals (6-12 months)
+## Medium-term Goals (6-12 months)
 
 ###  **Advanced Racing Features**
 1. **Strategic Racing**: Fuel management, tire wear simulation
@@ -56,7 +56,7 @@
 3. **Sensor Fusion**: Camera + LiDAR integration
 4. **Hardware Optimization**: Embedded system deployment
 
-## 🔬 Long-term Vision (1-2 years)
+## Long-term Vision (1-2 years)
 
 ###  **Autonomous Racing Ecosystem**
 1. **Racing League Platform**: Online competitive racing environment
@@ -70,7 +70,7 @@
 3. **Hardware Integration**: Support for multiple F1TENTH platforms
 4. **Documentation Hub**: Comprehensive learning resources
 
-### 🎓 **Academic Contributions**
+### Academic Contributions
 1. **Research Publications**: Peer-reviewed papers on racing algorithms
 2. **Conference Presentations**: Share findings at robotics conferences
 3. **Workshop Organization**: Host autonomous racing workshops
@@ -188,7 +188,7 @@ This roadmap represents an ambitious but achievable path forward for autonomous 
 
 *The future of autonomous racing is bright, and this project provides a solid foundation for continued innovation and discovery. Together, we can push the boundaries of what's possible in high-performance autonomous systems!* 
 
-## 📞 **Get Involved**
+## Get Involved
 
 Interested in contributing to this exciting project? Here's how you can help:
 

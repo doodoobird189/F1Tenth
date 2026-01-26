@@ -17,7 +17,7 @@ This final year engineering project demonstrates the application of **state-of-t
 
 ---
 
-## 🤖 **Technical Implementation**
+## Technical Implementation
 
 ### **Deep Reinforcement Learning Algorithms**
 
@@ -98,12 +98,12 @@ This final year engineering project demonstrates the application of **state-of-t
 ### **Software Architecture**
 ```
 F1TENTH Racing System
-├──  AI Layer (TD3/SAC Algorithms)
-├── 🎮 Classical Controllers (Pure Pursuit/FTG)  
-├── 🌍 Simulation Environment (F1TENTH Gym)
-├──  Evaluation Framework (Statistical Analysis)
-├── 🚗 ROS2 Integration (Real-world Deployment)
-└──  Monitoring & Visualization Tools
+├── AI Layer (TD3/SAC Algorithms)
+├── Classical Controllers (Pure Pursuit/FTG)  
+├── Simulation Environment (F1TENTH Gym)
+├── Evaluation Framework (Statistical Analysis)
+├── ROS2 Integration (Real-world Deployment)
+└── Monitoring & Visualization Tools
 ```
 
 ### **Advanced Features**
@@ -121,7 +121,7 @@ F1TENTH Racing System
 
 ---
 
-## 🎓 **Skills Demonstrated**
+## Skills Demonstrated
 
 ### **Artificial Intelligence & Machine Learning**
 - Deep Reinforcement Learning (Policy Gradient Methods)
@@ -160,7 +160,7 @@ F1TENTH Racing System
 
 ---
 
-## 🔬 **Research Impact**
+## Research Impact
 
 ### **Academic Contributions**
 - **Comprehensive Comparison**: First systematic evaluation of DRL vs classical methods for F1TENTH
@@ -238,7 +238,7 @@ F1TENTH Racing System
 
 ---
 
-## 📞 **Contact & Next Steps**
+## Contact & Next Steps
 
 This project represents a **comprehensive demonstration of engineering excellence** combining:
 - Advanced AI/ML techniques
