@@ -4,27 +4,27 @@
   <img src="plots/lap_time_comparison_20251102_225415.png" alt="Performance Comparison" width="500"/>
 </p>
 
-## 🎯 Overview
+## Overview
 
 This evaluation system provides **rigorous benchmarking** of autonomous racing algorithms through systematic performance analysis across multiple tracks, metrics, and conditions. It enables fair comparison between Deep Reinforcement Learning algorithms (TD3, SAC) and classical baselines (Pure Pursuit, Follow-the-Gap).
 
-## 📊 Evaluation Framework
+## Evaluation Framework
 
-### 🏁 Test Scenarios
+### Test Scenarios
 
 #### **Track Diversity**
-- **🏎️ BrandsHatch**: Technical track with tight corners and elevation changes
-- **🏎️ Nürburgring**: Complex circuit with long straights and chicanes  
-- **🏎️ Spielberg**: High-speed track with fast corners and overtaking zones
+- **BrandsHatch**: Technical track with tight corners and elevation changes
+- **Nürburgring**: Complex circuit with long straights and chicanes  
+- **Spielberg**: High-speed track with fast corners and overtaking zones
 
 #### **Performance Metrics**
-- **⏱️ Lap Time**: Primary racing performance indicator
-- **✅ Success Rate**: Completion percentage (crash-free laps)
-- **🚀 Maximum Speed**: Peak velocity achieved on track
-- **📈 Trajectory Quality**: Smoothness and racing line optimality
-- **⚡ Control Stability**: Action variance and consistency
+- **Lap Time**: Primary racing performance indicator
+- **Success Rate**: Completion percentage (crash-free laps)
+- **Maximum Speed**: Peak velocity achieved on track
+- **Trajectory Quality**: Smoothness and racing line optimality
+- **Control Stability**: Action variance and consistency
 
-### 🧪 Testing Methodology
+### Testing Methodology
 
 #### **Standardized Protocol**
 ```python
@@ -38,13 +38,13 @@ EVALUATION_PROTOCOL = {
 ```
 
 #### **Statistical Analysis**
-- **📈 Mean Performance**: Central tendency across runs
-- **📊 Standard Deviation**: Performance consistency  
-- **📉 Confidence Intervals**: Statistical significance testing
-- **🔍 Outlier Detection**: Identify exceptional cases
-- **📋 Hypothesis Testing**: Validate performance differences
+- **Mean Performance**: Central tendency across runs
+- **Standard Deviation**: Performance consistency  
+- **Confidence Intervals**: Statistical significance testing
+- **Outlier Detection**: Identify exceptional cases
+- **Hypothesis Testing**: Validate performance differences
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Run Complete Evaluation Suite
 ```bash
@@ -79,40 +79,40 @@ python utils_eval.py --generate_report --output_format pdf
 python utils_eval.py --statistical_analysis --alpha 0.05
 ```
 
-## 📁 Test Suite Structure
+## Test Suite Structure
 
 ```
 comprehensive_evaluation/
-├── 📊 Core Test Scripts
+├── Core Test Scripts
 │   ├── test1_performance.py      # Speed & efficiency benchmarks  
 │   ├── test2_robustness.py       # Reliability & stability tests
 │   ├── test3_visualization.py    # Trajectory & behavior analysis
 │   └── run_all_tests.py          # Complete evaluation pipeline
-├── 🔧 Supporting Infrastructure  
+├── Supporting Infrastructure  
 │   ├── utils_eval.py             # Evaluation utilities & metrics
 │   ├── baseline_wrappers.py      # Classical algorithm interfaces
 │   └── config_eval.py            # Evaluation configuration
-├── 📈 Results & Analysis
+├── Results & Analysis
 │   ├── plots/                    # Generated visualizations
 │   ├── results/                  # Raw performance data
 │   ├── tables/                   # Summary statistics  
 │   └── logs/                     # Detailed execution logs
-└── 📋 Documentation
+└── Documentation
     ├── README.md                 # This file
     └── quickstart.sh             # Automated setup script
 ```
 
-## 📈 Performance Analysis
+## Performance Analysis
 
-### 🏆 Latest Benchmark Results
+### Latest Benchmark Results
 
 #### **Overall Performance Ranking**
 
 | Rank | Algorithm      | Avg Lap Time | Success Rate | Speed Score | Overall Score |
 |------|----------------|--------------|--------------|-------------|---------------|
-| 🥇   | **TD3**        | **24.2s**    | 95%          | **8.5 m/s** | **92.3**     |
-| 🥈   | **SAC**        | 25.1s        | **98%**      | 7.9 m/s     | **89.7**     |
-| 🥉   | Pure Pursuit   | 26.8s        | 92%          | 6.2 m/s     | 78.4         |
+| 1st  | **TD3**        | **24.2s**    | 95%          | **8.5 m/s** | **92.3**     |
+| 2nd  | **SAC**        | 25.1s        | **98%**      | 7.9 m/s     | **89.7**     |
+| 3rd  | Pure Pursuit   | 26.8s        | 92%          | 6.2 m/s     | 78.4         |
 | 4th  | Follow-the-Gap | 28.5s        | 88%          | 5.8 m/s     | 71.2         |
 
 #### **Track-Specific Performance**
@@ -122,7 +122,7 @@ comprehensive_evaluation/
   <img src="plots/lap_time_boxplot_20251102_225415.png" alt="Lap Time Distribution" width="400"/>
 </p>
 
-### 📊 Detailed Metrics Analysis
+### Detailed Metrics Analysis
 
 #### **BrandsHatch Circuit Results**
 ```
@@ -163,9 +163,9 @@ Algorithm Performance:
 └── Follow-the-Gap: 28.8s (±0.9s), 88% success, 5.8 m/s peak
 ```
 
-## 🔍 Detailed Test Descriptions
+##  Detailed Test Descriptions
 
-### 🏁 Test 1: Performance Benchmarking
+###  Test 1: Performance Benchmarking
 
 **Objective**: Measure raw racing performance across standardized conditions
 
@@ -210,13 +210,13 @@ def performance_test(algorithm, track, num_episodes=50):
 
 *Speed distribution analysis showing different algorithm characteristics*
 
-### 🛡️ Test 2: Robustness Analysis
+###  Test 2: Robustness Analysis
 
 **Objective**: Evaluate algorithm reliability under various perturbations
 
 #### **Stress Test Conditions**
-- **🌪️ Sensor Noise**: LiDAR measurement uncertainty (0.1-0.5m std)
-- **⚡ Actuator Lag**: Control delay simulation (10-50ms)  
+- ** Sensor Noise**: LiDAR measurement uncertainty (0.1-0.5m std)
+- ** Actuator Lag**: Control delay simulation (10-50ms)  
 - **🌊 Track Variations**: Surface friction changes (0.7-1.3x)
 - **🎲 Random Disturbances**: Wind effects and external forces
 
@@ -247,7 +247,7 @@ Actuator Delay Tolerance (30ms lag):
 └── Follow-the-Gap: 86% of baseline performance
 ```
 
-### 🎨 Test 3: Trajectory Visualization & Analysis
+###  Test 3: Trajectory Visualization & Analysis
 
 **Objective**: Analyze racing strategies and behavioral patterns
 
@@ -286,7 +286,7 @@ def analyze_racing_behavior(trajectory_data):
 
 *Steering control distribution showing smoothness and aggressiveness characteristics*
 
-## 🔧 Configuration & Customization
+##  Configuration & Customization
 
 ### Evaluation Settings
 ```python
@@ -369,7 +369,7 @@ class CustomMetrics:
         return np.mean([max(0, dist - threshold) for dist in min_distances])
 ```
 
-## 📋 Automated Reporting
+##  Automated Reporting
 
 ### Performance Report Generation
 ```bash
@@ -400,7 +400,7 @@ python -m streamlit run evaluation_dashboard.py
 # - Export capabilities
 ```
 
-## 🧪 Statistical Analysis
+##  Statistical Analysis
 
 ### Hypothesis Testing Framework
 ```python
@@ -539,20 +539,20 @@ def detect_performance_regression(current_results, baseline_results, threshold=0
 - **Performance Optimization**: Data-driven algorithm improvement  
 - **Deployment Readiness**: Real-world performance prediction
 
-## 🚀 Future Enhancements
+##  Future Enhancements
 
 ### Planned Features
 - **🌐 Multi-Track Curriculum**: Progressive evaluation across track difficulties
-- **⚡ Real-Time Evaluation**: Live performance monitoring during training
+- ** Real-Time Evaluation**: Live performance monitoring during training
 - **🤖 Automated Hyperparameter Tuning**: Performance-driven optimization
-- **📊 Advanced Visualization**: 3D trajectory analysis and VR integration
+- ** Advanced Visualization**: 3D trajectory analysis and VR integration
 
 ### Integration Opportunities  
 - **🔗 MLflow Integration**: Experiment tracking and model registry
-- **☁️ Cloud Evaluation**: Distributed testing on cloud infrastructure
+- ** Cloud Evaluation**: Distributed testing on cloud infrastructure
 - **📱 Mobile Dashboard**: Remote monitoring and analysis capabilities
 - **🤝 Community Platform**: Shared benchmarking and leaderboards
 
 ---
 
-*📊 **Rigorous evaluation drives reliable autonomous racing performance!** This comprehensive system ensures thorough, scientific assessment of racing algorithms for both research and practical applications.*
+* **Rigorous evaluation drives reliable autonomous racing performance!** This comprehensive system ensures thorough, scientific assessment of racing algorithms for both research and practical applications.*

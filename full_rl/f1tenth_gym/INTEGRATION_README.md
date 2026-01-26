@@ -2,7 +2,7 @@
 
 This directory contains the F1TENTH Gym environment, specifically configured and optimized for deep reinforcement learning training with TD3 and SAC algorithms.
 
-## 📋 Overview
+##  Overview
 
 The F1TENTH Gym provides a realistic simulation environment for autonomous racing research. This setup is optimized for:
 - **High-dimensional State Spaces**: 1080-point LiDAR observations
@@ -10,7 +10,7 @@ The F1TENTH Gym provides a realistic simulation environment for autonomous racin
 - **Multiple Track Layouts**: Diverse training environments
 - **Realistic Physics**: Accurate vehicle dynamics simulation
 
-## 🏗️ Directory Structure
+##  Directory Structure
 
 ```
 f1tenth_gym/
@@ -27,7 +27,7 @@ f1tenth_gym/
 └── README.md                  # Original documentation
 ```
 
-## 🎯 Key Features for RL Training
+##  Key Features for RL Training
 
 ### Environment Characteristics
 - **Observation Space**: High-dimensional LiDAR + vehicle dynamics
@@ -50,7 +50,7 @@ Available maps for curriculum learning:
 - **Vehicle Parameters**: Adjustable mass, wheelbase, tire properties
 - **Map Loading**: Custom track import capabilities
 
-## 🚀 Usage in RL Training
+##  Usage in RL Training
 
 ### Environment Creation
 ```python
@@ -89,7 +89,7 @@ action = [steering_angle, speed]  # [-1, 1] normalized
 obs, reward, done, truncated, info = env.step(action)
 ```
 
-## ⚙️ Configuration for RL
+##  Configuration for RL
 
 ### Optimized Settings
 Our RL training uses these optimized parameters:
@@ -119,7 +119,7 @@ map_name/
 └── map_name_raceline.csv # Optional racing line (if available)
 ```
 
-## 🔧 Customization for Research
+##  Customization for Research
 
 ### Custom Reward Functions
 The base environment provides minimal rewards. Our RL implementations add:
@@ -146,7 +146,7 @@ speed: [0.0, 8.0] m/s
 # Scaling applied in agent action methods
 ```
 
-## 📊 Performance Considerations
+##  Performance Considerations
 
 ### Computational Efficiency
 - **Vectorized Operations**: Optimized LiDAR processing
@@ -205,7 +205,7 @@ This environment setup supports:
 - [Original Repository](https://github.com/f1tenth/f1tenth_gym): Upstream source
 - [F1TENTH Gym Paper](https://arxiv.org/abs/2010.14992): Technical details
 
-## 🚀 Advanced Usage
+##  Advanced Usage
 
 ### Custom Map Creation
 1. Create occupancy grid PNG (black=obstacle, white=free)
@@ -229,4 +229,4 @@ env.render()  # Display current state
 
 ---
 
-**Powering autonomous racing research! 🏁**
+**Powering autonomous racing research! **

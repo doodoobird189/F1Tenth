@@ -9,29 +9,29 @@
 [![ROS2](https://img.shields.io/badge/ROS2-Humble-blue.svg)](https://docs.ros.org/en/humble/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-1.9+-orange.svg)](https://pytorch.org)
 
-## 🏁 Project Overview
+## Project Overview
 
-This repository contains a comprehensive implementation of **autonomous racing algorithms** for the F1TENTH platform, developed as a final year engineering project at Stellenbosch University. The project compares state-of-the-art **Deep Reinforcement Learning (DRL)** algorithms against classical control methods for high-speed autonomous racing.
+This repository contains a comprehensive implementation of autonomous racing algorithms for the F1TENTH platform, developed as a final year engineering project at Stellenbosch University. The project compares state-of-the-art Deep Reinforcement Learning (DRL) algorithms against classical control methods for high-speed autonomous racing.
 
-### 🎯 Key Features
+### Key Features
 
-- **🤖 Deep RL Algorithms**: TD3 and SAC implementations with advanced neural architectures
-- **📊 Classical Baselines**: Pure Pursuit and Follow-the-Gap controllers for comparison
-- **🚗 Real-World Ready**: Complete ROS2 integration for physical F1TENTH deployment
-- **📈 Comprehensive Evaluation**: Performance analysis across multiple race tracks
-- **🎓 Academic Quality**: Detailed methodology and results documentation
+- **Deep RL Algorithms**: TD3 and SAC implementations with advanced neural architectures
+- **Classical Baselines**: Pure Pursuit and Follow-the-Gap controllers for comparison
+- **Real-World Ready**: Complete ROS2 integration for physical F1TENTH deployment
+- **Comprehensive Evaluation**: Performance analysis across multiple race tracks
+- **Academic Quality**: Detailed methodology and results documentation
 
-## 🏆 Performance Highlights
+## Performance Highlights
 
 <p align="center">
   <img src="full_rl/comprehensive_evaluation/plots/lap_time_comparison_20251102_225415.png" alt="Performance Comparison" width="600"/>
 </p>
 
-- **🥇 TD3**: Best overall lap times with deterministic control
-- **🥈 SAC**: Superior exploration and robustness to track variations
-- **📊 Comprehensive**: Tested on BrandsHatch, Nürburgring, and Spielberg tracks
+- **TD3**: Best overall lap times with deterministic control
+- **SAC**: Superior exploration and robustness to track variations
+- **Comprehensive**: Tested on BrandsHatch, Nürburgring, and Spielberg tracks
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 ```bash
@@ -46,15 +46,20 @@ cd f1tenth_gym && pip install -e .
 cd full_rl && pip install -r requirements.txt
 ```
 
-### Training a Model
+### Training Models
+
+Training uses internal configuration files - no command line arguments needed:
+
 ```bash
 # Train TD3 agent
 cd full_rl/td3
-python main.py --map BrandsHatch --episodes 2000
+# Edit config.py to set MAP_NAME, MAX_EPISODES, etc.
+python main.py
 
 # Train SAC agent  
 cd full_rl/sac
-python main.py --map BrandsHatch --episodes 2000
+# Edit config.py to set MAP_NAME, MAX_EPISODES, etc.
+python main.py
 ```
 
 ### Running Evaluations
@@ -63,38 +68,39 @@ python main.py --map BrandsHatch --episodes 2000
 cd full_rl/comprehensive_evaluation
 python run_all_tests.py
 
-# Test specific algorithm
-python test1_performance.py --algorithm TD3 --map Nuerburgring
+# Run specific tests
+python run_all_tests.py --test 1  # Performance only
+python run_all_tests.py --test viz  # Visualization only
 ```
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 F1TENTH/
-├── 📄 README.md                     # This file
-├── 📁 full_rl/                      # Main project directory
-│   ├── 🤖 td3/                      # TD3 implementation
-│   ├── 🤖 sac/                      # SAC implementation  
-│   ├── 🎮 pure_pursuit/             # Pure Pursuit controller
-│   ├── 🎮 follow_the_gap/           # Follow-the-Gap controller
-│   ├── 🔧 f1tenth_gym/              # Racing environment
-│   ├── 📊 comprehensive_evaluation/ # Performance benchmarks
-│   ├── 📈 data/                     # Training logs and plots
-│   └── 📖 report/                   # Academic documentation
-└── 🚗 ROS2 Integration/              # Real-world deployment
+├── README.md                     # This file
+├── full_rl/                      # Main project directory
+│   ├── td3/                      # TD3 implementation
+│   ├── sac/                      # SAC implementation  
+│   ├── pure_pursuit/             # Pure Pursuit controller
+│   ├── follow_the_gap/           # Follow-the-Gap controller
+│   ├── f1tenth_gym/              # Racing environment
+│   ├── comprehensive_evaluation/ # Performance benchmarks
+│   ├── data/                     # Training logs and plots
+│   └── report/                   # Academic documentation
+└── ROS2 Integration/              # Real-world deployment
 ```
 
-## 🤖 Algorithms Implemented
+## Algorithms Implemented
 
 ### Deep Reinforcement Learning
 
-#### 🎯 TD3 (Twin Delayed Deep Deterministic Policy Gradient)
+#### TD3 (Twin Delayed Deep Deterministic Policy Gradient)
 - **Deterministic Policy**: Stable continuous control for racing
 - **Twin Critics**: Reduces overestimation bias  
 - **Delayed Updates**: Improves training stability
 - **Target Smoothing**: Robust to hyperparameter choices
 
-#### 🎭 SAC (Soft Actor-Critic)  
+#### SAC (Soft Actor-Critic)  
 - **Stochastic Policy**: Entropy-regularized exploration
 - **Sample Efficiency**: Off-policy learning with experience replay
 - **Automatic Tuning**: Dynamic temperature adjustment
@@ -102,17 +108,17 @@ F1TENTH/
 
 ### Classical Baselines
 
-#### 🎮 Pure Pursuit
+#### Pure Pursuit
 - **Geometric Control**: Path tracking with lookahead distance
 - **Speed Adaptation**: Dynamic velocity based on track curvature
 - **Proven Reliability**: Industry-standard racing controller
 
-#### 🎮 Follow-the-Gap
+#### Follow-the-Gap
 - **LiDAR-Based**: Reactive navigation using gap detection
 - **Real-Time**: Fast obstacle avoidance and path planning
 - **Robust**: Handles dynamic and partially observable environments
 
-## 📊 Results Summary
+## Results Summary
 
 <p align="center">
   <img src="full_rl/comprehensive_evaluation/plots/success_rate_comparison_20251102_225415.png" alt="Success Rate Comparison" width="500"/>
@@ -128,12 +134,12 @@ F1TENTH/
 | Follow-the-Gap| 28.5         | 88%          | 5.8             |
 
 ### Key Findings
-- ✅ **DRL algorithms outperform classical methods** in lap time by 8-15%
-- ✅ **SAC shows best robustness** with highest success rates
-- ✅ **TD3 achieves fastest lap times** with deterministic control
-- ✅ **Both DRL methods demonstrate superior speed profiles** compared to baselines
+- DRL algorithms outperform classical methods in lap time by 8-15%
+- SAC shows best robustness with highest success rates
+- TD3 achieves fastest lap times with deterministic control
+- Both DRL methods demonstrate superior speed profiles compared to baselines
 
-## 🛠️ ROS2 Integration
+## ROS2 Integration
 
 Complete real-world deployment capability with ROS2 nodes:
 
@@ -146,27 +152,27 @@ ros2 launch f1tenth_td3 complete_system.launch.py
 ```
 
 ### Supported Platforms
-- 🖥️ **Simulation**: F1TENTH Gym environment
-- 🤖 **Gazebo**: 3D physics simulation
-- 🚗 **Physical Car**: Real F1TENTH vehicle deployment
+- **Simulation**: F1TENTH Gym environment
+- **Gazebo**: 3D physics simulation
+- **Physical Car**: Real F1TENTH vehicle deployment
 
-## 📈 Training Visualizations
+## Training Visualizations
 
 <p align="center">
   <img src="full_rl/data/plots/learning_curve_td3.png" alt="TD3 Learning Curve" width="400"/>
   <img src="full_rl/data/plots/sac_training_analysis.png" alt="SAC Training Analysis" width="400"/>
 </p>
 
-## 🎓 Academic Documentation
+## Academic Documentation
 
 This project includes comprehensive academic documentation:
 
-- **📖 Full Report**: Complete methodology, results, and analysis ([PDF](full_rl/report/stellenbosch_ee_report.pdf))
-- **📊 Performance Analysis**: Statistical evaluation across multiple metrics
-- **🔬 Ablation Studies**: Component-wise algorithm analysis  
-- **📈 Visualization**: Trajectory plots, learning curves, and performance distributions
+- **Full Report**: Complete methodology, results, and analysis ([PDF](full_rl/report/stellenbosch_ee_report.pdf))
+- **Performance Analysis**: Statistical evaluation across multiple metrics
+- **Ablation Studies**: Component-wise algorithm analysis  
+- **Visualization**: Trajectory plots, learning curves, and performance distributions
 
-## 🏎️ Racing Trajectories
+## Racing Trajectories
 
 <p align="center">
   <img src="full_rl/comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_TD3.png" alt="TD3 Nürburgring Trajectory" width="300"/>
@@ -175,14 +181,14 @@ This project includes comprehensive academic documentation:
 
 *Racing trajectories on Nürburgring track: TD3 (left) shows aggressive racing lines, SAC (right) demonstrates smoother, more conservative paths*
 
-## 💡 Technical Innovations
+## Technical Innovations
 
 ### Advanced Features
-- **🧠 Curriculum Learning**: Progressive training across track difficulties  
-- **🎯 Prioritized Experience Replay**: Efficient learning from important experiences
-- **📡 LiDAR Processing**: 1080-beam sensor integration (270° FOV)
-- **⚡ Real-Time Performance**: 50Hz control loop for racing applications
-- **🔧 Modular Architecture**: Easy extension and algorithm comparison
+- **Curriculum Learning**: Progressive training across track difficulties  
+- **Prioritized Experience Replay**: Efficient learning from important experiences
+- **LiDAR Processing**: 1080-beam sensor integration (270° FOV)
+- **Real-Time Performance**: 50Hz control loop for racing applications
+- **Modular Architecture**: Easy extension and algorithm comparison
 
 ### Neural Network Architecture
 - **State Space**: 1,084 dimensions (LiDAR + vehicle dynamics)
@@ -190,33 +196,33 @@ This project includes comprehensive academic documentation:
 - **Network Design**: Deep feedforward with batch normalization
 - **Optimization**: Adam optimizer with learning rate scheduling
 
-## 🚀 Future Work
+## Future Work
 
-- **🌐 Multi-Agent Racing**: Head-to-head competitions
-- **🔄 Sim-to-Real Transfer**: Domain adaptation techniques  
-- **🧪 Advanced Algorithms**: PPO, DDPG, and other state-of-the-art methods
-- **🎮 Human-AI Interaction**: Mixed human-AI racing scenarios
+- **Multi-Agent Racing**: Head-to-head competitions
+- **Sim-to-Real Transfer**: Domain adaptation techniques  
+- **Advanced Algorithms**: PPO, DDPG, and other state-of-the-art methods
+- **Human-AI Interaction**: Mixed human-AI racing scenarios
 
-## 📞 Contact & Collaboration
+## Contact & Collaboration
 
 **Author**: Ethan [Final Year Engineering Student, Stellenbosch University]
 
 This project demonstrates:
-- 🔬 **Research Skills**: Literature review, methodology design, experimental validation
-- 💻 **Software Engineering**: Clean code, modular architecture, comprehensive testing
-- 🤖 **AI/ML Expertise**: Deep reinforcement learning, neural networks, optimization
-- 🚗 **Robotics Integration**: ROS2, sensor fusion, real-time control systems
-- 📊 **Data Analysis**: Statistical evaluation, visualization, performance metrics
+- **Research Skills**: Literature review, methodology design, experimental validation
+- **Software Engineering**: Clean code, modular architecture, comprehensive testing
+- **AI/ML Expertise**: Deep reinforcement learning, neural networks, optimization
+- **Robotics Integration**: ROS2, sensor fusion, real-time control systems
+- **Data Analysis**: Statistical evaluation, visualization, performance metrics
 
 ---
 
-*🏁 Ready to race into the future of autonomous systems!*
+*Ready to race into the future of autonomous systems!*
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - F1TENTH Community for the racing platform
 - Stellenbosch University Engineering Faculty

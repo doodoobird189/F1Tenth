@@ -4,18 +4,18 @@
   <img src="../report/images/car3.png" alt="TD3 Racing Performance" width="300"/>
 </p>
 
-## 🎯 Algorithm Overview
+## Algorithm Overview
 
 TD3 (Twin Delayed Deep Deterministic Policy Gradient) is a state-of-the-art deep reinforcement learning algorithm designed for continuous control tasks. In autonomous racing, TD3 excels at learning precise, deterministic control policies that achieve **consistently fast lap times**.
 
-### 🏁 Why TD3 for Racing?
+### Why TD3 for Racing?
 
-- **⚡ Speed**: Deterministic policies enable consistent, aggressive racing lines
-- **🎯 Precision**: Low-variance actions perfect for high-speed control  
-- **🛡️ Stability**: Advanced techniques prevent training instabilities
-- **🏆 Performance**: Achieves fastest lap times in our benchmarks
+- **Speed**: Deterministic policies enable consistent, aggressive racing lines
+- **Precision**: Low-variance actions perfect for high-speed control  
+- **Stability**: Advanced techniques prevent training instabilities
+- **Performance**: Achieves fastest lap times in our benchmarks
 
-## 🧠 Technical Details
+## Technical Details
 
 ### Algorithm Components
 
@@ -75,57 +75,82 @@ Critic Networks (Q-Value Estimation)
 └── Output: 256 → 1 (Q-value)
 ```
 
-## 🚀 Training Pipeline
+## Configuration
 
-### Hyperparameters
+All training parameters are set in `config.py`. No command line arguments are used.
+
+### Key Configuration Parameters
 
 ```python
 class Config:
+    # Environment
+    MAP_NAME = "BrandsHatch"        # Training track
+    MAX_EPISODES = 1000             # Training episodes
+    MAX_SPEED = 8.0                 # Maximum speed (m/s)
+    SEED = 42                       # Reproducibility
+    
+    # Reward Function
+    REWARD_FUNCTION = "paper_style" # Options: "paper_style", "balanced", "enhanced"
+    REWARD_SCALE = 5.0              # Scale rewards for better learning
+    
     # Network Architecture
-    state_dim = 1084          # LiDAR (1080) + dynamics (4)
-    action_dim = 2            # steering, speed
-    hidden_dim = 256          # Network width
+    GAMMA = 0.99                    # Discount factor
+    TAU = 0.005                     # Target network update rate
     
-    # Training Parameters  
-    batch_size = 256          # Mini-batch size
-    learning_rate = 3e-4      # Adam optimizer LR
-    gamma = 0.99              # Discount factor
-    tau = 0.005               # Soft update rate
+    # Learning Rates
+    ACTOR_LR = 1e-4                 # Actor learning rate
+    CRITIC_LR = 3e-4                # Critic learning rate
     
-    # TD3 Specific
-    policy_freq = 2           # Delayed policy updates  
-    noise_clip = 0.5          # Target noise clipping
-    policy_noise = 0.2        # Target policy noise
+    # TD3 Specific Parameters
+    POLICY_NOISE = 0.2              # Target policy noise
+    NOISE_CLIP = 0.5                # Noise clipping
+    POLICY_FREQ = 2                 # Delayed policy updates
     
-    # Training Schedule
-    max_episodes = 2000       # Total training episodes
-    exploration_episodes = 200 # Random action phase
-    curriculum_stages = 4     # Progressive difficulty
+    # Training Parameters
+    BATCH_SIZE = 100                # Mini-batch size
+    BUFFER_SIZE = int(5e5)          # Replay buffer size
+    START_TIMESTEPS = 25_000        # Random exploration period
 ```
 
-### Training Stages
+## Training
 
-#### Stage 1: Exploration (Episodes 0-200)
-- **Random Actions**: Pure exploration to fill replay buffer
-- **Simple Tracks**: Oval or basic circuits only  
-- **Goal**: Collect diverse experiences
+### Basic Training
+```bash  
+cd td3
+# Edit config.py to set desired parameters
+python main.py
+```
 
-#### Stage 2: Basic Learning (Episodes 200-600)  
-- **Guided Exploration**: ε-greedy with decreasing randomness
-- **Medium Tracks**: Moderate complexity circuits
-- **Goal**: Learn basic racing behaviors
+### Configuration Options
 
-#### Stage 3: Advanced Training (Episodes 600-1400)
-- **Policy Refinement**: Low noise, focused learning
-- **Complex Tracks**: Full difficulty racing circuits  
-- **Goal**: Optimize racing performance
+#### Track Selection
+Edit `config.py` and change:
+```python
+MAP_NAME = "BrandsHatch"  # Options: "BrandsHatch", "Nuerburgring", "Spielberg"
+```
 
-#### Stage 4: Fine-tuning (Episodes 1400-2000)
-- **Multi-track Training**: Mixed track types
-- **Performance Validation**: Regular evaluation
-- **Goal**: Robust generalization
+#### Training Duration
+```python
+MAX_EPISODES = 1000  # Increase for longer training
+```
 
-## 📊 Performance Analysis
+#### Performance Tuning
+```python
+MAX_SPEED = 8.0           # Higher = more aggressive racing
+REWARD_FUNCTION = "enhanced"  # More sophisticated reward
+POLICY_FREQ = 1           # Faster policy updates (less stable)
+```
+
+### Training Progression
+
+The algorithm follows these stages automatically:
+
+1. **Random Exploration** (Episodes 0-25k steps): Pure random actions
+2. **Initial Learning** (Episodes ~0-200): Basic control learning
+3. **Skill Development** (Episodes ~200-600): Racing line optimization  
+4. **Performance Refinement** (Episodes ~600+): Fine-tuning for speed
+
+## Performance Analysis
 
 ### Benchmark Results
 
@@ -138,18 +163,169 @@ class Config:
 
 ### Performance Characteristics
 
-#### ✅ **Strengths**
+#### Strengths
 - **Fastest Lap Times**: Consistently outperforms other algorithms
 - **Aggressive Racing Lines**: Learns optimal high-speed trajectories  
 - **Deterministic Control**: Repeatable, predictable behavior
 - **High-Speed Stability**: Maintains control at maximum speeds
 
-#### ⚠️ **Considerations**  
+#### Considerations  
 - **Lower Exploration**: Deterministic policy reduces track coverage
 - **Sensitivity**: Requires careful hyperparameter tuning
 - **Overfitting Risk**: May overoptimize for training tracks
 
-## 🏃‍♂️ Quick Start
+## Evaluation and Testing
+
+### Test Trained Model
+```bash
+# Test specific checkpoint
+python test.py  # Uses model path from config
+
+# Performance analysis  
+python evaluate_all_checkpoints.py
+```
+
+### Comprehensive Evaluation
+```bash
+cd ../comprehensive_evaluation
+python run_all_tests.py  # Compare against all algorithms
+```
+
+## Advanced Features
+
+### Prioritized Experience Replay
+Enabled in config with:
+```python
+# In config.py
+PER_ELITE_FRAC = 0.03    # Use top 3% of experiences
+PER_ALPHA = 0.6          # Priority strength
+```
+
+### Curriculum Learning Integration
+Automatically manages track difficulty progression:
+```python
+# Handled by AdaptiveCurriculum class in main.py
+# Progresses from simple to complex tracks automatically
+```
+
+### Real-time Performance Monitoring
+```python  
+# Built-in learning curve monitoring
+# Live training visualization with matplotlib
+# TensorBoard logging for detailed analysis
+```
+
+## ROS2 Deployment
+
+### Build ROS Package
+```bash
+cd car_deployment/ros2_ws
+colcon build --packages-select f1tenth_td3
+source install/setup.bash
+```
+
+### Launch Options
+```bash
+# Simulation mode
+ros2 launch f1tenth_td3 td3_f1tenth_direct.launch.py
+
+# Gazebo mode  
+ros2 launch f1tenth_td3 td3_gazebo_bridge.launch.py
+
+# Physical car
+ros2 launch f1tenth_td3 td3_driver.launch.py model_path:=/path/to/model.pth
+```
+
+## Troubleshooting
+
+### Common Training Issues
+
+#### **Slow Convergence**
+- Increase batch size in config: `BATCH_SIZE = 256`
+- Higher learning rate: `ACTOR_LR = 3e-4`  
+- Reduce policy frequency: `POLICY_FREQ = 1`
+
+#### **Training Instability**  
+- Lower learning rate: `ACTOR_LR = 5e-5`
+- Increase policy frequency: `POLICY_FREQ = 4`
+- Add gradient clipping (modify main.py)
+
+#### **Poor Racing Performance**
+- Enable curriculum learning (already enabled by default)
+- Increase exploration: `START_TIMESTEPS = 50_000`
+- Tune reward function: `REWARD_FUNCTION = "enhanced"`
+
+### Performance Optimization
+
+#### **GPU Acceleration**
+Automatically detected and used if available. Monitor with:
+```bash
+watch nvidia-smi
+```
+
+#### **Training Speed**
+- Increase batch size: `BATCH_SIZE = 256`
+- Use multiple environments (modify main.py)
+- Reduce network size (modify model.py)
+
+## File Structure
+
+```
+td3/
+├── main.py              # Training script
+├── td3.py               # TD3 algorithm implementation
+├── model.py             # Neural network architectures  
+├── config.py            # Configuration (EDIT THIS)
+├── buffer.py            # Experience replay buffer
+├── test.py              # Model evaluation
+├── utils/               # Utilities and monitoring
+└── car_deployment/      # ROS2 integration
+    └── ros2_ws/         # ROS2 workspace
+```
+
+## Research Applications
+
+### Academic Use Cases
+- **Continuous Control Research**: Benchmark for new algorithms
+- **Sim-to-Real Transfer**: Study domain adaptation  
+- **Multi-Agent Systems**: Extend to competitive racing
+- **Safety Analysis**: Formal verification methods
+
+### Industry Applications  
+- **Autonomous Vehicles**: High-performance control systems
+- **Robotics**: Precise manipulation and navigation
+- **Game AI**: Racing game intelligence  
+- **Simulation**: Virtual testing environments
+
+---
+
+*TD3: Where precision meets performance in autonomous racing! This implementation represents the state-of-the-art in deterministic policy learning for high-speed control applications.*
+
+##  Performance Analysis
+
+### Benchmark Results
+
+| Track         | Lap Time (s) | Success Rate | Max Speed (m/s) | Avg Reward |
+|---------------|--------------|--------------|-----------------|------------|
+| BrandsHatch   | **23.8**     | 96%          | **8.7**         | 2847       |
+| Nürburgring   | **24.1**     | 94%          | **8.4**         | 2923       |
+| Spielberg     | **24.7**     | 95%          | **8.3**         | 2756       |
+| **Average**   | **24.2**     | **95%**      | **8.5**         | **2842**   |
+
+### Performance Characteristics
+
+####  **Strengths**
+- **Fastest Lap Times**: Consistently outperforms other algorithms
+- **Aggressive Racing Lines**: Learns optimal high-speed trajectories  
+- **Deterministic Control**: Repeatable, predictable behavior
+- **High-Speed Stability**: Maintains control at maximum speeds
+
+####  **Considerations**  
+- **Lower Exploration**: Deterministic policy reduces track coverage
+- **Sensitivity**: Requires careful hyperparameter tuning
+- **Overfitting Risk**: May overoptimize for training tracks
+
+## Quick Start
 
 ### Basic Training
 ```bash  
@@ -221,7 +397,7 @@ monitor = LearningCurveMonitor(
 - Early stopping detection  
 - Performance regression alerts
 
-## 📈 Training Visualization
+##  Training Visualization
 
 ### Learning Curve Analysis
 <p align="center">
@@ -238,7 +414,7 @@ Episode 1500: [Aggressive lines, late braking, optimal racing]
 Episode 2000: [Expert-level racing, consistent fast laps]
 ```
 
-## 🛠️ Configuration Options
+##  Configuration Options
 
 ### Network Hyperparameters
 ```python
@@ -278,7 +454,7 @@ SAFE_RACING = {
 }
 ```
 
-## 🔧 Troubleshooting
+##  Troubleshooting
 
 ### Common Training Issues
 
@@ -351,4 +527,4 @@ python main.py --num_envs 8 --async_training
 
 ---
 
-*🏁 **TD3: Where precision meets performance in autonomous racing!** This implementation represents the state-of-the-art in deterministic policy learning for high-speed control applications.*
+* **TD3: Where precision meets performance in autonomous racing!** This implementation represents the state-of-the-art in deterministic policy learning for high-speed control applications.*

@@ -1,8 +1,8 @@
-# 🛣️ F1TENTH Project Roadmap & Future Work
+#  F1TENTH Project Roadmap & Future Work
 
-## 🎯 Project Status Overview
+##  Project Status Overview
 
-### ✅ **Completed (Current State)**
+###  **Completed (Current State)**
 - **Core Algorithms**: TD3 and SAC implementations with full training pipelines
 - **Baseline Controllers**: Pure Pursuit and Follow-the-Gap implementations
 - **Evaluation System**: Comprehensive benchmarking across multiple tracks
@@ -16,7 +16,7 @@
 - Enhanced trajectory analysis tools
 - Robustness testing under various conditions
 
-## 🚀 Short-term Enhancements (3-6 months)
+##  Short-term Enhancements (3-6 months)
 
 ### 🤖 **Algorithm Improvements**
 1. **PPO Implementation**: Add Proximal Policy Optimization for comparison
@@ -24,13 +24,13 @@
 3. **Model-Based Extensions**: Integrate world models for sample efficiency
 4. **Meta-Learning**: Fast adaptation to new tracks and conditions
 
-### 📊 **Enhanced Evaluation**
+###  **Enhanced Evaluation**
 1. **Multi-Agent Racing**: Head-to-head competitive scenarios
 2. **Dynamic Obstacles**: Moving obstacle avoidance testing
 3. **Weather Conditions**: Rain, fog, and lighting variation simulation
 4. **Real-time Performance**: Live evaluation during training
 
-### 🔧 **Technical Infrastructure**
+###  **Technical Infrastructure**
 1. **Distributed Training**: Multi-GPU and multi-node support
 2. **Cloud Integration**: AWS/Azure training and evaluation
 3. **Model Compression**: Quantization for edge deployment
@@ -38,13 +38,13 @@
 
 ## 🌟 Medium-term Goals (6-12 months)
 
-### 🏎️ **Advanced Racing Features**
+###  **Advanced Racing Features**
 1. **Strategic Racing**: Fuel management, tire wear simulation
 2. **Overtaking Maneuvers**: Advanced multi-agent racing strategies  
 3. **Pit Stop Optimization**: Strategic decision making
 4. **Race Director AI**: Dynamic rule enforcement and safety systems
 
-### 🧠 **AI Research Directions**
+###  **AI Research Directions**
 1. **Interpretable RL**: Understanding learned racing strategies
 2. **Safe Reinforcement Learning**: Formal safety guarantees
 3. **Transfer Learning**: Cross-track and cross-vehicle adaptation
@@ -58,7 +58,7 @@
 
 ## 🔬 Long-term Vision (1-2 years)
 
-### 🏁 **Autonomous Racing Ecosystem**
+###  **Autonomous Racing Ecosystem**
 1. **Racing League Platform**: Online competitive racing environment
 2. **Community Challenges**: Regular algorithm competitions
 3. **Educational Framework**: Curriculum for autonomous racing education
@@ -76,7 +76,7 @@
 3. **Workshop Organization**: Host autonomous racing workshops
 4. **Student Projects**: Enable undergraduate/graduate research
 
-## 📈 **Performance Targets**
+##  **Performance Targets**
 
 ### Current Benchmarks (Baseline)
 - **TD3**: 24.2s average lap time, 95% success rate
@@ -94,7 +94,7 @@
 - **Adaptability**: Zero-shot generalization to unseen tracks
 - **Safety**: Formal verification of collision avoidance
 
-## 🛠️ **Implementation Priorities**
+##  **Implementation Priorities**
 
 ### **Phase 1: Immediate (Next 2-4 weeks)**
 1. **Code Cleanup**: Refactor and optimize existing implementations
@@ -114,7 +114,7 @@
 3. **Transfer Learning**: Cross-domain adaptation methods
 4. **Hardware**: Embedded system optimization
 
-## 💡 **Research Questions to Explore**
+##  **Research Questions to Explore**
 
 ### **Algorithm Design**
 - How can curriculum learning be optimized for racing scenarios?
@@ -154,7 +154,7 @@
 - ROS2 robotics community
 - Racing simulation enthusiasts
 
-## 📊 **Success Metrics**
+##  **Success Metrics**
 
 ### **Technical Metrics**
 - Algorithm performance benchmarks
@@ -174,7 +174,7 @@
 - Conference publications
 - Technology transfer opportunities
 
-## 🎯 **Call to Action**
+##  **Call to Action**
 
 This roadmap represents an ambitious but achievable path forward for autonomous racing research. Key next steps include:
 
@@ -186,7 +186,7 @@ This roadmap represents an ambitious but achievable path forward for autonomous 
 
 ---
 
-*The future of autonomous racing is bright, and this project provides a solid foundation for continued innovation and discovery. Together, we can push the boundaries of what's possible in high-performance autonomous systems!* 🏁
+*The future of autonomous racing is bright, and this project provides a solid foundation for continued innovation and discovery. Together, we can push the boundaries of what's possible in high-performance autonomous systems!* 
 
 ## 📞 **Get Involved**
 
@@ -198,4 +198,4 @@ Interested in contributing to this exciting project? Here's how you can help:
 - **Industry**: Partner with us for real-world applications
 - **Community**: Share feedback, ideas, and use cases
 
-*Let's race into the future together!* 🚀
+*Let's race into the future together!* 

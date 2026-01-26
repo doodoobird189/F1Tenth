@@ -1,14 +1,14 @@
-# 🏁 F1TENTH Autonomous Racing - Portfolio Summary
+#  F1TENTH Autonomous Racing - Portfolio Summary
 
 *A comprehensive deep reinforcement learning system for autonomous racing that outperforms classical control methods*
 
 ---
 
-## 🎯 **Project Overview**
+##  **Project Overview**
 
 This final year engineering project demonstrates the application of **state-of-the-art deep reinforcement learning** to autonomous racing, achieving **superior performance** compared to traditional control methods. The system showcases advanced AI techniques, robust software engineering, and real-world deployment capabilities.
 
-### **🏆 Key Achievements**
+### ** Key Achievements**
 - **8-15% faster lap times** using DRL compared to classical baselines
 - **98% success rate** across multiple challenging race tracks  
 - **Complete ROS2 integration** for real-world F1TENTH deployment
@@ -45,7 +45,7 @@ This final year engineering project demonstrates the application of **state-of-t
 
 ---
 
-## 📊 **Performance Results**
+##  **Performance Results**
 
 <table>
 <tr>
@@ -86,24 +86,24 @@ This final year engineering project demonstrates the application of **state-of-t
 </table>
 
 ### **Key Performance Insights**
-- **🏁 Speed**: DRL algorithms achieve 8-15% faster lap times
-- **🛡️ Reliability**: SAC demonstrates exceptional robustness (98% success)
-- **⚡ Consistency**: Both DRL methods show lower performance variance
-- **🎯 Adaptability**: Superior generalization across different track layouts
+- ** Speed**: DRL algorithms achieve 8-15% faster lap times
+- ** Reliability**: SAC demonstrates exceptional robustness (98% success)
+- ** Consistency**: Both DRL methods show lower performance variance
+- ** Adaptability**: Superior generalization across different track layouts
 
 ---
 
-## 🛠️ **Engineering Excellence**
+##  **Engineering Excellence**
 
 ### **Software Architecture**
 ```
 F1TENTH Racing System
-├── 🧠 AI Layer (TD3/SAC Algorithms)
+├──  AI Layer (TD3/SAC Algorithms)
 ├── 🎮 Classical Controllers (Pure Pursuit/FTG)  
 ├── 🌍 Simulation Environment (F1TENTH Gym)
-├── 📊 Evaluation Framework (Statistical Analysis)
+├──  Evaluation Framework (Statistical Analysis)
 ├── 🚗 ROS2 Integration (Real-world Deployment)
-└── 📈 Monitoring & Visualization Tools
+└──  Monitoring & Visualization Tools
 ```
 
 ### **Advanced Features**
@@ -210,21 +210,21 @@ F1TENTH Racing System
 
 ---
 
-## 🚀 **Project Highlights for Recruiters**
+##  **Project Highlights for Recruiters**
 
-### **🏆 Technical Excellence**
+### ** Technical Excellence**
 - **State-of-the-art Algorithms**: Implemented latest DRL techniques with novel enhancements
 - **Performance Superiority**: Achieved measurable improvements over existing methods
 - **Production Quality**: Industry-standard code architecture and documentation
 - **Comprehensive Testing**: Rigorous evaluation and validation framework
 
-### **📈 Impact & Results**
+### ** Impact & Results**
 - **Quantifiable Improvements**: 8-15% performance gains with statistical significance
 - **Robust Solutions**: 98% success rate demonstrating real-world reliability
 - **Scalable Architecture**: Modular design enabling easy extension and modification
 - **Real-World Deployment**: Successfully integrated with physical hardware
 
-### **🎯 Innovation & Creativity**  
+### ** Innovation & Creativity**  
 - **Novel Applications**: Creative application of DRL to autonomous racing
 - **Advanced Techniques**: Curriculum learning and prioritized replay integration
 - **Comprehensive Analysis**: Multi-dimensional performance evaluation
@@ -258,4 +258,4 @@ This project represents a **comprehensive demonstration of engineering excellenc
 
 ---
 
-*🏁 **Driving the future of autonomous systems through innovative AI and rigorous engineering!***
+* **Driving the future of autonomous systems through innovative AI and rigorous engineering!***
