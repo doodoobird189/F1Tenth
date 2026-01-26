@@ -549,29 +549,83 @@ ros2 launch f1tenth_td3 td3_driver.launch.py model_path:=path/to/model.pth
 - Establishes best practices for autonomous racing
 - Validates sim-to-real transfer capabilities
 
-##  Visualization Gallery
+## Training Performance Analysis
 
-### Learning Curves
+### Deep Learning Metrics - TD3 Algorithm
+
+#### Temporal Difference Error & Q-Function Learning
 <p align="center">
-  <img src="data/plots/learning_curve_td3.png" alt="TD3 Learning Progress" width="300"/>
-  <img src="data/plots/sac_training_analysis.png" alt="SAC Training Analysis" width="300"/>
+  <img src="td3/data/plots/tensorboard_exports/Critic_TD_Error.png" alt="TD3 Temporal Difference Error" width="400"/>
+  <img src="td3/data/plots/tensorboard_exports/Critic_Q1_Mean.png" alt="TD3 Q1 Value Function" width="400"/>
 </p>
 
-### Performance Comparison  
+*TD Error convergence demonstrates stable value function learning. Q-values stabilize as policy improves, indicating successful critic network training.*
+
+#### Actor-Critic Loss Functions & Gradient Analysis
 <p align="center">
-  <img src="comprehensive_evaluation/plots/lap_time_comparison_20251102_225415.png" alt="Lap Time Comparison" width="400"/>
-  <img src="comprehensive_evaluation/plots/success_rate_comparison_20251102_225415.png" alt="Success Rates" width="400"/>
+  <img src="td3/data/plots/tensorboard_exports/Training_Actor_Loss.png" alt="TD3 Actor Loss" width="400"/>
+  <img src="td3/data/plots/tensorboard_exports/Training_Critic_Loss.png" alt="TD3 Critic Loss" width="400"/>
 </p>
 
-### Racing Trajectories
+*Actor loss reduction shows policy improvement over training. Critic loss convergence indicates successful value function approximation with minimal temporal difference errors.*
+
+### Deep Learning Metrics - SAC Algorithm  
+
+#### Temporal Difference Error & Entropy Regularization
 <p align="center">
-  <img src="comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_TD3.png" alt="TD3 BrandsHatch" width="200"/>
-  <img src="comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_SAC.png" alt="SAC BrandsHatch" width="200"/>
-  <img src="comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_PP.png" alt="Pure Pursuit" width="200"/>
-  <img src="comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_FTG.png" alt="Follow-the-Gap" width="200"/>
+  <img src="sac/data/plots/tensorboard_exports/Critic_TD_Error.png" alt="SAC Temporal Difference Error" width="400"/>
+  <img src="sac/data/plots/tensorboard_exports/SAC_Alpha.png" alt="SAC Entropy Coefficient" width="400"/>
 </p>
 
-*Racing trajectories on BrandsHatch: TD3 (aggressive), SAC (smooth), Pure Pursuit (geometric), Follow-the-Gap (reactive)*
+*SAC TD error shows robust learning with entropy regularization. Automatic temperature tuning (alpha) balances exploration-exploitation trade-off throughout training.*
+
+#### Policy Learning & Action Statistics
+<p align="center">
+  <img src="td3/data/plots/tensorboard_exports/Policy_Speed_Mean.png" alt="Speed Policy Evolution" width="400"/>
+  <img src="td3/data/plots/tensorboard_exports/Policy_Steering_Mean.png" alt="Steering Policy Evolution" width="400"/>
+</p>
+
+*Policy evolution shows increasing speed confidence and refined steering control as training progresses. Action distributions converge to optimal racing strategies.*
+
+## Comprehensive Trajectory Analysis
+
+### BrandsHatch Circuit - Technical Racing Lines
+<p align="center">
+  <img src="comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_TD3.png" alt="TD3 BrandsHatch" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_SAC.png" alt="SAC BrandsHatch" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_PP.png" alt="PP BrandsHatch" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_FTG.png" alt="FTG BrandsHatch" width="220"/>
+</p>
+
+*BrandsHatch trajectories: **TD3** (aggressive late-apex), **SAC** (smooth optimal), **Pure Pursuit** (geometric), **Follow-the-Gap** (reactive safety)*
+
+### Nürburgring Circuit - Complex Multi-Corner Sequences  
+<p align="center">
+  <img src="comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_TD3.png" alt="TD3 Nürburgring" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_SAC.png" alt="SAC Nürburgring" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_PP.png" alt="PP Nürburgring" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_FTG.png" alt="FTG Nürburgring" width="220"/>
+</p>
+
+*Nürburgring performance: **TD3** learns complex chicane navigation, **SAC** demonstrates superior consistency through technical sections. Classical methods struggle with tight sequences.*
+
+### Spielberg Circuit - High-Speed Racing Performance
+<p align="center">
+  <img src="comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_TD3.png" alt="TD3 Spielberg" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_SAC.png" alt="SAC Spielberg" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_PP.png" alt="PP Spielberg" width="220"/>
+  <img src="comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_FTG.png" alt="FTG Spielberg" width="220"/>
+</p>
+
+*Spielberg analysis: **Deep RL** algorithms exploit long straights for maximum speed while maintaining precision in fast corners. **Classical** methods show conservative but reliable approach.*
+
+### Performance Summary Comparison
+<p align="center">
+  <img src="comprehensive_evaluation/plots/lap_time_comparison_20251102_225415.png" alt="Lap Time Performance Analysis" width="450"/>
+  <img src="comprehensive_evaluation/plots/success_rate_comparison_20251102_225415.png" alt="Success Rate Reliability Analysis" width="450"/>
+</p>
+
+*Quantitative analysis demonstrates **TD3** achieves fastest lap times while **SAC** provides highest reliability. Both deep RL approaches significantly outperform classical baselines across all metrics.*
 
 ##  Development Guidelines
 
