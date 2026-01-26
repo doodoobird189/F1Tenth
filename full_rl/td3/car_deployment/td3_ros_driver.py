@@ -74,7 +74,7 @@ class TD3ROSDriver(Node):
         self.control_timer = self.create_timer(0.1, self.control_loop)  # 10 Hz control
         
         self.get_logger().info('TD3 ROS Driver initialized with synchronized message filtering!')
-        self.get_logger().info('🔄 Using message_filters for scan/odom synchronization (±50ms)')
+        self.get_logger().info(' Using message_filters for scan/odom synchronization (±50ms)')
     
     def synced_callback(self, scan_msg, odom_msg):
         """Synchronized scan + odometry callback using message_filters"""
@@ -88,7 +88,7 @@ class TD3ROSDriver(Node):
             scan_time = scan_msg.header.stamp.sec + scan_msg.header.stamp.nanosec / 1e9
             odom_time = odom_msg.header.stamp.sec + odom_msg.header.stamp.nanosec / 1e9
             time_diff_ms = abs(scan_time - odom_time) * 1000
-            self.get_logger().info(f'🔄 Sync #{self.sync_count}: scan/odom time diff = {time_diff_ms:.1f}ms')
+            self.get_logger().info(f' Sync #{self.sync_count}: scan/odom time diff = {time_diff_ms:.1f}ms')
         
         # --- Process LiDAR ---
         ranges = np.array(scan_msg.ranges)
@@ -123,14 +123,14 @@ class TD3ROSDriver(Node):
     def control_loop(self):
         """Control loop that runs at 10 Hz - uses most recent synchronized data"""
         if self.last_scan is None or self.last_velocity is None:
-            self.get_logger().warn('⚠️ No synchronized data available yet')
+            self.get_logger().warn('No synchronized data available yet')
             return
         
         # Check if data is reasonably fresh (within 200ms)
         if self.last_data_time is not None:
             age_ms = (self.get_clock().now() - self.last_data_time).nanoseconds / 1e6
             if age_ms > 200:  # 200ms threshold
-                self.get_logger().warn(f'⚠️ Using stale data: {age_ms:.1f}ms old')
+                self.get_logger().warn(f'Using stale data: {age_ms:.1f}ms old')
         
         try:
             # Build state vector to match training format (UPDATED: 727 dimensions)
@@ -182,7 +182,7 @@ class TD3ROSDriver(Node):
             
             # Debug: Log raw vs clipped speeds occasionally
             if self.sync_count % 50 == 1:
-                self.get_logger().info(f'🐛 Debug - Raw speed: {speed_raw:.2f}, Clipped: {speed:.2f}')
+                self.get_logger().info(f' Debug - Raw speed: {speed_raw:.2f}, Clipped: {speed:.2f}')
             
             # Store action for next iteration (store the actual commanded values)
             self.last_action = np.array([steering, speed])
@@ -198,10 +198,10 @@ class TD3ROSDriver(Node):
             
             # Log occasionally
             if self.sync_count % 50 == 1:  # Every 5 seconds at 10Hz
-                self.get_logger().info(f'🏎️  Control: steering={steering:.3f}, speed={speed:.2f}')
+                self.get_logger().info(f' Control: steering={steering:.3f}, speed={speed:.2f}')
                 
         except Exception as e:
-            self.get_logger().error(f'❌ Control loop error: {e}')
+            self.get_logger().error(f'Control loop error: {e}')
 
 
 def main(args=None):
@@ -209,7 +209,7 @@ def main(args=None):
     
     try:
         td3_driver = TD3ROSDriver()
-        print('🏁 TD3 ROS Driver started! Press Ctrl+C to stop.')
+        print('TD3 ROS Driver started! Press Ctrl+C to stop.')
         rclpy.spin(td3_driver)
     except KeyboardInterrupt:
         pass

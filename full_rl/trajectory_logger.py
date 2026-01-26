@@ -32,7 +32,7 @@ class TrajectoryLogger:
         self.trajectory_data = []
         self.episode_count = 0
         
-        print(f"📝 Trajectory logger initialized: {self.filepath}")
+        print(f" Trajectory logger initialized: {self.filepath}")
     
     def log_step(self, obs, action=None, reward=None, step=None):
         """
@@ -81,12 +81,12 @@ class TrajectoryLogger:
     def start_new_episode(self):
         """Mark the start of a new episode"""
         self.episode_count += 1
-        print(f"📊 Starting episode {self.episode_count}")
+        print(f"Starting episode {self.episode_count}")
     
     def save_trajectory(self):
         """Save the trajectory data to CSV file"""
         if not self.trajectory_data:
-            print("⚠️ No trajectory data to save!")
+            print("No trajectory data to save!")
             return
         
         # Dynamically determine headers from the actual data
@@ -108,9 +108,9 @@ class TrajectoryLogger:
             writer.writeheader()
             writer.writerows(self.trajectory_data)
         
-        print(f"✅ Trajectory saved: {self.filepath}")
-        print(f"📈 Total data points: {len(self.trajectory_data)}")
-        print(f"🏁 Episodes completed: {self.episode_count}")
+        print(f"Trajectory saved: {self.filepath}")
+        print(f"Total data points: {len(self.trajectory_data)}")
+        print(f"Episodes completed: {self.episode_count}")
         
         return self.filepath
     

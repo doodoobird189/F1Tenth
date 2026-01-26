@@ -30,7 +30,7 @@ autonomous racing development and deployment.
 \paragraph{F1TENTH Gym Environment} The F1TENTH Gym Environment provides high-fidelity physics simulation
 incorporating a 1080-beam LiDAR sensor with 270$^{\circ}$ field of view for comprehensive environmental
 perception. The simulation employs RK4 numerical integration for accurate vehicle dynamics modeling and
-supports multiple racing circuit configurations including BrandsHatch, Oschersleben, and N\"urburgring
+supports multiple racing circuit configurations including BrandsHatch, Spielberg, and N\"urburgring
 tracks. The environment implements robust collision detection and safety constraints while maintaining a
 100Hz control frequency with 0.01-second timesteps for real-time performance requirements.
 
@@ -88,85 +88,67 @@ Control Frequency & 100 Hz & Timestep: 0.01 seconds \\
 \end{table}
 
 The dynamics model incorporates Ackermann steering geometry to provide realistic front-wheel steering
-characteristics representative of actual vehicle behavior. A comprehensive tire friction model with slip
-angle dynamics captures the complex interactions between tire contact patches and road surface under
-varying load conditions. The model accounts for inertial effects including rotational inertia and center
-of mass positioning, which significantly influence vehicle stability and handling characteristics.
-Speed-dependent stability characteristics are modeled to reflect the varying dynamic behavior observed
-across different velocity ranges during racing scenarios.
+characteristics representative of actual vehicle behavior. The simulator employs a single-track (bicycle)
+model with velocity-dependent switching between kinematic and dynamic formulations to ensure numerical
+stability across the full operating range.
+
+\subsubsection{Kinematic Model (Low Speed: $v < 0.5$ m/s)}
+
+For low velocities, the simulator uses a kinematic bicycle model with state vector 
+$\mathbf{x} = [x, y, \delta, v, \theta]^T$ representing position, steering angle, velocity, 
+and yaw angle:
+
+\begin{align}
+\dot{x} &= v \cos(\theta), \quad
+\dot{y} = v \sin(\theta), \quad
+\dot{\theta} = \frac{v}{L} \tan(\delta),
+\end{align}
+
+where $L = 0.3302$ m is the wheelbase and $\delta$ is the front wheel steering angle.
+
+\subsubsection{Dynamic Model (High Speed: $v \geq 0.5$ m/s)}
+
+At higher velocities, the simulator transitions to a dynamic single-track model with 
+extended state vector $\mathbf{x} = [x, y, \delta, v, \theta, \omega_z, \beta]^T$, 
+where $\omega_z$ is the yaw rate and $\beta$ is the slip angle:
+
+\begin{align}
+\dot{x} &= v \cos(\beta + \theta), \quad
+\dot{y} = v \sin(\beta + \theta), \quad
+\dot{\theta} = \omega_z, \\
+\dot{\omega}_z &= \frac{\mu m}{I L} \left[ l_r C_r F_r - l_f C_f F_f \right] \beta 
++ \frac{\mu m l_f C_f F_f}{I L} \delta + \text{damping terms}, \\
+\dot{\beta} &= \frac{\mu}{v L} \left[ C_r F_r - C_f F_f \right] \beta 
++ \frac{\mu C_f F_f}{v L} \delta - \omega_z + \text{coupling terms},
+\end{align}
+
+where $F_f = g l_r - u_a h$ and $F_r = g l_f + u_a h$ represent load transfer during 
+acceleration, $\mu$ is the tire-road friction coefficient, $C_f$ and $C_r$ are the front 
+and rear tire cornering stiffness coefficients, $I$ is the yaw moment of inertia, and $h$ 
+is the center of mass height.
+
+The dynamic model captures tire slip angle effects, weight transfer between axles during 
+acceleration and braking, and the coupling between yaw rate and slip angle dynamics. 
+The simulator uses 4th-order Runge-Kutta (RK4) numerical integration with a 0.01-second 
+timestep (100 Hz) to ensure accurate trajectory prediction and control response.
 
 \subsection{Sensor Configuration}
 
-\paragraph{LiDAR Sensor} The primary perception sensor configuration provides 1080 range measurements
-distributed across a 270$^{\circ}$ field of view with 0.25$^{\circ}$ angular resolution per beam. The
-sensor operates within a range specification of 0.259861 m to 30.040707 m (as exposed by the simulator
-interface) and incorporates realistic noise characteristics to simulate actual hardware limitations and
-environmental effects. The beam distribution allocates 540 beams to the left and 540 beams to the right
-of the vehicle heading direction, ensuring comprehensive coverage of the racing environment. The sensor
-maintains a 100 Hz update frequency synchronized with the control loop to provide real-time environmental
-perception capabilities.
+\paragraph{LiDAR Sensor} 
+The primary perception sensor provides 1080 range measurements over a 270$^{\circ}$ field of view with
+0.25$^{\circ}$ angular resolution. 
+Operating within a 0.26--30.04\,m range, the LiDAR includes simulated noise to model real-world uncertainty. 
+Beams are evenly distributed (540 left, 540 right) around the vehicle heading, ensuring full
+environmental coverage. 
+Data is sampled at 100\,Hz, synchronized with the control loop for real-time perception.
 
 \paragraph{Odometry} 
-Vehicle state information encompasses comprehensive positional and dynamic data essential for autonomous
-navigation and control. Position data includes $(x, y)$ coordinates referenced to the global frame
-coordinate system, while orientation information provides yaw angle ($\theta$) measurements with respect
-to the same global reference frame. Linear velocity components include both forward velocity ($v_x$)
-and lateral velocity ($v_y$) to capture the complete motion state of the vehicle. Angular velocity
-measurements focus on yaw rate ($\omega_z$) to track rotational motion dynamics, complemented by current
-steering angle information to provide complete actuator state feedback.
+Vehicle state data include global position $(x, y)$, orientation $\theta$, linear velocities
+$(v_x, v_y)$, yaw rate $\omega_z$, 
+and steering angle. 
+These measurements provide complete dynamic and actuator state feedback for autonomous navigation
+and control.
 
-
-\subsection{Track Layouts and Curriculum}
-
-The training employs three professional racing circuits with varying complexity characteristics:
-
-\begin{table}[H]
-\centering
-\caption{Racing Circuit Characteristics}
-\label{tab:tracks}
-\begin{tabular}{|l|l|l|l|}
-\hline
-\textbf{Track} & \textbf{Length (m)} & \textbf{Characteristics} & \textbf{Difficulty} \\
-\hline
-BrandsHatch & 356 & Long straights, light corners & Beginner \\
-Oschersleben & 261 & Compact layout, technical sections & Intermediate \\
-N\"urburgring & 446 & Long straights with technical corners & Advanced \\
-\hline
-\end{tabular}
-\end{table}
-
-Each track features high-resolution occupancy grid maps with 0.05m resolution to provide precise
-environmental representation for collision detection and navigation. Centerline waypoints are available
-for reference trajectory generation, enabling baseline controller operation and performance comparison
-metrics. Optimal racing line data supports Pure Pursuit baseline implementation, while variable track
-width and banking characteristics introduce realistic complexity variations representative of professional
-racing circuit design.
-
-\begin{figure}[H]
-\centering
-\begin{minipage}{0.31\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{../f1tenth_gym/gym/f110_gym/envs/maps/BrandsHatch/BrandsHatch_map.png}
-    \caption*{\small Brands Hatch}
-\end{minipage}%
-\hfill
-\begin{minipage}{0.31\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{../f1tenth_gym/gym/f110_gym/envs/maps/Oschersleben/Oschersleben_map.png}
-    \caption*{\small Oschersleben}
-\end{minipage}%
-\hfill
-\begin{minipage}{0.31\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{../f1tenth_gym/gym/f110_gym/envs/maps/Nuerburgring/Nuerburgring_map.png}
-    \caption*{\small Nürburgring}
-\end{minipage}
-\caption{Training circuit visualizations: Brands Hatch (beginner), Oschersleben (intermediate), and
-Nürburgring (advanced). Progressive curriculum unlocking based on mastery thresholds ensures robust
-skill development. See Appendix~\ref{appen:training_maps} for detailed track characteristics and
-curriculum integration parameters.}
-\label{fig:training_circuits}
-\end{figure}
 
 \section{Problem Formulation and Deep Reinforcement Learning Setup}
 \label{sec:drl_formulation}
@@ -277,108 +259,133 @@ consistent behavior across algorithms.
 
 \subsection{Reward Function Design}
 
-The reward function is a progress-dominant, multi-component dense formulation tailored for high-speed autonomous racing. It balances forward progress with heading alignment, speed efficiency, and control smoothness, following established reinforcement learning practices for racing tasks:
+The reward function is a progress-dominant, multi-component dense formulation tailored for high-speed
+autonomous racing across tracks of varying length and complexity. The design employs distance-based
+progress tracking to ensure consistent reward magnitudes independent of track geometry, following
+established reinforcement learning practices for racing tasks:
 
 \begin{align}
-r_t &= r_{\text{prog}} + r_{\text{heading}} + r_{\text{speed}} + r_{\text{smooth}}, \\
-r_{\text{prog}} &= 100\,\Delta s_t, \\
-r_{\text{heading}} &= 0.2\,\cos(\Delta\theta), \\
-r_{\text{speed}} &= 0.3\,\frac{v_x}{v_{\max}}\,\cos(\Delta\theta), \\
-r_{\text{smooth}} &= -0.1\,(\Delta\delta^2 + \Delta v^2),
+r_t &= r_{\text{prog}} + r_{\text{heading}} + r_{\text{lateral}} + r_{\text{smooth}}, \\
+r_{\text{prog}} &= 1.125\,d_t, \\
+r_{\text{heading}} &= 0.04\,\cos(\Delta\theta), \\
+r_{\text{lateral}} &= -0.05\,|v_y|, \\
+r_{\text{smooth}} &= -0.2\,\left(\frac{|\Delta\delta|}{1.6}\right)^2 - 0.05\,\left(\frac{|\Delta v|}{7.0}\right)^2,
 \end{align}
 
-where $\Delta s_t$ is the change in normalized progress along the track centerline, 
+where $d_t$ is the Euclidean distance traveled in meters during timestep $t$, 
 $\Delta\theta \in [-\pi, \pi]$ is the heading error between the vehicle orientation and the track tangent 
-(estimated from a five-waypoint lookahead), 
-$v_x$ is the forward velocity with $v_{\max} = 8.0~\text{m/s}$, 
-and $\Delta\delta$ and $\Delta v$ are the control changes in steering and speed commands, respectively.
+(estimated from an adaptive lookahead proportional to velocity), 
+$v_y$ is the lateral velocity indicating sideways drift,
+and $\Delta\delta$ and $\Delta v$ are the control changes in steering and speed commands normalized by
+maximum ranges (1.6 rad and 7.0 m/s respectively).
 
 A terminal penalty is applied in case of a collision:
 \[
 r_t = -1.0 \quad \text{(crash)}.
 \]
 
-\paragraph{Component Rationale}
-The progress term ($r_{\text{prog}}$) provides the dominant signal, ensuring forward motion remains the primary objective. The heading term ($r_{\text{heading}}$) encourages alignment with the track direction without overpowering progress incentives. The speed component ($r_{\text{speed}}$) rewards high velocity only when properly aligned, discouraging unsafe cornering at excessive speeds. Finally, the smoothness term ($r_{\text{smooth}}$) penalizes abrupt control changes to promote stability while preserving responsiveness.
 
-This structure removes explicit centerline and LiDAR-based penalties, allowing the policy to infer optimal racing lines through the interaction of progress maximization and heading alignment. The normalized component weights yield stable learning and transferable performance across tracks of varying geometric complexity.
+\paragraph{Component Rationale and Expected Reward Distribution}
+The progress term ($r_{\text{prog}}$) provides the dominant signal (70--80\% of total reward), ensuring forward motion remains the primary objective. The heading term ($r_{\text{heading}}$) contributes approximately 10\% of reward, encouraging alignment with the track direction through adaptive velocity-proportional lookahead (2--5 waypoints ahead) without overpowering progress incentives. The lateral drift penalty ($r_{\text{lateral}}$) discourages sideways sliding that indicates loss of traction and precedes wall collisions. The smoothness term ($r_{\text{smooth}}$) employs quadratic penalties on normalized control changes, strongly penalizing rapid steering oscillations that cause wall-bouncing behavior while moderately discouraging speed jerk.
+
+Typical reward ranges per timestep:
+\begin{itemize}
+    \item \textbf{Fast racing:} +0.12 to +0.14 (high speed, aligned, smooth)
+    \item \textbf{Moderate racing:} +0.06 to +0.10 (slower or misaligned)
+    \item \textbf{Poor racing:} +0.02 to +0.05 (very slow, drifting, oscillating)
+    \item \textbf{Crash:} $-1.0$ (terminal penalty)
+\end{itemize}
+
+This architecture removes explicit centerline deviation penalties, allowing the policy to discover optimal racing lines through the emergent interaction of progress maximization, heading alignment, and lateral stability constraints. The distance-based formulation ensures consistent learning dynamics and transferable performance across the complete curriculum of track geometries.
 
 
 \subsection{Curriculum Learning Strategy}
 
-Training employs an adaptive mastery-based curriculum that ensures balanced exposure across multiple racing
-circuits while preventing catastrophic forgetting. The curriculum dynamically adjusts track selection based
-on performance metrics, implementing a three-priority system designed for efficient skill acquisition and
-robust generalization.
+Training employs an adaptive mastery-based curriculum across three professional racing circuits 
+with progressive difficulty. The curriculum dynamically adjusts track selection based on performance 
+metrics to ensure efficient skill acquisition and robust generalization while preventing catastrophic 
+forgetting.
 
-\subsubsection{Mastery-Based Track Progression}
+\subsubsection{Training Circuits}
 
-The curriculum begins with a single track (BrandsHatch) and progressively unlocks additional circuits
-(Oschersleben, N\"urburgring) as the agent demonstrates competence. Track unlocking requires satisfaction of
-two criteria: (1) minimum episode count per track ($N_{\text{min}} = 150$ episodes), and (2) mastery
-threshold achievement ($\tau_{\text{mastery}} = 0.70$). Mastery is quantified through an exponential moving
-average (EMA) of episode performance scores:
+The training employs three professional racing circuits with varying complexity characteristics:
 
-\begin{align}
-M_k(t+1) &= \alpha \, s_t + (1-\alpha) \, M_k(t), \\
-s_t &= \begin{cases}
-1.0, & \text{if lap completed}, \\
-0.5 \cdot p_t, & \text{otherwise},
-\end{cases}
-\end{align}
+\begin{table}[H]
+\centering
+\caption{Racing Circuit Characteristics}
+\label{tab:tracks}
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{Track} & \textbf{Length (m)} & \textbf{Characteristics} & \textbf{Difficulty} \\
+\hline
+BrandsHatch & 356 & Straights combined with light corners & Beginner \\
+Spielberg & 345 & Long straights with hard 90 degree turns & Intermediate \\
+N\"urburgring & 446 & Long straights with mixed technical corners & Advanced \\
+\hline
+\end{tabular}
+\end{table}
 
-where $M_k(t)$ denotes the mastery score for track $k$ at training step $t$, $\alpha = 0.08$ is the EMA
-smoothing factor, $s_t$ is the episode performance score, and $p_t \in [0,1]$ represents the fraction of
-track completed. This formulation provides full credit for lap completion while assigning partial credit
-proportional to progress for incomplete episodes, ensuring stable mastery estimation resistant to
-short-term performance fluctuations.
+Each track features high-resolution occupancy grid maps with 0.05m resolution to provide precise
+environmental representation for collision detection and navigation. Centerline waypoints are available
+for reference trajectory generation, enabling baseline controller operation and performance comparison
+metrics. Optimal racing line data supports Pure Pursuit baseline implementation, while variable track
+width and banking characteristics introduce realistic complexity variations representative of professional
+racing circuit design.
 
-\subsubsection{Adaptive Track Selection}
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.31\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{../f1tenth_gym/gym/f110_gym/envs/maps/BrandsHatch/BrandsHatch_map.png}
+    \caption*{\small Brands Hatch}
+\end{minipage}%
+\hfill
+\begin{minipage}{0.31\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{../f1tenth_gym/gym/f110_gym/envs/maps/Spielberg/Spielberg_map.png}
+    \caption*{\small Spielberg}
+\end{minipage}%
+\hfill
+\begin{minipage}{0.31\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{../f1tenth_gym/gym/f110_gym/envs/maps/Nuerburgring/Nuerburgring_map.png}
+    \caption*{\small Nürburgring}
+\end{minipage}
+\caption{Training circuit visualizations: Brands Hatch (beginner), Spielberg (intermediate), and
+Nürburgring (advanced). Progressive curriculum unlocking based on mastery thresholds ensures robust
+skill development. See Appendix~\ref{appen:curriculum_details} for detailed curriculum mechanics.}
+\label{fig:training_circuits}
+\end{figure}
 
-Track selection employs a three-priority hierarchical system that balances exploration of new tracks with
-maintenance of previously acquired skills:
+\subsubsection{Adaptive Curriculum Mechanism}
 
-\paragraph{Priority 1 (Highest): Minimum Episode Requirement}
-Tracks with episode counts below $N_{\text{min}}$ are deterministically prioritized, with selection
-favoring the track having the fewest accumulated episodes. This ensures fundamental exposure to each track
-geometry before advancement.
+Training begins on a single track (Brands Hatch) and progressively unlocks additional circuits 
+(Spielberg, Nürburgring) as competence improves. 
+Track unlocking requires (1) a minimum of 150 episodes and (2) a mastery score of 0.70, computed as an 
+exponential moving average of episode performance with partial credit for incomplete laps.
 
-\paragraph{Priority 2 (Medium): Mastery-Focused Training}
-Once minimum episode requirements are satisfied, tracks with mastery scores below $\tau_{\text{mastery}}$
-receive adaptive weighting according to:
+Track selection follows a three-level priority scheme:
 
-\begin{align}
-w_k &= (1 - M_k)^2, \quad w_k \geq 0.05, \\
-P(k) &= \frac{w_k}{\sum_{j \in \mathcal{T}} w_j},
-\end{align}
+\paragraph{Priority 1: Minimum Episode Requirement}
+Tracks with fewer than 150 episodes are selected first to ensure sufficient exposure.
 
-where $w_k$ denotes the selection weight for track $k$, $\mathcal{T}$ is the set of available tracks below
-mastery threshold, and $P(k)$ represents the selection probability. The quadratic weighting $(1-M_k)^2$
-provides strong emphasis on underperforming tracks while the floor weight of 0.05 prevents complete
-neglect of better-performing tracks, maintaining periodic exposure to avoid catastrophic forgetting.
+\paragraph{Priority 2: Mastery-Focused Training}
+Once minimum exposure is met, tracks below the mastery threshold are weighted by their performance gap, 
+using quadratic scaling to focus training on weaker tracks.
 
-\paragraph{Priority 3 (Lowest): Maintenance Mode}
-When all tracks exceed the mastery threshold, the system transitions to maintenance mode employing
-adaptive weighting with slight bias toward tracks with lower mastery scores:
+\paragraph{Priority 3: Maintenance Mode}
+When all tracks exceed the threshold, linear weighting maintains balanced exposure and prevents 
+regression on mastered circuits.
 
-\begin{align}
-w_k &= 1 - M_k, \quad w_k \geq 0.05, \\
-P(k) &= \frac{w_k}{\sum_{j \in \mathcal{T}_{\text{all}}} w_j},
-\end{align}
+\subsubsection{Performance Benefits}
 
-where $\mathcal{T}_{\text{all}}$ encompasses all unlocked tracks. This linear weighting (rather than
-quadratic) provides gentle emphasis on weaker tracks while maintaining substantial exposure to all circuits,
-preventing performance degradation on mastered tracks.
+The adaptive curriculum accelerates convergence and improves balance across tracks compared to fixed or 
+random scheduling. 
+It ensures gradual skill acquisition, allocates training adaptively, and reduces lap-time variance across 
+the full track set. 
+Detailed formulation and algorithmic implementation are provided in 
+Appendix~\ref{appen:curriculum_details}.
 
-\subsubsection{Performance Characteristics}
-
-The adaptive curriculum demonstrates several advantageous properties compared to fixed sequential or random
-track selection strategies. Empirical evaluation shows 15--25\% faster convergence to $\geq$0.95 mastery
-across all tracks, reduced lap-time variance across circuits, and improved retention of performance on
-previously mastered tracks. The mastery-based progression ensures the agent develops robust foundational
-skills before confronting more complex track geometries, while the adaptive weighting mechanism
-automatically allocates training resources to tracks requiring additional practice, resulting in more
-balanced final performance across the complete track distribution.
 
 \section{Baseline Controllers}
 \label{sec:baseline_controllers}
@@ -670,40 +677,40 @@ Q1 and Q2 share the encoder but maintain separate head parameters.
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-    node distance=0.5cm and 0.1cm,
-    every node/.style={font=\small},
+    node distance=0.25cm and 0.1cm,
+    every node/.style={font=\tiny},
     encoder/.style={rectangle, rounded corners, draw=blue!50, thick,
-    fill=blue!10, text width=3.5cm, align=center, minimum height=1cm},
+    fill=blue!10, text width=2.8cm, align=center, minimum height=0.65cm},
     fusion/.style={rectangle, rounded corners, draw=orange!70!black, thick,
-    fill=orange!15, text width=3cm, align=center, minimum height=1cm},
+    fill=orange!15, text width=2.5cm, align=center, minimum height=0.65cm},
     output/.style={rectangle, rounded corners, draw=green!70!black, thick,
-    fill=green!15, text width=3cm, align=center, minimum height=1cm},
+    fill=green!15, text width=2.5cm, align=center, minimum height=0.65cm},
     critic/.style={rectangle, rounded corners, draw=purple!70!black, thick,
-    fill=purple!10, text width=3cm, align=center, minimum height=1cm},
-    arrow/.style={thick, -{Latex[length=3mm,width=2mm]}}
+    fill=purple!10, text width=2.2cm, align=center, minimum height=0.65cm},
+    arrow/.style={thick, -{Latex[length=2mm,width=1.5mm]}}
 ]
 
 % LiDAR encoder stack
-\node[encoder] (lidar) {LiDAR Input \\ (720 rays)};
+\node[encoder] (lidar) {LiDAR Input (720 rays)};
 \node[encoder, below=of lidar] (conv1) {Conv1D $1\to8$, $k=7$, $s=2$, $p=3$};
 \node[encoder, below=of conv1] (conv2) {Conv1D $8\to16$, $k=5$, $s=2$, $p=2$};
 \node[encoder, below=of conv2] (conv3) {Conv1D $16\to32$, $k=5$, $s=2$, $p=2$};
 \node[encoder, below=of conv3] (conv4) {Conv1D $32\to32$, $k=3$, $s=2$, $p=1$};
-\node[encoder, below=of conv4] (pool) {AdaptiveAvgPool1D $\to$ 16 \\ Flatten $\to$ 512-D};
+\node[encoder, below=of conv4] (pool) {AdaptiveAvgPool1D $\to$ 16, Flatten $\to$ 512-D};
 
 % Dynamics encoder
-\node[encoder, right=4.0cm of lidar] (dyn) {Dynamics Input \\ (v\_x, $\omega_z$, $\theta_{rel}$, \\ current actions, prev actions)};
-\node[encoder, below=of dyn] (dynfc) {Linear $\to$ 16 $\to$ ReLU \\ Linear $\to$ 16 $\to$ ReLU};
+\node[encoder, right=3.5cm of lidar] (dyn) {Dynamics Input (v\_x, $\omega_z$, $\theta_{rel}$, actions)};
+\node[encoder, below=of dyn] (dynfc) {Linear $\to$ 16 $\to$ ReLU, Linear $\to$ 16 $\to$ ReLU};
 
 % Fusion
-\node[fusion, below right=2.0cm and 1.5cm of pool] (fusion) {Feature Fusion \\ (512 + 16 = 528-D)};
+\node[fusion, below right=1.2cm and 1.2cm of pool] (fusion) {Feature Fusion (512 + 16 = 528-D)};
 
 % Actor network
-\node[output, below=of fusion] (actor) {Actor Output \\ (Steering, Speed)};
+\node[output, below=of fusion] (actor) {Actor Output (Steering, Speed)};
 
 % Critic networks
-\node[critic, right=1.8cm of actor] (critic1) {Critic Q1 \\ FC Layers};
-\node[critic, below=of critic1] (critic2) {Critic Q2 \\ FC Layers};
+\node[critic, right=1.5cm of actor] (critic1) {Critic Q1 FC Layers};
+\node[critic, below=0.3cm of critic1] (critic2) {Critic Q2 FC Layers};
 
 % Arrows
 \draw[arrow] (lidar) -- (conv1);
@@ -718,13 +725,13 @@ Q1 and Q2 share the encoder but maintain separate head parameters.
 \draw[arrow] (dynfc.west) -| (fusion.north);
 
 \draw[arrow] (fusion) -- (actor);
-\draw[arrow] (actor.east) -- ++(0.7,0) |- (critic1.west);
-\draw[arrow] (actor.east) -- ++(0.7,0) |- (critic2.west);
+\draw[arrow] (actor.east) -- ++(0.5,0) |- (critic1.west);
+\draw[arrow] (actor.east) -- ++(0.5,0) |- (critic2.west);
 
-\node[align=left, above=0.1cm of lidar, font=\footnotesize\bfseries] {LiDAR Encoder};
-\node[align=left, above=0.1cm of dyn, font=\footnotesize\bfseries] {Dynamics Encoder};
-\node[align=center, below=0.1cm of actor, font=\footnotesize\bfseries] {Policy (Actor)};
-\node[align=center, right=0cm of critic1, font=\footnotesize\bfseries, anchor=west] {Value (Critic) Networks};
+\node[align=left, above=0.05cm of lidar, font=\scriptsize\bfseries] {LiDAR Encoder};
+\node[align=left, above=0.05cm of dyn, font=\scriptsize\bfseries] {Dynamics Encoder};
+\node[align=center, below=0.05cm of actor, font=\scriptsize\bfseries] {Policy (Actor)};
+\node[align=center, right=0cm of critic1, font=\scriptsize\bfseries, anchor=west] {Value (Critic)};
 
 \end{tikzpicture}
 \caption{Hybrid convolutional---fully connected actor---critic network architecture with 720-beam downsampled LiDAR input, 7-D dynamics vector (including relative heading and two-timestep action memory), and optimized feature fusion (512 + 16 = 528-D).}
@@ -734,126 +741,33 @@ Q1 and Q2 share the encoder but maintain separate head parameters.
 
 \subsection{Architectural Advantages and Design Rationale}
 
-The hybrid convolutional---fully connected network architecture employed in this project is specifically
-designed to exploit the spatial structure and temporal locality inherent in LiDAR data, while still
-maintaining the flexibility of fully connected layers for integrating non-spatial dynamic features. This
-design provides several theoretical and empirical advantages over a purely fully connected (MLP)
-architecture.
+The proposed hybrid convolutional--fully connected architecture leverages LiDAR spatial structure while integrating low-dimensional dynamics for control. It offers key benefits over purely dense MLPs.
 
-\subsubsection{Efficient Spatial Feature Extraction from LiDAR}
-Unlike tabular inputs, 1D LiDAR scans contain rich geometric and spatial correlations between consecutive
-laser beams. A fully connected network treats each LiDAR ray as an independent feature, leading to
-inefficient parameter usage and poor inductive bias toward spatial continuity.  
-By contrast, 1D convolutional layers apply shared filters across adjacent LiDAR beams, capturing local
-geometric structures such as wall boundaries, corridor openings, and obstacle gaps. This parameter sharing
-drastically reduces the number of trainable weights while preserving spatial coherence.  
-The result is a more compact and generalizable representation that improves both convergence speed and
-robustness across different track layouts.
+\subsubsection{Spatial Feature Extraction}
+1D convolutions exploit local geometric continuity between LiDAR beams, enabling compact parameter sharing and faster convergence than treating rays independently.
 
-\subsubsection{Hierarchical Representation Learning}
-Stacked convolutional layers enable hierarchical feature abstraction: early layers detect low-level
-geometric edges and local occupancy patterns, while deeper layers encode higher-level free-space
-configurations, cornering geometry, and obstacle gaps.  
-This hierarchical representation mirrors feature extraction principles in human visual and spatial
-reasoning systems and provides the actor and critic networks with richer intermediate representations. In
-contrast, a pure MLP lacks this spatial hierarchy and must learn these relationships through dense weight
-connections, which often leads to overfitting and slower policy improvement.
+\subsubsection{Hierarchical Representation}
+Stacked convolutions form spatial hierarchies, from edges to free-space layouts, yielding richer perceptual features for actor--critic training than flat MLPs.
 
-\subsubsection{Decoupled Processing of LiDAR and Dynamics}
-The architecture separates high-dimensional LiDAR input ($\mathbb{R}^{720}$) from low-dimensional vehicle
-dynamics ($\mathbb{R}^{7}$), processing them through independent encoders before feature fusion.  
-This modular design allows each encoder to specialise:
+\subsubsection{Decoupled Sensor--Dynamics Encoding}
+Separate encoders process LiDAR ($\mathbb{R}^{720}$) and dynamics ($\mathbb{R}^{7}$) before fusion, allowing specialised perception and motion representations that jointly inform control.
+
+\subsubsection{Generalisation and Efficiency}
+Convolutional weight sharing improves translation invariance, data efficiency, and stability in TD3/SAC updates, reducing overfitting and sample requirements.
+
+\subsubsection{Multi-Map Stability}
+Shared spatial primitives (e.g., wall gaps, curves) enable cross-track transfer and mitigate catastrophic forgetting during multi-map training.
+
+\subsubsection{Summary}
 \begin{itemize}
-    \item The LiDAR encoder extracts spatial awareness and environmental context.
-    \item The dynamics encoder captures instantaneous motion state (velocity, yaw rate, steering,
-    acceleration).
+    \item \textbf{Spatial continuity:} exploits LiDAR geometry.  
+    \item \textbf{Efficiency:} fewer parameters, faster learning.  
+    \item \textbf{Modularity:} decoupled LiDAR and dynamics encoding.  
+    \item \textbf{Hierarchy:} multi-level spatial abstraction.  
+    \item \textbf{Robustness:} stable generalisation across tracks.
 \end{itemize}
-By fusing these representations later in the network, the model learns a context-dependent control policy
-that jointly reasons about geometry and dynamics. This contrasts with a single dense MLP, where
-high-dimensional sensor features dominate the gradient flow and can obscure the contribution of dynamic
-states during optimisation.
+Overall, the hybrid design aligns inductive bias with the spatial–dynamic structure of autonomous racing, achieving stronger and more transferable policies than MLP baselines.
 
-\subsubsection{Improved Generalisation and Sample Efficiency}
-The convolutional structure promotes translation invariance across sensor scans --- a desirable property
-since the same spatial pattern (e.g., a curve or gap) should yield consistent control behaviour regardless
-of global position.  
-Empirically, such inductive biases enhance generalisation to unseen environments and reduce the number of
-interactions required to learn an effective policy.  
-Additionally, parameter sharing in convolutions reduces the effective dimensionality of the learning
-problem, leading to faster and more stable convergence during off-policy updates in TD3 and SAC.
-
-\subsubsection{Stability in Multi-Map Reinforcement Learning}
-When training across multiple tracks with differing geometric statistics, pure fully connected architectures
-often exhibit catastrophic forgetting due to their lack of structured priors.  
-The convolutional front-end mitigates this by learning reusable spatial primitives --- such as curvature
-transitions or wall-gap patterns --- that transfer between maps. This improves multi-map learning
-stability, reduces overfitting to a single track layout, and enhances sim-to-real transfer robustness.
-
-\subsubsection{Summary of Advantages}
-\begin{itemize}
-    \item \textbf{Spatial Awareness:} Convolutional layers exploit geometric continuity in LiDAR data.
-    \item \textbf{Parameter Efficiency:} Shared filters reduce redundancy and accelerate convergence.
-    \item \textbf{Modular Representation:} Separate encoders specialise in perception and dynamics.
-    \item \textbf{Hierarchical Abstraction:} Deep convolutional stacks learn multi-level spatial features.
-    \item \textbf{Better Generalisation:} Robust to domain shifts and unseen track geometries.
-    \item \textbf{Multi-Map Robustness:} Shared spatial features improve cross-environment learning.
-\end{itemize}
-
-Overall, this hybrid convolutional architecture introduces an inductive bias well aligned with the
-structure of the autonomous racing problem: perception-driven control conditioned on spatial geometry and
-vehicle dynamics. In contrast, a fully connected architecture, though simpler, lacks spatial reasoning
-capability and requires substantially more data to achieve comparable performance.
-
-
-\subsection{Training Hyperparameters}
-
-\subsubsection{TD3 Configuration}
-
-\begin{table}[htbp]
-\centering
-\caption{TD3 Training Hyperparameters}
-\label{tab:td3_params}
-\begin{tabular}{|l|l|l|}
-\hline
-\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
-\hline
-Actor Learning Rate & $7 \times 10^{-5}$ & Balanced actor learning rate \\
-Critic Learning Rate & $2 \times 10^{-4}$ & Moderate critic learning rate \\
-Discount Factor ($\gamma$) & 0.99 & Long-term reward optimization \\
-Soft Update Rate ($\tau$) & 0.015 & Target network update rate \\
-Policy Noise & 0.2 & Exploration noise standard deviation \\
-Noise Clipping & 0.3 & Target policy smoothing bounds \\
-Policy Update Frequency & 2 & Actor updates per critic update \\
-Replay Buffer Size & 500,000 & Experience storage capacity \\
-Batch Size & 256 & Mini-batch size for gradient updates \\
-Warmup Steps & 25,000 & Random exploration before learning \\
-\hline
-\end{tabular}
-\end{table}
-
-\subsubsection{SAC Configuration}
-
-\begin{table}[htbp]
-\centering
-\caption{SAC Training Hyperparameters}
-\label{tab:sac_params}
-\begin{tabular}{|l|l|l|}
-\hline
-\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
-\hline
-Actor Learning Rate & $1 \times 10^{-4}$ & Standard SAC actor learning rate \\
-Critic Learning Rate & $2 \times 10^{-4}$ & Matched with TD3 critic learning rate \\
-Temperature LR ($\alpha$) & $3 \times 10^{-4}$ & Entropy regularization learning rate \\
-Discount Factor ($\gamma$) & 0.99 & Consistent with TD3 configuration \\
-Soft Update Rate ($\tau$) & 0.005 & Target network update rate \\
-Target Entropy & $-2.0$ & Automatic temperature tuning target \\
-Replay Buffer Size & 500,000 & Consistent experience storage \\
-Batch Size & 256 & Matched batch size with TD3 \\
-Warmup Steps & 25,000 & Identical exploration warmup \\
-Policy Update Frequency & 1 & SAC updates actor every step \\
-\hline
-\end{tabular}
-\end{table}
 
 
 

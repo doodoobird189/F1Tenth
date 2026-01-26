@@ -14,3 +14,4 @@ gymnasium>=0.26.0
 
 # Additional utilities
 tqdm>=4.62.0  # For progress bars (optional)
+PyYAML>=5.4.0  # For loading map configuration files (trajectory overlay)

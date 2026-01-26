@@ -46,6 +46,7 @@ maybe edit reward function for better turning and safety
 
 compile latex:
 
+cd /home/ethan/F1Tenth/full_rl/report && rm -f *.aux *.toc *.lof *.lot *.out *.log *.bbl *.blg
 
 cd /home/ethan/F1Tenth/full_rl/report
 
@@ -75,3 +76,13 @@ https://www.researchgate.net/figure/The-f1tenth-race-car-used-in-the-experiments
 https://www.raspitt.org/projects/f1tenth.html
 https://penntoday.upenn.edu/news/penn-engineering-racing-cars-f1tenth
 
+
+Step 1: Agent encounters NEW states (new LiDAR patterns, different track geometry)
+         ↓
+Step 2: Critic's Q-values are WRONG (trained on BrandsHatch, not Spielberg)
+         ↓
+Step 3: High TD errors in critic training
+         ↓
+Step 4: Actor's loss increases (Q-values are unstable)
+         ↓
+Step 5: Actor increases log_std (output variance) to explore more

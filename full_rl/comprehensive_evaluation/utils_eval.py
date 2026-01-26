@@ -204,25 +204,25 @@ def save_results_json(results: Dict, filepath: str, compress_trajectories: bool 
     
     # Compress large data if enabled
     if compress_trajectories:
-        print("🗜️  Compressing trajectory data to reduce file size...")
+        print("  Compressing trajectory data to reduce file size...")
         results = compress_large_data(results)
     else:
-        print("⚠️  WARNING: Saving uncompressed data - this may create very large files!")
-        print("⚠️  Consider enabling compression: compress_trajectories=True")
+        print(" WARNING: Saving uncompressed data - this may create very large files!")
+        print(" Consider enabling compression: compress_trajectories=True")
     
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
     serializable_results = convert_to_serializable(results)
     
-    print("💾 Writing JSON file...")
+    print(" Writing JSON file...")
     with open(filepath, 'w') as f:
         json.dump(serializable_results, f, indent=4)
     
     # Print file size
     file_size_mb = os.path.getsize(filepath) / (1024 * 1024)
     if file_size_mb > 500:
-        print(f"⚠️  Results file size: {file_size_mb:.2f} MB (LARGE - consider compression)")
+        print(f" Results file size: {file_size_mb:.2f} MB (LARGE - consider compression)")
     else:
-        print(f"📊 Results file size: {file_size_mb:.2f} MB")
+        print(f"Results file size: {file_size_mb:.2f} MB")
 
 
 def compress_large_data(results: Dict) -> Dict:
@@ -356,8 +356,42 @@ def perform_ttest(data1: List[float], data2: List[float]) -> Tuple[float, float]
     if len(data1) < 2 or len(data2) < 2:
         return (0, 1.0)
     
-    t_stat, p_value = stats.ttest_ind(data1, data2)
-    return t_stat, p_value
+    # Check if both datasets have nearly zero variance
+    var1 = np.var(data1)
+    var2 = np.var(data2)
+    
+    # If both have very low variance, check if means are different
+    if var1 < 1e-10 and var2 < 1e-10:
+        mean1 = np.mean(data1)
+        mean2 = np.mean(data2)
+        if abs(mean1 - mean2) < 1e-10:
+            # Means are identical, no significant difference
+            return (0.0, 1.0)
+        else:
+            # Means are different but no variance - use a non-parametric test instead
+            # Welch's t-test with equal_var=False is more robust
+            try:
+                t_stat, p_value = stats.ttest_ind(data1, data2, equal_var=False)
+                # Cap extreme values
+                if np.isinf(t_stat) or abs(t_stat) > 1e6:
+                    # For practical purposes, if t-stat is extreme, the difference is significant
+                    # But report a more reasonable value
+                    t_stat = np.sign(t_stat) * 1000.0
+                    p_value = 0.0001
+                return (t_stat, p_value)
+            except:
+                return (0.0, 1.0)
+    
+    # Normal case: use Welch's t-test (doesn't assume equal variances)
+    try:
+        t_stat, p_value = stats.ttest_ind(data1, data2, equal_var=False)
+        # Cap extreme values for reasonable reporting
+        if np.isinf(t_stat) or abs(t_stat) > 1e6:
+            t_stat = np.sign(t_stat) * 1000.0
+            p_value = 0.0001
+        return (t_stat, p_value)
+    except:
+        return (0.0, 1.0)
 
 
 def create_comparison_table(results: Dict[str, Dict], metrics: List[str]) -> pd.DataFrame:
@@ -477,7 +511,7 @@ def create_results_summary_table(results_dict: Dict, save_path: str):
                 'Algorithm': algo_name,
                 'Map': map_name,
                 'Avg Lap Time (s)': f"{np.mean(map_data.get('lap_times', [0])):.2f}",
-                'Success Rate (%)': f"{np.mean(map_data.get('success_rates', [0])) * 100:.1f}",
+                'Success Rate (%)': f"{np.mean(map_data.get('success', [0])) * 100:.1f}",
                 'Avg Collisions': f"{np.mean(map_data.get('collisions', [0])):.2f}",
                 'Avg Speed (m/s)': f"{np.mean(map_data.get('mean_speeds', [0])):.2f}",
                 'Path Deviation (m)': f"{np.mean(map_data.get('path_deviations', [0])):.3f}",
@@ -498,7 +532,7 @@ def print_progress(current: int, total: int, prefix: str = "Progress"):
     bar_length = 50
     progress = current / total
     filled = int(bar_length * progress)
-    bar = '█' * filled + '-' * (bar_length - filled)
+    bar = '' * filled + '-' * (bar_length - filled)
     print(f'\r{prefix}: |{bar}| {progress*100:.1f}% ({current}/{total})', end='', flush=True)
     if current == total:
         print()  # New line at completion

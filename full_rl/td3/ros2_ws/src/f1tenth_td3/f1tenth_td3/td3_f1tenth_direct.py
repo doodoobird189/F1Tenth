@@ -50,7 +50,7 @@ class TD3F1TenthNode(Node):
     def __init__(self):
         super().__init__('td3_f1tenth_node')
         
-        self.get_logger().info("🚀 Starting TD3 F1TENTH Node")
+        self.get_logger().info("Starting TD3 F1TENTH Node")
         
         # Parameters
         self.declare_parameter('model_path', '/home/ethan/F1Tenth/full_rl/models/best_eval_checkpoint.pth')
@@ -92,7 +92,7 @@ class TD3F1TenthNode(Node):
         self.obs, _ = self.env.reset()
         self.last_action = None
         
-        self.get_logger().info("✅ F1TENTH environment initialized")
+        self.get_logger().info("F1TENTH environment initialized")
         
         # Initialize TD3 agent
         state_dim = 1084  # 1080 LiDAR + 4 dynamics
@@ -106,13 +106,13 @@ class TD3F1TenthNode(Node):
             checkpoint = torch.load(model_path, map_location=self.device)
             if isinstance(checkpoint, dict) and 'actor_state_dict' in checkpoint:
                 self.agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-                self.get_logger().info(f"✅ Loaded TD3 checkpoint from episode {checkpoint.get('episode', 'unknown')}")
+                self.get_logger().info(f"Loaded TD3 checkpoint from episode {checkpoint.get('episode', 'unknown')}")
             else:
                 self.agent.actor.load_state_dict(checkpoint)
-                self.get_logger().info("✅ Loaded TD3 state dict")
+                self.get_logger().info("Loaded TD3 state dict")
             self.agent.actor.eval()
         else:
-            self.get_logger().error(f"❌ Model file not found: {model_path}")
+            self.get_logger().error(f"Model file not found: {model_path}")
             raise FileNotFoundError(f"Model file not found: {model_path}")
         
         # Initialize state tracking
@@ -127,7 +127,7 @@ class TD3F1TenthNode(Node):
         # Control timer
         self.control_timer = self.create_timer(1.0/control_freq, self.control_callback)
         
-        self.get_logger().info(f"✅ TD3 F1TENTH Node ready! Publishing at {control_freq} Hz")
+        self.get_logger().info(f"TD3 F1TENTH Node ready! Publishing at {control_freq} Hz")
         
         # Stats
         self.step_count = 0
@@ -257,7 +257,7 @@ class TD3F1TenthNode(Node):
         
         # Reset if done
         if done or truncated:
-            self.get_logger().info(f"🏁 Episode finished after {self.step_count} steps, total reward: {self.total_reward:.2f}")
+            self.get_logger().info(f"Episode finished after {self.step_count} steps, total reward: {self.total_reward:.2f}")
             self.obs, _ = self.env.reset()
             self.last_action = None
             self.step_count = 0

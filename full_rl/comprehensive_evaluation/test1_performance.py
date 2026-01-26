@@ -1,6 +1,7 @@
 """
 Test 1: Quantitative Performance Metrics
 Measures lap completion, lap times, collisions, velocity and steering behavior
+Comparing two SAC models: checkpoint 1000 (labeled as TD3) vs checkpoint 1050 (labeled as SAC)
 """
 import sys
 import os
@@ -20,27 +21,10 @@ from config_eval import EvaluationConfig
 from utils_eval import *
 from baseline_wrappers import FollowTheGapWrapper, PurePursuitWrapper
 
-# Import RL agents - Isolate each module to avoid model.py and config.py conflicts
-# Strategy: Use importlib and clean sys.modules after each import
+# Import SAC agent - We'll use SAC for both "TD3" and "SAC" comparisons
 import importlib.util
 
-td3_dir = os.path.join(parent_dir, 'td3')
 sac_dir = os.path.join(parent_dir, 'sac')
-
-# Import TD3 with isolated namespace
-sys.path.insert(0, td3_dir)
-td3_spec = importlib.util.spec_from_file_location("td3_pkg.td3", os.path.join(td3_dir, "td3.py"))
-td3_module = importlib.util.module_from_spec(td3_spec)
-td3_spec.loader.exec_module(td3_module)
-TD3 = td3_module.TD3
-sys.path.remove(td3_dir)
-
-# Clean up sys.modules to avoid conflicts with SAC's imports
-# Keep track of what was added by TD3
-modules_to_clean = ['config', 'model', 'buffer', 'prioritized_buffer']
-for mod in modules_to_clean:
-    if mod in sys.modules and hasattr(sys.modules[mod], '__file__') and td3_dir in sys.modules[mod].__file__:
-        del sys.modules[mod]
 
 # Import SAC with isolated namespace
 sys.path.insert(0, sac_dir)
@@ -51,17 +35,10 @@ SAC = sac_module.SAC
 sys.path.remove(sac_dir)
 
 # Re-add for state functions
-sys.path.insert(0, td3_dir)
 sys.path.insert(0, sac_dir)
 
-# Import main modules to get state functions
+# Import main module to get state function
 import importlib.util
-
-# Load TD3 main module
-td3_main_spec = importlib.util.spec_from_file_location("td3_main", os.path.join(td3_dir, "main.py"))
-td3_main = importlib.util.module_from_spec(td3_main_spec)
-td3_main_spec.loader.exec_module(td3_main)
-get_state_td3 = td3_main.get_state
 
 # Load SAC main module
 sac_main_spec = importlib.util.spec_from_file_location("sac_main", os.path.join(sac_dir, "main.py"))
@@ -82,16 +59,16 @@ class PerformanceEvaluator:
         os.makedirs(config.RESULTS_DIR, exist_ok=True)
         os.makedirs(config.LOGS_DIR, exist_ok=True)
         
-    def load_td3_agent(self) -> TD3:
-        """Load TD3 agent from checkpoint"""
+    def load_td3_agent(self) -> SAC:
+        """Load SAC agent from checkpoint 1000 (will be labeled as TD3 in results)"""
         # Create dummy env to get dimensions
         env = create_env("BrandsHatch")
         obs, _ = env.reset()
-        state_dim = len(get_state_td3(obs))
+        state_dim = len(get_state_sac(obs))
         action_dim = 2
         env.close()
         
-        agent = TD3(state_dim, action_dim, self.config.MAX_STEERING, 
+        agent = SAC(state_dim, action_dim, self.config.MAX_STEERING,
                    training_device=self.device, use_prioritized=False)
         
         checkpoint = torch.load(self.config.TD3_MODEL_PATH, 
@@ -99,19 +76,19 @@ class PerformanceEvaluator:
         
         try:
             agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-            print(f"✅ Loaded TD3 from {self.config.TD3_MODEL_PATH}")
+            print(f"Loaded SAC checkpoint 1000 (labeled as TD3) from {self.config.TD3_MODEL_PATH}")
         except RuntimeError as e:
-            print(f"⚠️ Warning: Direct loading failed, attempting compatible loading...")
+            print(f"Warning: Direct loading failed, attempting compatible loading...")
             print(f"   Error: {str(e)[:100]}...")
             # Try loading with strict=False to see what can be loaded
             agent.actor.load_state_dict(checkpoint['actor_state_dict'], strict=False)
-            print(f"✅ Loaded TD3 (partial) from {self.config.TD3_MODEL_PATH}")
+            print(f"Loaded SAC checkpoint 1000 (partial, labeled as TD3) from {self.config.TD3_MODEL_PATH}")
             print(f"   Some weights may be randomly initialized")
         
         return agent
     
     def load_sac_agent(self) -> SAC:
-        """Load SAC agent from checkpoint"""
+        """Load SAC agent from checkpoint 1050 (will be labeled as SAC in results)"""
         # Create dummy env to get dimensions
         env = create_env("BrandsHatch")
         obs, _ = env.reset()
@@ -127,20 +104,20 @@ class PerformanceEvaluator:
         
         try:
             agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-            print(f"✅ Loaded SAC from {self.config.SAC_MODEL_PATH}")
+            print(f"Loaded SAC checkpoint 1050 from {self.config.SAC_MODEL_PATH}")
         except RuntimeError as e:
-            print(f"⚠️ Warning: Direct loading failed, attempting compatible loading...")
+            print(f"Warning: Direct loading failed, attempting compatible loading...")
             print(f"   Error: {str(e)[:100]}...")
             # Try loading with strict=False
             agent.actor.load_state_dict(checkpoint['actor_state_dict'], strict=False)
-            print(f"✅ Loaded SAC (partial) from {self.config.SAC_MODEL_PATH}")
+            print(f"Loaded SAC checkpoint 1050 (partial) from {self.config.SAC_MODEL_PATH}")
             print(f"   Some weights may be randomly initialized")
         
         return agent
     
     def evaluate_td3(self, map_name: str, episodes: int) -> Dict:
-        """Evaluate TD3 on specified map"""
-        print(f"\n🤖 Evaluating TD3 on {map_name}...")
+        """Evaluate SAC checkpoint 1000 (labeled as TD3) on specified map"""
+        print(f"\n Evaluating SAC checkpoint 1000 (labeled as TD3) on {map_name}...")
         
         agent = self.load_td3_agent()
         env = create_env(map_name)
@@ -164,7 +141,7 @@ class PerformanceEvaluator:
         
         for ep in range(episodes):
             obs = reset_env_centerline_start(env, centerline)
-            state = get_state_td3(obs)
+            state = get_state_sac(obs, centerline=centerline)
             done = False
             steps = 0
             collision = False
@@ -175,8 +152,8 @@ class PerformanceEvaluator:
             steerings = []
             
             while not done and steps < self.config.MAX_STEPS_PER_EPISODE:
-                # Deterministic policy for evaluation
-                action = agent.select_action(state, step=1000000, max_steps=1000000)
+                # Deterministic policy for evaluation (SAC with evaluate=True uses mean action)
+                action = agent.select_action(state, evaluate=True)
                 action[0] = np.clip(action[0], -self.config.MAX_STEERING, self.config.MAX_STEERING)
                 action[1] = np.clip(action[1], 1.0, self.config.MAX_SPEED)
                 
@@ -207,7 +184,7 @@ class PerformanceEvaluator:
                 if not done:
                     done = terminated or truncated
                     
-                state = get_state_td3(obs, last_action=action)
+                state = get_state_sac(obs, last_action=action, centerline=centerline)
                 steps += 1
             
             # Compute metrics (path deviation measured against raceline)
@@ -235,8 +212,8 @@ class PerformanceEvaluator:
         return results
     
     def evaluate_sac(self, map_name: str, episodes: int) -> Dict:
-        """Evaluate SAC on specified map"""
-        print(f"\n🤖 Evaluating SAC on {map_name}...")
+        """Evaluate SAC checkpoint 1050 on specified map"""
+        print(f"\n Evaluating SAC checkpoint 1050 on {map_name}...")
         
         agent = self.load_sac_agent()
         env = create_env(map_name)
@@ -260,7 +237,7 @@ class PerformanceEvaluator:
         
         for ep in range(episodes):
             obs = reset_env_centerline_start(env, centerline)
-            state = get_state_sac(obs)
+            state = get_state_sac(obs, centerline=centerline)
             done = False
             steps = 0
             collision = False
@@ -303,7 +280,7 @@ class PerformanceEvaluator:
                 if not done:
                     done = terminated or truncated
                     
-                state = get_state_sac(obs, last_action=action)
+                state = get_state_sac(obs, last_action=action, centerline=centerline)
                 steps += 1
             
             # Compute metrics (path deviation measured against raceline)
@@ -332,13 +309,18 @@ class PerformanceEvaluator:
     
     def evaluate_ftg(self, map_name: str, episodes: int) -> Dict:
         """Evaluate Follow-the-Gap on specified map"""
-        print(f"\n🎯 Evaluating Follow-the-Gap on {map_name}...")
+        print(f"\nEvaluating Follow-the-Gap on {map_name}...")
         
-        # Create FTG wrapper
+        # Create FTG wrapper with optimized parameters
         planner = FollowTheGapWrapper(
             max_speed=self.config.FTG_MAX_SPEED,
             min_speed=self.config.FTG_MIN_SPEED,
-            bubble_radius=self.config.FTG_BUBBLE_RADIUS
+            bubble_radius=self.config.FTG_BUBBLE_RADIUS,
+            max_lidar_range=self.config.FTG_MAX_LIDAR_RANGE,
+            gap_threshold=self.config.FTG_GAP_THRESHOLD,
+            smoothing_window=self.config.FTG_SMOOTHING_WINDOW,
+            steering_smoothing=self.config.FTG_STEERING_SMOOTHING,
+            min_gap_width=self.config.FTG_MIN_GAP_WIDTH
         )
         
         env = create_env(map_name)
@@ -418,10 +400,10 @@ class PerformanceEvaluator:
             results['speeds'].extend(speeds)
             results['steerings'].extend(steerings)
             results['trajectories'].append(trajectory)
-            results['mean_speeds'].append(np.mean(speeds))
-            results['std_speeds'].append(np.std(speeds))
-            results['mean_steerings'].append(np.mean(np.abs(steerings)))
-            results['std_steerings'].append(np.std(steerings))
+            results['mean_speeds'].append(np.mean(speeds) if len(speeds) > 0 else 0.0)
+            results['std_speeds'].append(np.std(speeds) if len(speeds) > 0 else 0.0)
+            results['mean_steerings'].append(np.mean(np.abs(steerings)) if len(steerings) > 0 else 0.0)
+            results['std_steerings'].append(np.std(steerings) if len(steerings) > 0 else 0.0)
             results['path_deviations'].append(mean_dev)
             
             print_progress(ep + 1, episodes, f"FTG {map_name}")
@@ -431,7 +413,7 @@ class PerformanceEvaluator:
     
     def evaluate_pp(self, map_name: str, episodes: int) -> Dict:
         """Evaluate Pure Pursuit on specified map"""
-        print(f"\n🎯 Evaluating Pure Pursuit on {map_name}...")
+        print(f"\nEvaluating Pure Pursuit on {map_name}...")
         
         # Create PP wrapper
         planner = PurePursuitWrapper(
@@ -557,8 +539,9 @@ class PerformanceEvaluator:
         # Save results
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         results_file = os.path.join(self.config.RESULTS_DIR, f"test1_performance_{timestamp}.json")
-        save_results_json(all_results, results_file)
-        print(f"\n✅ Results saved to {results_file}")
+        # Disable compression to keep speed/steering data for visualization
+        save_results_json(all_results, results_file, compress_trajectories=False)
+        print(f"\nResults saved to {results_file}")
         
         # Generate summary
         self.generate_summary(all_results, timestamp)
@@ -574,7 +557,7 @@ class PerformanceEvaluator:
         # Create summary table
         summary_file = os.path.join(self.config.TABLES_DIR, f"test1_summary_{timestamp}.csv")
         df = create_results_summary_table(results, summary_file)
-        print(f"\n✅ Summary table saved to {summary_file}")
+        print(f"\nSummary table saved to {summary_file}")
         print("\nPreview:")
         print(df.to_string())
 

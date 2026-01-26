@@ -1,6 +1,7 @@
 """
 Test 3: Comprehensive Visualization and Analysis
 Generates plots, tables, and statistical comparisons
+Comparing two SAC models: checkpoint 1000 (labeled as TD3) vs checkpoint 1050 (labeled as SAC)
 """
 import sys
 import os
@@ -81,7 +82,7 @@ class VisualizationAnalyzer:
         plt.tight_layout()
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
-        print(f"✅ Lap time comparison plot saved to {save_path}")
+        print(f"Lap time comparison plot saved to {save_path}")
     
     def plot_lap_time_boxplot(self, results: Dict, save_path: str):
         """Box plot showing lap time distributions (more professional)"""
@@ -126,7 +127,7 @@ class VisualizationAnalyzer:
         plt.tight_layout()
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
-        print(f"✅ Lap time box plot saved to {save_path}")
+        print(f"Lap time box plot saved to {save_path}")
     
     def plot_success_rate_comparison(self, results: Dict, save_path: str):
         """Professional line plot for success rates"""
@@ -162,81 +163,339 @@ class VisualizationAnalyzer:
         plt.tight_layout()
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
-        print(f"✅ Success rate comparison plot saved to {save_path}")
+        print(f"Success rate comparison plot saved to {save_path}")
     
     def plot_speed_distributions(self, results: Dict, map_name: str, save_path: str):
-        """Plot speed distributions for all algorithms on a specific map"""
-        fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+        """Plot speed heatmaps showing speed at different track positions"""
+        import yaml
+        import cv2
+        
+        # Load map image and metadata
+        map_yaml_path = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.yaml'
+        map_img_path_pgm = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.pgm'
+        map_img_path_png = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.png'
+        
+        # Try to load map configuration
+        try:
+            with open(map_yaml_path, 'r') as f:
+                map_config = yaml.safe_load(f)
+            
+            origin = map_config['origin']
+            resolution = map_config['resolution']
+            
+            # Try PNG first, then PGM
+            if os.path.exists(map_img_path_png):
+                map_img = cv2.imread(map_img_path_png, cv2.IMREAD_GRAYSCALE)
+            else:
+                map_img = cv2.imread(map_img_path_pgm, cv2.IMREAD_GRAYSCALE)
+            
+            # Flip vertically to match ROS coordinate system
+            map_img = cv2.flip(map_img, 0)
+            
+            # Calculate extent for imshow
+            extent = [
+                origin[0], 
+                origin[0] + map_img.shape[1] * resolution,
+                origin[1], 
+                origin[1] + map_img.shape[0] * resolution
+            ]
+            use_map_overlay = True
+        except Exception as e:
+            print(f"Could not load map image for {map_name}: {e}")
+            use_map_overlay = False
+        
         algorithms = ['TD3', 'SAC', 'FTG', 'PP']
         
-        for i, algo in enumerate(algorithms):
-            ax = axes[i // 2, i % 2]
-            speeds = results[algo][map_name]['speeds']
+        # Generate separate plot for each algorithm
+        for algo in algorithms:
+            fig, ax = plt.subplots(figsize=(10, 8))
             
-            ax.hist(speeds, bins=40, alpha=0.7, color=['blue', 'red', 'green', 'orange'][i], edgecolor='black')
-            ax.set_xlabel('Speed (m/s)', fontsize=11)
-            ax.set_ylabel('Frequency', fontsize=11)
-            ax.set_title(f'{algo} Speed Distribution', fontsize=12, fontweight='bold')
-            ax.grid(True, alpha=0.3)
+            # Display map as background with reduced alpha for better heatmap contrast
+            if use_map_overlay:
+                ax.imshow(map_img, extent=extent, cmap='gray', alpha=0.4, 
+                         origin='lower', aspect='auto', zorder=0)
             
-            # Add statistics
-            mean_speed = np.mean(speeds)
-            std_speed = np.std(speeds)
-            ax.axvline(mean_speed, color='red', linestyle='--', linewidth=2, 
-                      label=f'Mean: {mean_speed:.2f} m/s')
-            ax.legend(fontsize=9)
-        
-        plt.suptitle(f'Speed Distribution Comparison - {map_name}', 
-                    fontsize=14, fontweight='bold')
-        plt.tight_layout()
-        plt.savefig(save_path, dpi=300, bbox_inches='tight')
-        plt.close()
-        print(f"✅ Speed distribution plot saved to {save_path}")
+            # Get trajectory and speeds
+            if 'trajectory_sample' in results[algo][map_name]:
+                traj = np.array(results[algo][map_name]['trajectory_sample'])
+            elif 'trajectories' in results[algo][map_name]:
+                traj_list = results[algo][map_name]['trajectories']
+                traj = np.array(traj_list[0]) if traj_list and len(traj_list) > 0 else np.array([])
+            else:
+                traj = np.array([])
+            
+            # Get speeds
+            speeds = results[algo][map_name].get('speeds', [])
+            
+            if len(traj) > 0 and len(speeds) > 0:
+                # Match speeds to trajectory
+                if len(speeds) > len(traj):
+                    indices = np.linspace(0, len(speeds)-1, len(traj), dtype=int)
+                    speeds_matched = np.array([speeds[idx] for idx in indices])
+                else:
+                    speeds_matched = np.array(speeds[:len(traj)])
+                
+                x_data = traj[:, 0]
+                y_data = traj[:, 1]
+                velocity_magnitude = speeds_matched[:len(traj)]
+                
+                # Create velocity-weighted heatmap using histogram2d with finer granularity
+                # Use map extent for heatmap bins to cover full map area
+                if use_map_overlay:
+                    # Use finer bins (120x120) for more detail
+                    x_bins = np.linspace(extent[0], extent[1], 120)
+                    y_bins = np.linspace(extent[2], extent[3], 120)
+                    heatmap, xedges, yedges = np.histogram2d(x_data, y_data, bins=[x_bins, y_bins], weights=velocity_magnitude)
+                    counts, _, _ = np.histogram2d(x_data, y_data, bins=[x_bins, y_bins])
+                    extent_heat = extent  # Use full map extent
+                else:
+                    # Fallback to trajectory-based extent if no map
+                    heatmap, xedges, yedges = np.histogram2d(x_data, y_data, bins=120, weights=velocity_magnitude)
+                    counts, _, _ = np.histogram2d(x_data, y_data, bins=120)
+                    extent_heat = [xedges[0], xedges[-1], yedges[0], yedges[-1]]
+                
+                # Avoid division by zero
+                with np.errstate(divide='ignore', invalid='ignore'):
+                    avg_velocity_map = np.divide(heatmap, counts, out=np.zeros_like(heatmap), where=counts!=0)
+                
+                # Fixed color scaling for consistent comparison across algorithms and tracks
+                vmin = 1.0   # minimum speed in m/s
+                vmax = 8.0   # maximum speed in m/s
+                
+                # Use linear normalization and turbo colormap for clear mid-range contrast
+                from matplotlib import colors
+                norm = colors.Normalize(vmin=vmin, vmax=vmax)
+                
+                # Plot velocity heatmap with fixed scaling for cross-comparison
+                im = ax.imshow(avg_velocity_map.T, origin='lower', extent=extent_heat, 
+                              cmap='turbo', norm=norm, alpha=0.9, interpolation='bilinear', zorder=2)
+                
+                # Draw trajectory path outline (very thin)
+                ax.plot(x_data, y_data, 'k-', linewidth=0.5, alpha=0.3, zorder=3)
+                
+                # Add colorbar
+                cbar = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+                cbar.set_label('Speed (m/s)', fontsize=12, fontweight='bold')
+                cbar.ax.tick_params(labelsize=11)
+                
+                # Add statistics
+                mean_speed = np.mean(velocity_magnitude)
+                max_speed = np.max(velocity_magnitude)
+                min_speed = np.min(velocity_magnitude)
+                legend_text = (f'Mean: {mean_speed:.2f} m/s\n'
+                              f'Max: {max_speed:.2f} m/s\n'
+                              f'Min: {min_speed:.2f} m/s')
+                ax.text(0.02, 0.98, legend_text, 
+                       transform=ax.transAxes, fontsize=11,
+                       verticalalignment='top', 
+                       bbox=dict(boxstyle='round', facecolor='white', 
+                                alpha=0.9, edgecolor='black', linewidth=1.5))
+            
+            ax.set_xlabel('X Position (m)', fontsize=13, fontweight='bold')
+            ax.set_ylabel('Y Position (m)', fontsize=13, fontweight='bold')
+            ax.set_title(f'{algo} Speed Heatmap - {map_name}', fontsize=15, fontweight='bold')
+            ax.set_aspect('equal', adjustable='box')
+            
+            # Save individual plot
+            individual_save_path = save_path.replace('.png', f'_{algo}.png')
+            plt.tight_layout()
+            plt.savefig(individual_save_path, dpi=300, bbox_inches='tight')
+            plt.close()
+            print(f"Speed heatmap for {algo} saved to {individual_save_path}")
     
     def plot_steering_distributions(self, results: Dict, map_name: str, save_path: str):
-        """Plot steering distributions for all algorithms on a specific map"""
-        fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+        """Plot steering angle heatmaps showing steering at different track positions"""
+        import yaml
+        import cv2
+        
+        # Load map image and metadata
+        map_yaml_path = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.yaml'
+        map_img_path_pgm = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.pgm'
+        map_img_path_png = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.png'
+        
+        # Try to load map configuration
+        try:
+            with open(map_yaml_path, 'r') as f:
+                map_config = yaml.safe_load(f)
+            
+            origin = map_config['origin']
+            resolution = map_config['resolution']
+            
+            # Try PNG first, then PGM
+            if os.path.exists(map_img_path_png):
+                map_img = cv2.imread(map_img_path_png, cv2.IMREAD_GRAYSCALE)
+            else:
+                map_img = cv2.imread(map_img_path_pgm, cv2.IMREAD_GRAYSCALE)
+            
+            # Flip vertically to match ROS coordinate system
+            map_img = cv2.flip(map_img, 0)
+            
+            # Calculate extent for imshow
+            extent = [
+                origin[0], 
+                origin[0] + map_img.shape[1] * resolution,
+                origin[1], 
+                origin[1] + map_img.shape[0] * resolution
+            ]
+            use_map_overlay = True
+        except Exception as e:
+            print(f"Could not load map image for {map_name}: {e}")
+            use_map_overlay = False
+        
         algorithms = ['TD3', 'SAC', 'FTG', 'PP']
         
-        for i, algo in enumerate(algorithms):
-            ax = axes[i // 2, i % 2]
-            steerings = results[algo][map_name]['steerings']
+        # Generate separate plot for each algorithm
+        for algo in algorithms:
+            fig, ax = plt.subplots(figsize=(10, 8))
             
-            ax.hist(steerings, bins=40, alpha=0.7, color=['blue', 'red', 'green', 'orange'][i], edgecolor='black')
-            ax.set_xlabel('Steering Angle (rad)', fontsize=11)
-            ax.set_ylabel('Frequency', fontsize=11)
-            ax.set_title(f'{algo} Steering Distribution', fontsize=12, fontweight='bold')
-            ax.grid(True, alpha=0.3)
+            # Display map as background
+            if use_map_overlay:
+                ax.imshow(map_img, extent=extent, cmap='gray', alpha=0.7, 
+                         origin='lower', aspect='auto', zorder=0)
             
-            # Add statistics
-            mean_steer = np.mean(np.abs(steerings))
-            std_steer = np.std(steerings)
-            ax.axvline(mean_steer, color='red', linestyle='--', linewidth=2,
-                      label=f'Mean |θ|: {mean_steer:.3f}')
-            ax.axvline(-mean_steer, color='red', linestyle='--', linewidth=2)
-            ax.legend(fontsize=9)
-        
-        plt.suptitle(f'Steering Distribution Comparison - {map_name}',
-                    fontsize=14, fontweight='bold')
-        plt.tight_layout()
-        plt.savefig(save_path, dpi=300, bbox_inches='tight')
+            # Get trajectory and steering
+            if 'trajectory_sample' in results[algo][map_name]:
+                traj = np.array(results[algo][map_name]['trajectory_sample'])
+            elif 'trajectories' in results[algo][map_name]:
+                traj_list = results[algo][map_name]['trajectories']
+                traj = np.array(traj_list[0]) if traj_list and len(traj_list) > 0 else np.array([])
+            else:
+                traj = np.array([])
+            
+            # Get steering angles
+            steerings = results[algo][map_name].get('steerings', [])
+            
+            if len(traj) > 0 and len(steerings) > 0:
+                # Match steering to trajectory
+                if len(steerings) > len(traj):
+                    indices = np.linspace(0, len(steerings)-1, len(traj), dtype=int)
+                    steerings_matched = np.array([steerings[idx] for idx in indices])
+                else:
+                    steerings_matched = np.array(steerings[:len(traj)])
+                
+                # Use absolute value
+                abs_steerings = np.abs(steerings_matched[:len(traj)])
+                
+                x_data = traj[:, 0]
+                y_data = traj[:, 1]
+                
+                # Create steering-weighted heatmap using histogram2d
+                # Use map extent for heatmap bins to cover full map area
+                if use_map_overlay:
+                    # Use the map extent for histogram bounds to ensure full coverage
+                    x_bins = np.linspace(extent[0], extent[1], 80)
+                    y_bins = np.linspace(extent[2], extent[3], 80)
+                    heatmap, xedges, yedges = np.histogram2d(x_data, y_data, bins=[x_bins, y_bins], weights=abs_steerings)
+                    counts, _, _ = np.histogram2d(x_data, y_data, bins=[x_bins, y_bins])
+                    extent_heat = extent  # Use full map extent
+                else:
+                    # Fallback to trajectory-based extent if no map
+                    heatmap, xedges, yedges = np.histogram2d(x_data, y_data, bins=80, weights=abs_steerings)
+                    counts, _, _ = np.histogram2d(x_data, y_data, bins=80)
+                    extent_heat = [xedges[0], xedges[-1], yedges[0], yedges[-1]]
+                
+                # Avoid division by zero
+                with np.errstate(divide='ignore', invalid='ignore'):
+                    avg_steering_map = np.divide(heatmap, counts, out=np.zeros_like(heatmap), where=counts!=0)
+                
+                # Plot steering heatmap with imshow
+                im = ax.imshow(avg_steering_map.T, origin='lower', extent=extent_heat, 
+                              cmap='YlOrRd', alpha=0.8, interpolation='bilinear',
+                              vmin=0, vmax=np.percentile(abs_steerings, 95), zorder=2)
+                
+                # Draw trajectory path outline (very thin)
+                ax.plot(x_data, y_data, 'k-', linewidth=0.5, alpha=0.3, zorder=3)
+                
+                # Add colorbar
+                cbar = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+                cbar.set_label('|Steering| (rad)', fontsize=12, fontweight='bold')
+                cbar.ax.tick_params(labelsize=11)
+                
+                # Add statistics
+                mean_steering = np.mean(abs_steerings)
+                max_steering = np.max(abs_steerings)
+                min_steering = np.min(abs_steerings)
+                legend_text = (f'Mean: {mean_steering:.3f} rad\n'
+                              f'Max: {max_steering:.3f} rad\n'
+                              f'Min: {min_steering:.3f} rad')
+                ax.text(0.02, 0.98, legend_text, 
+                       transform=ax.transAxes, fontsize=11,
+                       verticalalignment='top', 
+                       bbox=dict(boxstyle='round', facecolor='white', 
+                                alpha=0.9, edgecolor='black', linewidth=1.5))
+            
+            ax.set_xlabel('X Position (m)', fontsize=13, fontweight='bold')
+            ax.set_ylabel('Y Position (m)', fontsize=13, fontweight='bold')
+            ax.set_title(f'{algo} Steering Heatmap - {map_name}', fontsize=15, fontweight='bold')
+            ax.set_aspect('equal', adjustable='box')
+            
+            # Save individual plot
+            individual_save_path = save_path.replace('.png', f'_{algo}.png')
+            plt.tight_layout()
+            plt.savefig(individual_save_path, dpi=300, bbox_inches='tight')
+            plt.close()
+            print(f"Steering heatmap for {algo} saved to {individual_save_path}")
         plt.close()
-        print(f"✅ Steering distribution plot saved to {save_path}")
+        print(f"Steering heatmap plot saved to {save_path}")
     
     def plot_trajectories(self, results: Dict, map_name: str, save_path: str):
-        """Plot trajectories for all algorithms (handles both full and compressed data)"""
+        """Plot trajectories overlaid on actual track map image"""
+        import matplotlib.image as mpimg
+        import yaml
+        import cv2
+        
+        # Load centerline for reference
         centerline = load_centerline(map_name)
         
-        fig, axes = plt.subplots(2, 2, figsize=(16, 14))
-        algorithms = ['TD3', 'SAC', 'FTG', 'PP']
-        colors = ['blue', 'red', 'green', 'orange']
+        # Load map image and metadata
+        map_yaml_path = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.yaml'
+        map_img_path_pgm = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.pgm'
+        map_img_path_png = f'../f1tenth_gym/gym/f110_gym/envs/maps/{map_name}/{map_name}_map.png'
         
-        for i, algo in enumerate(algorithms):
-            ax = axes[i // 2, i % 2]
+        # Try to load map configuration
+        try:
+            with open(map_yaml_path, 'r') as f:
+                map_config = yaml.safe_load(f)
             
-            # Plot centerline
+            origin = map_config['origin']  # [x_offset, y_offset, theta]
+            resolution = map_config['resolution']  # meters per pixel
+            
+            # Try PNG first, then PGM
+            if os.path.exists(map_img_path_png):
+                map_img = cv2.imread(map_img_path_png, cv2.IMREAD_GRAYSCALE)
+            else:
+                map_img = cv2.imread(map_img_path_pgm, cv2.IMREAD_GRAYSCALE)
+            
+            # Flip vertically to match ROS coordinate system
+            map_img = cv2.flip(map_img, 0)
+            
+            # Calculate extent for imshow
+            extent = [
+                origin[0], 
+                origin[0] + map_img.shape[1] * resolution,
+                origin[1], 
+                origin[1] + map_img.shape[0] * resolution
+            ]
+            use_map_overlay = True
+        except Exception as e:
+            print(f"Could not load map image for {map_name}: {e}")
+            print(f"   Falling back to simple trajectory plot without map overlay")
+            use_map_overlay = False
+        
+        algorithms = ['TD3', 'SAC', 'FTG', 'PP']
+        colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728']  # Blue, Orange, Green, Red
+        
+        # Generate separate plot for each algorithm
+        for i, algo in enumerate(algorithms):
+            fig, ax = plt.subplots(figsize=(10, 8))
+            
+            # Display map image as background if available
+            if use_map_overlay:
+                ax.imshow(map_img, extent=extent, cmap='gray', alpha=0.5, origin='lower')
+            
+            # Plot centerline (yellow for visibility on gray background)
             ax.plot(centerline['x_m'], centerline['y_m'],
-                   'k--', linewidth=2, alpha=0.5, label='Centerline')
+                   color='yellow', linestyle='--', linewidth=2, alpha=0.8, label='Centerline')
             
             # Handle both compressed and uncompressed trajectory data
             if 'trajectory_sample' in results[algo][map_name]:
@@ -249,24 +508,31 @@ class VisualizationAnalyzer:
             else:
                 traj = np.array([])
             
-            # Plot trajectory
+            # Plot trajectory with thicker line and glow effect for visibility
             if len(traj) > 0:
+                # Glow effect: thicker white line underneath
                 ax.plot(traj[:, 0], traj[:, 1],
-                       color=colors[i], linewidth=1.5, alpha=0.8, label=algo)
+                       color='white', linewidth=4, alpha=0.6, zorder=5)
+                # Main trajectory line
+                ax.plot(traj[:, 0], traj[:, 1],
+                       color=colors[i], linewidth=2.5, alpha=0.95, label=f'{algo} Path', zorder=6)
             
-            ax.set_xlabel('X Position (m)', fontsize=11)
-            ax.set_ylabel('Y Position (m)', fontsize=11)
-            ax.set_title(f'{algo} Trajectory', fontsize=12, fontweight='bold')
-            ax.legend(fontsize=9)
-            ax.grid(True, alpha=0.3)
+            ax.set_xlabel('X Position (m)', fontsize=13, fontweight='bold')
+            ax.set_ylabel('Y Position (m)', fontsize=13, fontweight='bold')
+            ax.set_title(f'{algo} Trajectory - {map_name}', fontsize=15, fontweight='bold')
+            ax.legend(fontsize=11, loc='best', framealpha=0.9)
             ax.axis('equal')
-        
-        plt.suptitle(f'Trajectory Comparison - {map_name}',
-                    fontsize=14, fontweight='bold')
-        plt.tight_layout()
-        plt.savefig(save_path, dpi=300, bbox_inches='tight')
-        plt.close()
-        print(f"✅ Trajectory plot saved to {save_path}")
+            
+            # Add subtle grid only if no map overlay
+            if not use_map_overlay:
+                ax.grid(True, alpha=0.3)
+            
+            # Save individual plot
+            individual_save_path = save_path.replace('.png', f'_{algo}.png')
+            plt.tight_layout()
+            plt.savefig(individual_save_path, dpi=300, bbox_inches='tight')
+            plt.close()
+            print(f"Trajectory plot for {algo} saved to {individual_save_path}")
     
     def create_statistical_comparison_table(self, results: Dict, save_path: str):
         """Create detailed statistical comparison table with significance tests"""
@@ -300,51 +566,11 @@ class VisualizationAnalyzer:
         df.to_csv(save_path, index=False)
         df.to_latex(save_path.replace('.csv', '.tex'), index=False)
         
-        print(f"✅ Statistical comparison table saved to {save_path}")
+        print(f"Statistical comparison table saved to {save_path}")
         print("\nTable Preview:")
         print(df.to_string())
         
         return df
-    
-    def perform_significance_tests(self, results: Dict, save_path: str):
-        """Perform t-tests between algorithms"""
-        print("\n" + "="*80)
-        print("STATISTICAL SIGNIFICANCE TESTS")
-        print("="*80)
-        
-        algorithms = ['TD3', 'SAC', 'FTG', 'PP']
-        maps = self.config.ALL_TEST_MAPS
-        
-        significance_results = []
-        
-        for map_name in maps:
-            print(f"\n📊 Map: {map_name}")
-            
-            # Compare TD3 vs baselines
-            td3_lap_times = results['TD3'][map_name]['lap_times']
-            
-            for algo in ['SAC', 'FTG', 'PP']:
-                algo_lap_times = results[algo][map_name]['lap_times']
-                t_stat, p_value = perform_ttest(td3_lap_times, algo_lap_times)
-                
-                is_significant = p_value < 0.05
-                significance_results.append({
-                    'Map': map_name,
-                    'Comparison': f'TD3 vs {algo}',
-                    'Metric': 'Lap Time',
-                    't-statistic': f"{t_stat:.3f}",
-                    'p-value': f"{p_value:.4f}",
-                    'Significant (α=0.05)': 'Yes' if is_significant else 'No'
-                })
-                
-                print(f"  TD3 vs {algo}: t={t_stat:.3f}, p={p_value:.4f} {'✓ Significant' if is_significant else '✗ Not significant'}")
-        
-        # Save significance test results
-        df = pd.DataFrame(significance_results)
-        df.to_csv(save_path, index=False)
-        df.to_latex(save_path.replace('.csv', '.tex'), index=False)
-        
-        print(f"\n✅ Significance test results saved to {save_path}")
     
     def plot_robustness_results(self, lidar_results: Dict, save_path: str):
         """Plot robustness to LiDAR noise"""
@@ -375,7 +601,7 @@ class VisualizationAnalyzer:
         plt.tight_layout()
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         plt.close()
-        print(f"✅ Robustness plot saved to {save_path}")
+        print(f"Robustness plot saved to {save_path}")
     
     def generate_comprehensive_report(self, test1_results_file: str):
         """Generate all visualizations and analyses"""
@@ -386,11 +612,11 @@ class VisualizationAnalyzer:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         
         # Load results
-        print("\n📂 Loading Test 1 results...")
+        print("\n Loading Test 1 results...")
         results = self.load_test1_results(test1_results_file)
         
         # Generate plots
-        print("\n📊 Generating comparison plots...")
+        print("\nGenerating comparison plots...")
         
         # Lap time comparison
         self.plot_lap_time_comparison(
@@ -412,7 +638,7 @@ class VisualizationAnalyzer:
         
         # Per-map detailed analysis
         for map_name in self.config.ALL_TEST_MAPS:
-            print(f"\n  📍 Analyzing {map_name}...")
+            print(f"\n   Analyzing {map_name}...")
             
             # Speed distributions
             self.plot_speed_distributions(
@@ -433,19 +659,13 @@ class VisualizationAnalyzer:
             )
         
         # Statistical tables
-        print("\n📋 Generating statistical tables...")
+        print("\n Generating statistical tables...")
         self.create_statistical_comparison_table(
             results,
             os.path.join(self.config.TABLES_DIR, f"statistical_comparison_{timestamp}.csv")
         )
         
-        # Significance tests
-        self.perform_significance_tests(
-            results,
-            os.path.join(self.config.TABLES_DIR, f"significance_tests_{timestamp}.csv")
-        )
-        
-        print("\n✅ All visualizations and analyses complete!")
+        print("\nAll visualizations and analyses complete!")
 
 
 if __name__ == "__main__":

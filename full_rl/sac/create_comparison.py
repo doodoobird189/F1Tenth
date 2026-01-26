@@ -100,7 +100,7 @@ def create_architecture_comparison():
     plt.tight_layout()
     plt.savefig('sac_architecture_comparison.png', dpi=300, bbox_inches='tight')
     plt.savefig('sac_architecture_comparison.pdf', bbox_inches='tight')
-    print("✅ Architecture comparison saved as 'sac_architecture_comparison.png' and '.pdf'")
+    print("Architecture comparison saved as 'sac_architecture_comparison.png' and '.pdf'")
     
     return fig
 
@@ -185,12 +185,12 @@ def create_feature_flow_diagram():
     plt.tight_layout()
     plt.savefig('sac_feature_flow.png', dpi=300, bbox_inches='tight')
     plt.savefig('sac_feature_flow.pdf', bbox_inches='tight')
-    print("✅ Feature flow diagram saved as 'sac_feature_flow.png' and '.pdf'")
+    print("Feature flow diagram saved as 'sac_feature_flow.png' and '.pdf'")
     
     return fig
 
 if __name__ == "__main__":
-    print("📊 Creating Architecture Comparison Diagrams")
+    print("Creating Architecture Comparison Diagrams")
     print("=" * 45)
     
     # Create comparison diagram
@@ -199,14 +199,14 @@ if __name__ == "__main__":
     # Create feature flow diagram  
     create_feature_flow_diagram()
     
-    print("\n🎨 Additional Diagrams Generated:")
+    print("\n Additional Diagrams Generated:")
     print("   • sac_architecture_comparison.png/pdf")
     print("   • sac_feature_flow.png/pdf")
     
-    print("\n📈 Summary of Improvements:")
-    print("   ✅ 4x more spatial features (512 → 2048)")
-    print("   ✅ 3-channel LiDAR input for richer perception")
-    print("   ✅ Better pooling strategy preserves track details")
-    print("   ✅ Enhanced dynamics processing with normalization")
-    print("   ✅ Larger fusion networks with regularization")
-    print("   ✅ 8.7x more parameters for increased capacity")
+    print("\nSummary of Improvements:")
+    print("   4x more spatial features (512 → 2048)")
+    print("   3-channel LiDAR input for richer perception")
+    print("   Better pooling strategy preserves track details")
+    print("   Enhanced dynamics processing with normalization")
+    print("   Larger fusion networks with regularization")
+    print("   8.7x more parameters for increased capacity")

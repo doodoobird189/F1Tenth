@@ -1,16 +1,16 @@
 """
-🏎️ INCREMENTAL PROGRESS AND LAP DETECTION MODULE
+INCREMENTAL PROGRESS AND LAP DETECTION MODULE
 F1TENTH Reinforcement Learning Racing Simulator
 
 This module provides robust lap detection and incremental progress tracking
 for RL reward functions, designed to work with centerline waypoint data.
 
 Key Features:
-✅ Incremental progress tracking (no absolute position dependence)
-✅ Handles random spawn points (including near finish line)
-✅ Robust lap detection with 95% completion threshold
-✅ Works across any track (curved, tight, long, etc.)
-✅ No false positives on spawn or backward motion
+Incremental progress tracking (no absolute position dependence)
+Handles random spawn points (including near finish line)
+Robust lap detection with 95% completion threshold
+Works across any track (curved, tight, long, etc.)
+No false positives on spawn or backward motion
 
 Author: GitHub Copilot
 Date: October 29, 2025
@@ -59,7 +59,7 @@ class IncrementalProgressTracker:
         self.cumulative_progress = 0.0
         self.lap_count = 0
         
-        print(f"📊 IncrementalProgressTracker initialized:")
+        print(f"IncrementalProgressTracker initialized:")
         print(f"   • Waypoints: {self.num_waypoints}")
         print(f"   • Lap threshold: {self.lap_threshold * 100:.0f}%")
         print(f"   • Wrap threshold: {self.wrap_threshold * 100:.0f}%")
@@ -323,7 +323,7 @@ def test_incremental_progress_tracker():
     5. Multiple lap completions
     """
     print("\n" + "="*80)
-    print("🧪 TESTING INCREMENTAL PROGRESS TRACKER")
+    print(" TESTING INCREMENTAL PROGRESS TRACKER")
     print("="*80 + "\n")
     
     # Create synthetic circular track (100 waypoints, 10m radius)
@@ -338,27 +338,27 @@ def test_incremental_progress_tracker():
     tracker = IncrementalProgressTracker(centerline)
     
     # Test 1: Normal forward movement
-    print("📌 Test 1: Normal forward movement")
+    print(" Test 1: Normal forward movement")
     tracker.reset(centerline.iloc[50]['x_m'], centerline.iloc[50]['y_m'])
     progress_delta, cur_idx, lap_count, info = tracker.update(
         centerline.iloc[60]['x_m'], centerline.iloc[60]['y_m']
     )
     assert progress_delta == 10/100, f"Expected 0.1, got {progress_delta}"
     assert lap_count == 0, f"Expected 0 laps, got {lap_count}"
-    print(f"   ✅ Progress delta: {progress_delta:.4f} (expected 0.1000)")
-    print(f"   ✅ Lap count: {lap_count} (expected 0)\n")
+    print(f"   Progress delta: {progress_delta:.4f} (expected 0.1000)")
+    print(f"   Lap count: {lap_count} (expected 0)\n")
     
     # Test 2: Small backward movement
-    print("📌 Test 2: Small backward movement (should be ignored)")
+    print(" Test 2: Small backward movement (should be ignored)")
     progress_delta, cur_idx, lap_count, info = tracker.update(
         centerline.iloc[58]['x_m'], centerline.iloc[58]['y_m']
     )
     assert progress_delta == 0.0, f"Expected 0.0, got {progress_delta}"
-    print(f"   ✅ Progress delta: {progress_delta:.4f} (expected 0.0000)")
-    print(f"   ✅ Lap count: {lap_count} (expected 0)\n")
+    print(f"   Progress delta: {progress_delta:.4f} (expected 0.0000)")
+    print(f"   Lap count: {lap_count} (expected 0)\n")
     
     # Test 3: Lap completion
-    print("📌 Test 3: Lap completion (crossing finish line)")
+    print(" Test 3: Lap completion (crossing finish line)")
     tracker.reset(centerline.iloc[0]['x_m'], centerline.iloc[0]['y_m'])
     
     # Drive 97% of track
@@ -371,29 +371,29 @@ def test_incremental_progress_tracker():
     )
     assert lap_count == 1, f"Expected 1 lap, got {lap_count}"
     assert info['lap_completed'] == True
-    print(f"   ✅ Lap completed: {info['lap_completed']}")
-    print(f"   ✅ Lap count: {lap_count} (expected 1)\n")
+    print(f"   Lap completed: {info['lap_completed']}")
+    print(f"   Lap count: {lap_count} (expected 1)\n")
     
     # Test 4: Spawn near finish (no false lap)
-    print("📌 Test 4: Spawn near finish line (should not trigger lap)")
+    print(" Test 4: Spawn near finish line (should not trigger lap)")
     tracker.reset(centerline.iloc[95]['x_m'], centerline.iloc[95]['y_m'])
     progress_delta, cur_idx, lap_count, info = tracker.update(
         centerline.iloc[98]['x_m'], centerline.iloc[98]['y_m']
     )
     assert lap_count == 0, f"Expected 0 laps, got {lap_count}"
-    print(f"   ✅ No false lap detected")
-    print(f"   ✅ Lap count: {lap_count} (expected 0)\n")
+    print(f"   No false lap detected")
+    print(f"   Lap count: {lap_count} (expected 0)\n")
     
     # Now cross finish line
     progress_delta, cur_idx, lap_count, info = tracker.update(
         centerline.iloc[5]['x_m'], centerline.iloc[5]['y_m']
     )
     assert lap_count == 0, f"Expected 0 laps (insufficient progress), got {lap_count}"
-    print(f"   ✅ Still no lap (insufficient progress)")
-    print(f"   ✅ Lap count: {lap_count} (expected 0)\n")
+    print(f"   Still no lap (insufficient progress)")
+    print(f"   Lap count: {lap_count} (expected 0)\n")
     
     # Test 5: Multiple laps
-    print("📌 Test 5: Multiple lap completions")
+    print(" Test 5: Multiple lap completions")
     tracker.reset(centerline.iloc[0]['x_m'], centerline.iloc[0]['y_m'])
     
     for lap in range(3):
@@ -409,10 +409,10 @@ def test_incremental_progress_tracker():
         print(f"   Lap {lap+1}: lap_count={lap_count}, cumulative_progress={tracker.cumulative_progress:.2f}")
     
     assert lap_count == 3, f"Expected 3 laps, got {lap_count}"
-    print(f"   ✅ All laps completed correctly\n")
+    print(f"   All laps completed correctly\n")
     
     print("="*80)
-    print("✅ ALL TESTS PASSED")
+    print("ALL TESTS PASSED")
     print("="*80 + "\n")
 
 
@@ -420,7 +420,7 @@ if __name__ == "__main__":
     # Run tests
     test_incremental_progress_tracker()
     
-    print("📚 Example usage:")
+    print("Example usage:")
     print("""
     # Initialize tracker
     tracker = IncrementalProgressTracker(centerline)

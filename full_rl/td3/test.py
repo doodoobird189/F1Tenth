@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "Spielberg"  # Match training configuration
+map_name = "BrandsHatch"  # Match training configuration
 
 def create_env():
     map_path = os.path.join(
@@ -45,7 +45,7 @@ def test_policy(model_path, episodes=1):
         # New checkpoint format with full model state
         checkpoint = torch.load(model_path, map_location=device, weights_only=False)
         agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-        print(f"✅ Loaded checkpoint from episode {checkpoint.get('episode', 'unknown')} with reward {checkpoint.get('reward', 'unknown')}")
+        print(f"Loaded checkpoint from episode {checkpoint.get('episode', 'unknown')} with reward {checkpoint.get('reward', 'unknown')}")
     else:
         # Old format - just actor weights
         agent.actor.load_state_dict(torch.load(model_path, map_location=device, weights_only=False))
@@ -67,8 +67,8 @@ def test_policy(model_path, episodes=1):
         total_reward = 0
         steps = 0
         while not done:
-            # For testing, use minimal noise (step=max_steps results in minimum noise scale)
-            action = agent.select_action(state, step=1000000, max_steps=1000000)
+            # For testing, use deterministic policy (no exploration noise)
+            action = agent.select_action(state, add_noise=False)
             action[0] = np.clip(action[0], -0.8, 0.8)
             action[1] = np.clip(action[1], 1.0, 8.0)
 
@@ -89,7 +89,8 @@ def test_policy(model_path, episodes=1):
     env.close()
 
 if __name__ == "__main__":
-    #model_path = "./data/models/best_eval_checkpoint.pth"
-    model_path = "./data/models/checkpoint_ep_400.pth"  # Use the best checkpoint (reward: 5603.67)
+    model_path = "./data/models/best_eval_checkpoint.pth"
+    #model_path = "./data/models/checkpoint_ep_500.pth"  # Use the best checkpoint (reward: 5603.67)
+    #model_path = "./data/models/td3_final_actor.pth"
     #5200
     test_policy(model_path, episodes=5)

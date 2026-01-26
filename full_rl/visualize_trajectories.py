@@ -39,7 +39,7 @@ class TrajectoryVisualizer:
             'FollowTheGap': '#f39c12'   # Orange
         }
         
-        print(f"🎨 Trajectory visualizer initialized for {map_name} map")
+        print(f" Trajectory visualizer initialized for {map_name} map")
     
     def load_map_image(self):
         """Load the map image (PGM or PNG format)"""
@@ -62,10 +62,10 @@ class TrajectoryVisualizer:
                 if img is not None:
                     # Flip vertically to match ROS coordinate system
                     img = cv2.flip(img, 0)
-                    print(f"✅ Loaded map image: {map_path}")
+                    print(f"Loaded map image: {map_path}")
                     return img
         
-        print(f"⚠️ Map image not found for {self.map_name} (tried .pgm and .png)")
+        print(f"Map image not found for {self.map_name} (tried .pgm and .png)")
         return None
     
     def load_map_metadata(self):
@@ -82,13 +82,13 @@ class TrajectoryVisualizer:
                     metadata = yaml.safe_load(f)
                     self.map_resolution = metadata.get('resolution', 0.05)  # Default 5cm/pixel
                     self.map_origin = metadata.get('origin', [0, 0, 0])[:2]  # x, y only
-                    print(f"✅ Loaded map metadata: resolution={self.map_resolution}, origin={self.map_origin}")
+                    print(f"Loaded map metadata: resolution={self.map_resolution}, origin={self.map_origin}")
             except Exception as e:
-                print(f"⚠️ Could not load map metadata: {e}")
+                print(f"Could not load map metadata: {e}")
                 self.map_resolution = 0.05
                 self.map_origin = [0, 0]
         else:
-            print(f"⚠️ Map metadata not found: {yaml_path}")
+            print(f"Map metadata not found: {yaml_path}")
             self.map_resolution = 0.05
             self.map_origin = [0, 0]
     
@@ -105,10 +105,10 @@ class TrajectoryVisualizer:
         """Load trajectory data from CSV file"""
         try:
             data = pd.read_csv(csv_file)
-            print(f"📊 Loaded trajectory: {len(data)} points from {csv_file}")
+            print(f"Loaded trajectory: {len(data)} points from {csv_file}")
             return data
         except Exception as e:
-            print(f"❌ Error loading {csv_file}: {e}")
+            print(f"Error loading {csv_file}: {e}")
             return None
     
     def find_latest_trajectories(self):
@@ -123,9 +123,9 @@ class TrajectoryVisualizer:
                 # Get the most recent file
                 latest_file = max(files, key=os.path.getctime)
                 trajectories[algorithm] = latest_file
-                print(f"📁 Found {algorithm}: {os.path.basename(latest_file)}")
+                print(f" Found {algorithm}: {os.path.basename(latest_file)}")
             else:
-                print(f"⚠️ No trajectory files found for {algorithm}")
+                print(f"No trajectory files found for {algorithm}")
         
         return trajectories
     
@@ -167,7 +167,7 @@ class TrajectoryVisualizer:
         
         if save_path:
             plt.savefig(save_path, dpi=300, bbox_inches='tight')
-            print(f"💾 Saved trajectory plot: {save_path}")
+            print(f" Saved trajectory plot: {save_path}")
         
         return fig
     
@@ -210,7 +210,7 @@ class TrajectoryVisualizer:
         
         if save_path:
             plt.savefig(save_path, dpi=300, bbox_inches='tight')
-            print(f"💾 Saved comparison plot: {save_path}")
+            print(f" Saved comparison plot: {save_path}")
         
         return fig
     
@@ -280,7 +280,7 @@ class TrajectoryVisualizer:
         
         if save_path:
             plt.savefig(save_path, dpi=300, bbox_inches='tight')
-            print(f"💾 Saved velocity heatmap: {save_path}")
+            print(f" Saved velocity heatmap: {save_path}")
         
         return fig
     
@@ -292,7 +292,7 @@ class TrajectoryVisualizer:
         trajectory_files = self.find_latest_trajectories()
         
         if not trajectory_files:
-            print("❌ No trajectory files found!")
+            print("No trajectory files found!")
             return
         
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -312,7 +312,7 @@ class TrajectoryVisualizer:
             save_path = os.path.join(output_dir, f"comparison_{self.map_name}_{timestamp}.png")
             self.plot_comparison_trajectories(trajectory_files, save_path)
         
-        print(f"\n🎯 All visualizations generated in: {output_dir}")
+        print(f"\nAll visualizations generated in: {output_dir}")
 
     def plot_single_trajectory_file(self, trajectory_file, save_path):
         """Plot a single trajectory file"""
@@ -322,7 +322,7 @@ class TrajectoryVisualizer:
             x_coords = data['x'].values
             y_coords = data['y'].values
             
-            print(f"📊 Loaded trajectory: {len(data)} points from {trajectory_file}")
+            print(f"Loaded trajectory: {len(data)} points from {trajectory_file}")
             
             # Create the plot
             fig, ax = plt.subplots(figsize=(12, 8))
@@ -352,10 +352,10 @@ class TrajectoryVisualizer:
             plt.savefig(save_path, dpi=300, bbox_inches='tight')
             plt.close()
             
-            print(f"💾 Saved trajectory plot: {save_path}")
+            print(f" Saved trajectory plot: {save_path}")
             
         except Exception as e:
-            print(f"❌ Error plotting trajectory: {e}")
+            print(f"Error plotting trajectory: {e}")
 
     def plot_velocity_heatmap_file(self, trajectory_file, save_path):
         """Plot velocity heatmap for a single trajectory"""
@@ -370,7 +370,7 @@ class TrajectoryVisualizer:
             # Calculate velocity magnitude
             velocity_magnitude = np.sqrt(vx**2 + vy**2)
             
-            print(f"📊 Loaded trajectory: {len(data)} points from {trajectory_file}")
+            print(f"Loaded trajectory: {len(data)} points from {trajectory_file}")
             
             # Create the plot
             fig, ax = plt.subplots(figsize=(12, 8))
@@ -402,17 +402,17 @@ class TrajectoryVisualizer:
             plt.savefig(save_path, dpi=300, bbox_inches='tight')
             plt.close()
             
-            print(f"💾 Saved velocity heatmap: {save_path}")
+            print(f" Saved velocity heatmap: {save_path}")
             
         except Exception as e:
-            print(f"❌ Error plotting velocity heatmap: {e}")
+            print(f"Error plotting velocity heatmap: {e}")
 
 
 def main():
     """Main function for generating trajectory visualizations"""
     import sys
     
-    print("🚗 F1TENTH Trajectory Visualizer")
+    print(" F1TENTH Trajectory Visualizer")
     print("=" * 50)
     
     # Check command line arguments
@@ -425,7 +425,7 @@ def main():
         
         # Visualize specific trajectory file
         if os.path.exists(trajectory_file):
-            print(f"📊 Visualizing single trajectory: {trajectory_file}")
+            print(f"Visualizing single trajectory: {trajectory_file}")
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             output_dir = "./trajectory_plots"
             os.makedirs(output_dir, exist_ok=True)
@@ -438,15 +438,15 @@ def main():
             save_path = os.path.join(output_dir, f"single_velocity_heatmap_{map_name}_{timestamp}.png")
             visualizer.plot_velocity_heatmap_file(trajectory_file, save_path)
             
-            print(f"\n🎯 Single trajectory visualizations saved in: {output_dir}")
+            print(f"\nSingle trajectory visualizations saved in: {output_dir}")
         else:
-            print(f"❌ Trajectory file not found: {trajectory_file}")
+            print(f"Trajectory file not found: {trajectory_file}")
     else:
         # Default behavior: visualize all trajectories for Austin
         visualizer = TrajectoryVisualizer(map_name="Austin")
         visualizer.generate_all_visualizations()
     
-    print("\n✅ Trajectory visualization complete!")
+    print("\nTrajectory visualization complete!")
 
 
 if __name__ == "__main__":

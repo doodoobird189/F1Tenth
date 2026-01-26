@@ -11,7 +11,7 @@ sys.path.insert(0, '/home/ethan/F1Tenth/full_rl/car_deployment')
 sys.path.insert(0, '/home/ethan/F1Tenth/full_rl')
 
 print("=" * 60)
-print("🧪 TD3 Node Headless Test")
+print(" TD3 Node Headless Test")
 print("=" * 60)
 print()
 
@@ -22,9 +22,9 @@ try:
     from sensor_msgs.msg import LaserScan
     from nav_msgs.msg import Odometry
     from ackermann_msgs.msg import AckermannDriveStamped
-    print("   ✓ ROS 2 imports successful")
+    print("    ROS 2 imports successful")
 except Exception as e:
-    print(f"   ✗ Failed: {e}")
+    print(f"    Failed: {e}")
     sys.exit(1)
 
 # Test 2: Import PyTorch
@@ -32,12 +32,12 @@ print("\nTest 2: Importing PyTorch...")
 try:
     import torch
     import numpy as np
-    print(f"   ✓ PyTorch {torch.__version__} imported")
-    print(f"   ✓ CUDA available: {torch.cuda.is_available()}")
+    print(f"    PyTorch {torch.__version__} imported")
+    print(f"    CUDA available: {torch.cuda.is_available()}")
     if torch.cuda.is_available():
-        print(f"   ✓ GPU: {torch.cuda.get_device_name()}")
+        print(f"    GPU: {torch.cuda.get_device_name()}")
 except Exception as e:
-    print(f"   ✗ Failed: {e}")
+    print(f"    Failed: {e}")
     sys.exit(1)
 
 # Test 3: Import TD3 modules
@@ -46,9 +46,9 @@ try:
     from td3 import TD3
     from model import Actor, Critic
     from config import Config
-    print("   ✓ TD3 modules imported")
+    print("    TD3 modules imported")
 except Exception as e:
-    print(f"   ✗ Failed: {e}")
+    print(f"    Failed: {e}")
     print(f"   Error: {type(e).__name__}: {e}")
     sys.exit(1)
 
@@ -72,16 +72,16 @@ try:
     if isinstance(checkpoint, dict) and 'actor_state_dict' in checkpoint:
         agent.actor.load_state_dict(checkpoint['actor_state_dict'])
         episode = checkpoint.get('episode', 'unknown')
-        print(f"   ✓ Model loaded (trained for {episode} episodes)")
+        print(f"    Model loaded (trained for {episode} episodes)")
     else:
         agent.actor.load_state_dict(checkpoint)
-        print(f"   ✓ Model loaded")
+        print(f"    Model loaded")
     
     agent.actor.eval()
-    print("   ✓ Model set to evaluation mode")
+    print("    Model set to evaluation mode")
     
 except Exception as e:
-    print(f"   ✗ Failed: {e}")
+    print(f"    Failed: {e}")
     sys.exit(1)
 
 # Test 5: Test inference
@@ -100,11 +100,11 @@ try:
     steering = action[0] * 0.8  # denormalize
     speed = action[1] * 6.0
     
-    print(f"   ✓ Inference successful")
+    print(f"    Inference successful")
     print(f"   Output: steering={steering:.3f} rad, speed={speed:.3f} m/s")
     
 except Exception as e:
-    print(f"   ✗ Failed: {e}")
+    print(f"    Failed: {e}")
     sys.exit(1)
 
 # Test 6: Initialize ROS node
@@ -120,15 +120,15 @@ try:
             self.get_logger().info("Test node initialized")
     
     node = TestNode()
-    print("   ✓ ROS node created successfully")
+    print("    ROS node created successfully")
     
     # Cleanup
     node.destroy_node()
     rclpy.shutdown()
-    print("   ✓ ROS node destroyed cleanly")
+    print("    ROS node destroyed cleanly")
     
 except Exception as e:
-    print(f"   ✗ Failed: {e}")
+    print(f"    Failed: {e}")
     try:
         rclpy.shutdown()
     except:
@@ -136,7 +136,7 @@ except Exception as e:
 
 print()
 print("=" * 60)
-print("✅ ALL TESTS PASSED!")
+print("ALL TESTS PASSED!")
 print("=" * 60)
 print()
 print("Your ROS 2 TD3 system is working correctly in headless mode!")

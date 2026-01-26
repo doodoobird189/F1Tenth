@@ -13,9 +13,6 @@ class Actor(nn.Module):
     """
     def __init__(self, state_dim, action_dim, max_action=None):
         super().__init__()
-        # Use the same lidar/dynamics split as your original Actor
-        # ⚡ UPDATED: 1080 → 720 beams for faster inference and more stable learning
-        # State: 720 LiDAR + 2 velocities + 1 relative heading + 2 current actions + 2 previous actions = 727
         lidar_dim = 720  # Downsampled from 1080 (0.375° vs 0.25° angular resolution)
         dyn_dim = state_dim - lidar_dim  # 7 values: vx, yaw_rate, rel_heading, current_steer, current_speed, prev_steer, prev_speed
         self.lidar_dim = lidar_dim
@@ -24,8 +21,6 @@ class Actor(nn.Module):
         # max_action is unused here because we have custom scaling per-dim
         self.max_action = max_action
 
-        # LiDAR encoder - ULTRA-OPTIMIZED: ~4× faster, minimal capacity loss
-        # Input now 720 beams instead of 1080 → additional ~35% speedup in first conv layer
         self.lidar_conv = nn.Sequential(
             # Stage 1: Local obstacle extraction (halved channels)
             nn.Conv1d(1, 8, kernel_size=7, stride=2, padding=3),    # 720 → 360
@@ -153,7 +148,7 @@ class Critic(nn.Module):
         super().__init__()
         
         # Determine split for LiDAR and dynamics
-        # ⚡ UPDATED: 1080 → 720 beams for faster inference and more stable learning
+        #  UPDATED: 1080 → 720 beams for faster inference and more stable learning
         # State: 720 LiDAR + 2 velocities + 1 relative heading + 2 current actions + 2 previous actions = 727
         lidar_dim = 720  # Downsampled from 1080 (0.375° vs 0.25° angular resolution)
         dyn_dim = state_dim - lidar_dim  # 7 values: vx, yaw_rate, rel_heading, current_steer, current_speed, prev_steer, prev_speed

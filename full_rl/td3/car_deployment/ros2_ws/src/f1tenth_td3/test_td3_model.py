@@ -18,20 +18,20 @@ from config import Config
 def test_model_loading(model_path):
     """Test loading and running inference with the TD3 model"""
     
-    print(f"🧪 Testing TD3 model: {model_path}")
+    print(f" Testing TD3 model: {model_path}")
     
     # Check if model file exists
     if not os.path.exists(model_path):
-        print(f"❌ Model file not found: {model_path}")
+        print(f"Model file not found: {model_path}")
         return False
     
     # Initialize device
     if torch.cuda.is_available():
         device = torch.device('cuda')
-        print(f"✅ Using GPU: {torch.cuda.get_device_name()}")
+        print(f"Using GPU: {torch.cuda.get_device_name()}")
     else:
         device = torch.device('cpu')
-        print("⚠️  Using CPU")
+        print(" Using CPU")
     
     try:
         # Initialize TD3 agent (same as in ROS node)
@@ -40,27 +40,27 @@ def test_model_loading(model_path):
         max_action = 1.0
         
         agent = TD3(state_dim, action_dim, max_action, training_device=device, use_prioritized=False)
-        print("✅ TD3 agent initialized")
+        print("TD3 agent initialized")
         
         # Load model
         checkpoint = torch.load(model_path, map_location=device)
         
         if isinstance(checkpoint, dict) and 'actor_state_dict' in checkpoint:
             agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-            print("✅ Loaded full checkpoint")
+            print("Loaded full checkpoint")
             if 'episode' in checkpoint:
                 print(f"   Trained for {checkpoint['episode']} episodes")
             if 'best_reward' in checkpoint:
                 print(f"   Best reward: {checkpoint['best_reward']:.3f}")
         else:
             agent.actor.load_state_dict(checkpoint)
-            print("✅ Loaded state dict")
+            print("Loaded state dict")
         
         agent.actor.eval()
-        print("✅ Model set to evaluation mode")
+        print("Model set to evaluation mode")
         
         # Test inference with dummy data
-        print("\n🔍 Testing inference...")
+        print("\nTesting inference...")
         
         # Create dummy state (matching expected format)
         lidar_dummy = np.random.uniform(0, 1, 1080)  # Normalized LiDAR
@@ -89,15 +89,15 @@ def test_model_loading(model_path):
         
         # Check for reasonable values
         if abs(steering_phys) > 1.0:
-            print("⚠️  Warning: Large steering angle detected")
+            print(" Warning: Large steering angle detected")
         if speed_phys < 0.1 or speed_phys > 10.0:
-            print("⚠️  Warning: Unusual speed command")
+            print(" Warning: Unusual speed command")
         
-        print("✅ Inference test passed!")
+        print("Inference test passed!")
         return True
         
     except Exception as e:
-        print(f"❌ Error during testing: {e}")
+        print(f"Error during testing: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -105,7 +105,7 @@ def test_model_loading(model_path):
 def test_observation_processing():
     """Test the observation processing pipeline"""
     
-    print("\n🔍 Testing observation processing...")
+    print("\nTesting observation processing...")
     
     # Simulate typical F1TENTH observations
     MAX_LIDAR_RANGE = 30.040707
@@ -145,20 +145,20 @@ def test_observation_processing():
     print(f"   State range: [{state.min():.3f}, {state.max():.3f}]")
     
     if state.shape[0] != 1084:
-        print(f"❌ Wrong state dimension: expected 1084, got {state.shape[0]}")
+        print(f"Wrong state dimension: expected 1084, got {state.shape[0]}")
         return False
     
-    print("✅ Observation processing test passed!")
+    print("Observation processing test passed!")
     return True
 
 def main():
     """Main test function"""
     
-    print("🚀 TD3 ROS Integration Test Suite\n")
+    print("TD3 ROS Integration Test Suite\n")
     
     # Test observation processing first
     if not test_observation_processing():
-        print("❌ Observation processing test failed")
+        print("Observation processing test failed")
         return
     
     # Default model path
@@ -171,11 +171,11 @@ def main():
     
     # Test model loading
     if test_model_loading(model_path):
-        print(f"\n🎉 All tests passed! Model ready for ROS deployment.")
+        print(f"\n All tests passed! Model ready for ROS deployment.")
         print(f"\nTo deploy in ROS:")
         print(f"ros2 launch f1tenth_td3 td3_driver.launch.py model_path:={model_path}")
     else:
-        print(f"\n❌ Tests failed. Please check your model and dependencies.")
+        print(f"\nTests failed. Please check your model and dependencies.")
 
 if __name__ == "__main__":
     main()

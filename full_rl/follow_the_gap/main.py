@@ -24,10 +24,10 @@ class FollowTheGapPlanner:
     """
     
     def __init__(self, 
-                 max_speed=10.0,           # Maximum speed (m/s)
+                 max_speed=8.0,           # Maximum speed (m/s)
                  min_speed=1.0,           # Minimum speed (m/s) 
                  bubble_radius=0.8,       # Safety bubble radius around obstacles (m) - increased
-                 max_lidar_range=10.0,    # Maximum LiDAR range to consider (m)
+                 max_lidar_range=6.0,    # Maximum LiDAR range to consider (m)
                  gap_threshold=1.5,       # Minimum gap width to consider (m) - increased
                  smoothing_window=7,      # Window size for scan smoothing - increased
                  steering_smoothing=0.3,  # Steering smoothing factor (0-1)
@@ -333,10 +333,10 @@ def main():
     
     # Initialize improved planner with stability enhancements
     planner = FollowTheGapPlanner(
-        max_speed=10.0,              # Reduced max speed for better control
+        max_speed=8.0,              # Reduced max speed for better control
         min_speed=1.5,              # Increased min speed to maintain momentum
         bubble_radius=0.8,          # Larger safety bubble
-        max_lidar_range=8.0,        # Shorter range for more reactive planning
+        max_lidar_range=30.0,        # Shorter range for more reactive planning
         gap_threshold=2.0,          # Larger gap threshold for stability
         smoothing_window=9,         # More smoothing
         steering_smoothing=0.4,     # Moderate steering smoothing
@@ -348,7 +348,7 @@ def main():
     obs = reset_env_start_centerline(env, centerline)
     env.render()
     
-    print("🏁 Follow the Gap Algorithm Started!")
+    print("Follow the Gap Algorithm Started!")
     print(f"Speed range: {planner.min_speed:.1f} - {planner.max_speed:.1f} m/s")
     print("Press Ctrl+C to stop")
     
@@ -395,15 +395,15 @@ def main():
             # Check for collisions or completion
             if done:
                 if rewards < 0:  # Collision
-                    print(f"💥 Collision detected after {lap_time:.2f}s")
+                    print(f" Collision detected after {lap_time:.2f}s")
                 else:  # Lap completed
-                    print(f"🏆 Lap completed in {lap_time:.2f}s!")
+                    print(f" Lap completed in {lap_time:.2f}s!")
                 break
                 
             env.render()
     
     except KeyboardInterrupt:
-        print(f"\n⏹️ Stopped after {lap_time:.2f}s")
+        print(f"\n⏹ Stopped after {lap_time:.2f}s")
     
     finally:
         env.close()

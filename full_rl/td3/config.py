@@ -1,8 +1,8 @@
 class Config:
     ENV_NAME = "f110-v0"
-    MAP_NAME = "IMS"  # Default/starting map
+    MAP_NAME = "BrandsHatch"  # Default/starting map
     MAX_EPISODES = 1000
-    MAX_STEPS = 2_500_000
+    MAX_STEPS = 1_500_000
 
     MAX_SPEED = 8.0  # Increased from 6.0 m/s - higher speed target for faster lap times
     
@@ -13,9 +13,9 @@ class Config:
     LOAD_MODEL = None  # Set to checkpoint path to resume training
     
     # Reward function selection and tuning
-    REWARD_FUNCTION = "research"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced", "research"
+    REWARD_FUNCTION = "paper_style"  # Options: "paper_style", "balanced", "hybrid_lidar", "normalized", "enhanced", "research"
 
-    # 🔧 REWARD SCALING (Critical for critic learning!)
+    # REWARD SCALING (Critical for critic learning!)
     # Problem: Small rewards ([0.05, 0.15]) → small Q-values ([3, 8]) → vanishing gradients
     # Solution: Scale by 5× → rewards ([0.25, 0.75]) → Q-values ([15, 40]) → meaningful gradients
     # This doesn't change reward proportions, just makes signals loud enough for neural network to learn

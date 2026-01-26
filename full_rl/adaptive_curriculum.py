@@ -208,13 +208,13 @@ class AdaptiveCurriculum:
         self.available_maps.append(next_map)
         
         print(f"\n{'='*60}")
-        print(f"🔓 UNLOCKED NEW MAP: {next_map}")
+        print(f"UNLOCKED NEW MAP: {next_map}")
         print(f"{'='*60}")
         print(f"Current mastery status:")
         for m in self.available_maps[:-1]:  # Print all except newly unlocked
-            print(f"  ✅ {m:15s}: {self.episode_counts[m]:3d} episodes, "
+            print(f"  [COMPLETED] {m:15s}: {self.episode_counts[m]:3d} episodes, "
                   f"{self.mastery_ema[m]:.1%} mastery")
-        print(f"  🆕 {next_map:15s}: Ready to learn!")
+        print(f"  [NEW] {next_map:15s}: Ready to learn!")
         print(f"{'='*60}\n")
     
     def get_status_string(self):
@@ -224,23 +224,23 @@ class AdaptiveCurriculum:
         Returns:
             str: Multi-line status report
         """
-        lines = ["\n📊 Curriculum Status:"]
+        lines = ["\nCurriculum Status:"]
         
         for map_name in self.map_unlock_order:
             count = self.episode_counts[map_name]
             mastery = self.mastery_ema[map_name]
             
             if map_name not in self.available_maps:
-                status = "🔒 Locked"
+                status = "[LOCKED]"
                 lines.append(f"  {map_name:15s}: {status}")
             elif count < self.min_episodes_per_map:
-                status = f"📚 Training ({count}/{self.min_episodes_per_map} eps)"
+                status = f"[TRAINING] ({count}/{self.min_episodes_per_map} eps)"
                 lines.append(f"  {map_name:15s}: {status}, {mastery:.1%} mastery")
             elif mastery < self.mastery_unlock_threshold:
-                status = f"📈 Improving"
+                status = f"[IMPROVING]"
                 lines.append(f"  {map_name:15s}: {status} ({count} eps, {mastery:.1%} mastery)")
             else:
-                status = f"✅ Mastered"
+                status = f"[MASTERED]"
                 lines.append(f"  {map_name:15s}: {status} ({count} eps, {mastery:.1%} mastery)")
         
         return "\n".join(lines)

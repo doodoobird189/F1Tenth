@@ -1,6 +1,7 @@
 """
 MASTER SCRIPT: Run All Comprehensive Evaluations
-Execute this script to run all tests sequentially
+Execute this script to run performance evaluation and visualization
+Comparing two SAC models: checkpoint 1000 (labeled as TD3) vs checkpoint 1050 (labeled as SAC)
 """
 import os
 import sys
@@ -10,9 +11,9 @@ import argparse
 from config_eval import EvaluationConfig
 
 def main():
-    parser = argparse.ArgumentParser(description='Run comprehensive F1TENTH evaluation suite')
-    parser.add_argument('--test', type=str, choices=['all', '1', '3'],
-                       default='all', help='Which test to run (default: all, test2 removed)')
+    parser = argparse.ArgumentParser(description='Run F1TENTH performance evaluation and visualization')
+    parser.add_argument('--test', type=str, choices=['all', '1', 'viz'],
+                       default='all', help='Which test to run: all (default), 1 (performance only), viz (visualization only)')
     parser.add_argument('--episodes', type=int, default=None,
                        help='Override number of episodes per map')
     
@@ -24,20 +25,21 @@ def main():
         config.EPISODES_PER_MAP = args.episodes
     
     print("\n" + "="*80)
-    print("COMPREHENSIVE F1TENTH EVALUATION SUITE")
+    print("F1TENTH PERFORMANCE EVALUATION SUITE")
+    print("Comparing Two SAC Models (Checkpoint 1000 vs 1050)")
     print("="*80)
     print(f"\nConfiguration:")
-    print(f"  TD3 Model: {config.TD3_MODEL_PATH}")
-    print(f"  SAC Model: {config.SAC_MODEL_PATH}")
+    print(f"  SAC Checkpoint 1000 (labeled as TD3): {config.TD3_MODEL_PATH}")
+    print(f"  SAC Checkpoint 1050 (labeled as SAC): {config.SAC_MODEL_PATH}")
     print(f"  Episodes per map: {config.EPISODES_PER_MAP}")
     print(f"  Test maps: {', '.join(config.ALL_TEST_MAPS)}")
     print("="*80)
     
     start_time = datetime.now()
     
-    # TEST 1: Performance Metrics
+    # PERFORMANCE METRICS
     if args.test in ['all', '1']:
-        print("\n\n🚀 STARTING TEST 1: QUANTITATIVE PERFORMANCE METRICS")
+        print("\n\nRUNNING PERFORMANCE EVALUATION")
         print("="*80)
         
         from test1_performance import PerformanceEvaluator
@@ -54,15 +56,12 @@ def main():
         else:
             test1_results_path = None
         
-        print(f"\n✅ TEST 1 COMPLETE")
+        print(f"\nPERFORMANCE EVALUATION COMPLETE")
     else:
         test1_results_path = None
     
-    # TEST 2: REMOVED (Robustness tests deemed overkill for engineering project)
-    # Focusing on core performance metrics only
-    
-    # TEST 3: Visualization and Analysis
-    if args.test in ['all', '3']:
+    # VISUALIZATION AND ANALYSIS
+    if args.test in ['all', 'viz']:
         if test1_results_path is None:
             # Find latest test1 results
             results_dir = config.RESULTS_DIR
@@ -71,11 +70,12 @@ def main():
                 latest_test1 = max(test1_files)
                 test1_results_path = os.path.join(results_dir, latest_test1)
             else:
-                print("\n⚠️ WARNING: No Test 1 results found. Skipping Test 3.")
+                print("\nWARNING: No performance results found. Please run performance evaluation first.")
+                print("   Run: python3 run_all_tests.py --test 1")
                 test1_results_path = None
         
         if test1_results_path:
-            print("\n\n🚀 STARTING TEST 3: VISUALIZATION AND ANALYSIS")
+            print("\n\nGENERATING VISUALIZATIONS")
             print("="*80)
             
             from test3_visualization import VisualizationAnalyzer
@@ -83,19 +83,19 @@ def main():
             analyzer = VisualizationAnalyzer(config)
             analyzer.generate_comprehensive_report(test1_results_path)
             
-            print(f"\n✅ TEST 3 COMPLETE")
+            print(f"\nVISUALIZATION COMPLETE")
     
     end_time = datetime.now()
     duration = end_time - start_time
     
     print("\n\n" + "="*80)
-    print("🎉 ALL TESTS COMPLETE!")
+    print(" EVALUATION COMPLETE!")
     print("="*80)
     print(f"\nTotal execution time: {duration}")
     print(f"\nResults saved to:")
-    print(f"  - Results: {config.RESULTS_DIR}")
-    print(f"  - Plots: {config.PLOTS_DIR}")
-    print(f"  - Tables: {config.TABLES_DIR}")
+    print(f"  - Performance Data: {config.RESULTS_DIR}")
+    print(f"  - Plots & Graphs: {config.PLOTS_DIR}")
+    print(f"  - Statistical Tables: {config.TABLES_DIR}")
     print("\n" + "="*80)
 
 

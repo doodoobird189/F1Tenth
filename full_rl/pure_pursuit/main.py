@@ -257,7 +257,7 @@ def main():
     obs, info = env.reset(options={'poses': np.array([[start_x, start_y, start_theta]])})
     env.render()
     
-    print(f"🏁 Starting at position: ({start_x:.3f}, {start_y:.3f}), heading: {start_theta:.3f} rad")
+    print(f"Starting at position: ({start_x:.3f}, {start_y:.3f}), heading: {start_theta:.3f} rad")
 
     laptime = 0.0
     start = time.time()
@@ -284,7 +284,7 @@ def main():
         
         env.render()
         
-    print(f'🏁 Lap completed! Sim time: {laptime:.2f}s, Real time: {time.time()-start:.2f}s, Steps: {step_count}')
+    print(f'Lap completed! Sim time: {laptime:.2f}s, Real time: {time.time()-start:.2f}s, Steps: {step_count}')
 
 if __name__ == '__main__':
     main()

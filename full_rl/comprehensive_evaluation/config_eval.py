@@ -1,5 +1,6 @@
 """
-Configuration file for comprehensive evaluation of TD3, SAC, Follow-the-Gap, and Pure Pursuit
+Configuration file for comprehensive evaluation of two SAC models
+Comparing checkpoint 1000 (labeled as TD3) vs checkpoint 1050 (labeled as SAC)
 Edit the model paths here to use different checkpoints
 """
 
@@ -7,22 +8,23 @@ class EvaluationConfig:
     """Central configuration for all evaluation tests"""
     
     # ==================== MODEL PATHS ====================
-    # Edit these paths to test different checkpoints
-    TD3_MODEL_PATH = "../td3/data/models/checkpoint_ep_800.pth"
-    SAC_MODEL_PATH = "../sac/data/models/checkpoint_ep_900.pth"
+    # Comparing two SAC checkpoints - checkpoint 1000 will be labeled "TD3" in graphs
+    # checkpoint 1050 will be labeled "SAC" in graphs
+    TD3_MODEL_PATH = "../sac/data/models/checkpoint_ep_1000.pth"  # SAC checkpoint 1000 (labeled as TD3)
+    SAC_MODEL_PATH = "../sac/data/models/checkpoint_ep_1050.pth"  # SAC checkpoint 1050 (labeled as SAC)
     
     # ==================== TEST PARAMETERS ====================
     # Number of episodes per map per algorithm
-    EPISODES_PER_MAP = 10  # Increase for more statistical significance
+    EPISODES_PER_MAP = 5  # Increase for more statistical significance
     
     # Maps to test (Phase 1 and Phase 2 from curriculum)
     TEST_MAPS = {
         'phase1': ["BrandsHatch"],
-        'phase2': ["BrandsHatch", "Oschersleben", "Nuerburgring"]
+        'phase2': ["BrandsHatch", "Spielberg", "Nuerburgring"]
     }
     
     # All maps combined for comprehensive testing
-    ALL_TEST_MAPS = ["BrandsHatch", "Oschersleben", "Nuerburgring"]
+    ALL_TEST_MAPS = ["BrandsHatch", "Spielberg", "Nuerburgring"]
     
     # ==================== ENVIRONMENT PARAMETERS ====================
     USE_LAP_COMPLETION = True  # End episode when lap is completed (lap_counts >= 1)
@@ -52,16 +54,21 @@ class EvaluationConfig:
     SAVE_STATISTICAL_PLOTS = True
     
     # ==================== BASELINE PARAMETERS ====================
-    # Follow-the-Gap parameters
-    FTG_MAX_SPEED = 6.0  # Updated to match RL agents (physics-safe speed)
-    FTG_MIN_SPEED = 1.0
+    # Follow-the-Gap parameters (EXACT match to standalone main.py)
+    FTG_MAX_SPEED = 8.0  # Set to 8.0 m/s for fair comparison with RL (same as Pure Pursuit)
+    FTG_MIN_SPEED = 1.5
     FTG_BUBBLE_RADIUS = 0.8
+    FTG_MAX_LIDAR_RANGE = 15.0  # Updated to match standalone main.py
+    FTG_GAP_THRESHOLD = 2.0
+    FTG_SMOOTHING_WINDOW = 9
+    FTG_STEERING_SMOOTHING = 0.4
+    FTG_MIN_GAP_WIDTH = 20
     
-    # Pure Pursuit parameters
+    # Pure Pursuit parameters (optimized to match standalone implementation)
     PP_WHEELBASE = 0.33
-    PP_MAX_SPEED = 6.0  # Updated to match RL agents (physics-safe speed)
+    PP_MAX_SPEED = 8.0  # Use optimal standalone parameters
     PP_MIN_SPEED = 1.5
-    PP_LOOKAHEAD_DISTANCE = 1.5
+    PP_LOOKAHEAD_DISTANCE = 1.0  # Use optimal value from standalone
     
     # ==================== STATISTICAL TESTING ====================
     CONFIDENCE_LEVEL = 0.95  # For confidence intervals

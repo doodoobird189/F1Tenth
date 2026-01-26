@@ -76,16 +76,9 @@ class SAC:
         self.critic_target.load_state_dict(self.critic.state_dict())
         self.critic_optimizer = torch.optim.Adam(self.critic.parameters(), lr=Config.CRITIC_LR, weight_decay=1e-6)
 
-        # Entropy (alpha) automatic tuning
-        # Adjusted target entropy for balanced exploration in racing environment
-        # Default: -action_dim = -2.0 (aggressive, low exploration)
-        # Adjusted: -action_dim * 0.5 = -1.0 (balanced exploration/exploitation)
+
         self.target_entropy = -float(action_dim) * 0.5  # More exploration than default
         
-        # ⚠️ CRITICAL FIX: Initialize log_alpha closer to target to speed up convergence
-        # Target entropy = -1.0 requires alpha ≈ 0.10 → log(0.10) ≈ -2.3
-        # Starting from log_alpha = -2.3 instead of 0.0 helps converge faster
-        # (Old value: 0.0 → alpha=1.0, too exploratory. New: -2.3 → alpha=0.10, balanced)
         self.log_alpha = torch.tensor([-2.3], requires_grad=True, device=self.device)
         self.alpha_optimizer = torch.optim.Adam([self.log_alpha], lr=Config.ALPHA_LR)
 
@@ -101,7 +94,7 @@ class SAC:
     def init_replay_buffer(self, state_dim, action_dim):
         """Initialize replay buffer with correct dimensions"""
         if self.use_prioritized:
-            print("🎯 Using Prioritized Experience Replay")
+            print("Using Prioritized Experience Replay")
             self.replay_buffer = PrioritizedReplayBuffer(
                 state_dim=state_dim,
                 action_dim=action_dim,
@@ -110,11 +103,11 @@ class SAC:
                 beta=0.4,
                 beta_increment=0.0001
             )
-            print(f"✅ Prioritized replay buffer initialized: {state_dim}D state, {action_dim}D action")
+            print(f"Prioritized replay buffer initialized: {state_dim}D state, {action_dim}D action")
         else:
-            print("📝 Using Standard Replay Buffer")
+            print(" Using Standard Replay Buffer")
             self.replay_buffer = ReplayBuffer(state_dim, action_dim, int(1e6))
-            print(f"✅ Standard replay buffer initialized: {state_dim}D state, {action_dim}D action")
+            print(f"Standard replay buffer initialized: {state_dim}D state, {action_dim}D action")
 
     def select_action(self, state, evaluate=False):
         """

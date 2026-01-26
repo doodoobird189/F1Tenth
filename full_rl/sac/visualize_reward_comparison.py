@@ -177,14 +177,14 @@ for i, (h, r) in enumerate(zip(hybrid_total, research_total)):
 
 plt.tight_layout()
 plt.savefig('reward_comparison.png', dpi=150, bbox_inches='tight')
-print('✅ Saved comparison chart to: reward_comparison.png')
+print('Saved comparison chart to: reward_comparison.png')
 plt.show()
 
 # ============================================================================
 # Summary Statistics
 # ============================================================================
 print('\n' + '='*80)
-print('📊 REWARD FUNCTION COMPARISON SUMMARY')
+print('REWARD FUNCTION COMPARISON SUMMARY')
 print('='*80)
 print()
 
@@ -207,14 +207,14 @@ print('      Large jerk (Δ=0.4): -12.3% penalty')
 print('   Research (Quadratic):')
 print('      Small jerk (Δ=0.1): -0.3% penalty')
 print('      Large jerk (Δ=0.4): -5.1% penalty')
-print('      Extreme (Δ=0.8): -24.1% penalty ⚠️')
+print('      Extreme (Δ=0.8): -24.1% penalty ')
 print()
 
 print('4. KEY DIFFERENCES:')
-print('   ✅ Research has LiDAR safety signal (30% of reward)')
-print('   ✅ Research enforces smooth driving better (quadratic penalty)')
-print('   ✅ Research speed modulated by heading (no sideways reward)')
-print('   ⚠️  Hybrid progress-dominated (may ignore safety/smoothness)')
+print('   Research has LiDAR safety signal (30% of reward)')
+print('   Research enforces smooth driving better (quadratic penalty)')
+print('   Research speed modulated by heading (no sideways reward)')
+print('    Hybrid progress-dominated (may ignore safety/smoothness)')
 print()
 
 print('5. RECOMMENDED USE CASES:')

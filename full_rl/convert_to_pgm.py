@@ -41,15 +41,15 @@ def convert_png_to_pgm(png_folder, pgm_folder, invert_colors=False, validate=Tru
                     # Check if inversion worked correctly
                     expected_array = 255 - original_array
                     if np.array_equal(converted_array, expected_array):
-                        print(f"✓ {filename}: Converted and inverted successfully")
+                        print(f" {filename}: Converted and inverted successfully")
                     else:
-                        print(f"⚠ {filename}: Inversion may have issues")
+                        print(f" {filename}: Inversion may have issues")
                 else:
                     # Check if conversion preserved data
                     if np.array_equal(converted_array, original_array):
-                        print(f"✓ {filename}: Converted successfully (data preserved)")
+                        print(f" {filename}: Converted successfully (data preserved)")
                     else:
-                        print(f"⚠ {filename}: Conversion changed pixel values")
+                        print(f" {filename}: Conversion changed pixel values")
             
             converted_files.append(pgm_path)
             
@@ -65,7 +65,7 @@ def convert_png_to_pgm(png_folder, pgm_folder, invert_colors=False, validate=Tru
                 
                 with open(pgm_yaml_path, 'w') as f:
                     yaml.dump(yaml_data, f, default_flow_style=False)
-                print(f"✓ Created YAML file: {pgm_yaml_path}")
+                print(f" Created YAML file: {pgm_yaml_path}")
     
     return converted_files
 
@@ -92,4 +92,4 @@ if __name__ == "__main__":
     for file in converted_files:
         print(f"  - {file}")
     
-    print("\n🚀 Ready for ROS Gazebo testing!")
+    print("\nReady for ROS Gazebo testing!")

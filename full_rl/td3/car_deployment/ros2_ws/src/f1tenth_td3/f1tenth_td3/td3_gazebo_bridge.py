@@ -28,7 +28,7 @@ class TD3GazeboBridge(Node):
     def __init__(self):
         super().__init__('td3_gazebo_bridge')
         
-        self.get_logger().info("🚀 Starting TD3 Gazebo Bridge")
+        self.get_logger().info("Starting TD3 Gazebo Bridge")
         
         # Parameters
         self.declare_parameter('model_path', '/home/ethan/F1Tenth/full_rl/models/best_eval_checkpoint.pth')
@@ -64,13 +64,13 @@ class TD3GazeboBridge(Node):
             checkpoint = torch.load(model_path, map_location=self.device)
             if isinstance(checkpoint, dict) and 'actor_state_dict' in checkpoint:
                 self.agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-                self.get_logger().info(f"✅ Loaded TD3 checkpoint from episode {checkpoint.get('episode', 'unknown')}")
+                self.get_logger().info(f"Loaded TD3 checkpoint from episode {checkpoint.get('episode', 'unknown')}")
             else:
                 self.agent.actor.load_state_dict(checkpoint)
-                self.get_logger().info("✅ Loaded TD3 state dict")
+                self.get_logger().info("Loaded TD3 state dict")
             self.agent.actor.eval()
         else:
-            self.get_logger().error(f"❌ Model file not found: {model_path}")
+            self.get_logger().error(f"Model file not found: {model_path}")
             raise FileNotFoundError(f"Model file not found: {model_path}")
         
         # Initialize state tracking
@@ -103,7 +103,7 @@ class TD3GazeboBridge(Node):
         # Control timer
         self.control_timer = self.create_timer(1.0/control_freq, self.control_callback)
         
-        self.get_logger().info(f"✅ TD3 Gazebo Bridge ready! Publishing at {control_freq} Hz")
+        self.get_logger().info(f"TD3 Gazebo Bridge ready! Publishing at {control_freq} Hz")
         
         # Stats
         self.step_count = 0

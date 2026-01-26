@@ -45,18 +45,16 @@ class TD3:
         
         # Initialize replay buffer
         if use_prioritized:
-            print("🎯 Using Prioritized Experience Replay")
+            print("Using Prioritized Experience Replay")
             # Will be initialized in main.py when we know the exact dimensions
             self.replay_buffer = None
         else:
-            print("📝 Using Standard Replay Buffer")
+            print(" Using Standard Replay Buffer")
             self.replay_buffer = None
         
         self.actor = Actor(state_dim, action_dim, max_action).to(self.device)
         self.actor_target = Actor(state_dim, action_dim, max_action).to(self.device)
         self.actor_target.load_state_dict(self.actor.state_dict())
-        
-        # Simple optimizer setup (matching BDEvan5's working implementation)
         self.actor_optimizer = torch.optim.Adam(self.actor.parameters(), lr=Config.ACTOR_LR)
 
         self.critic = Critic(state_dim, action_dim).to(self.device)
@@ -66,28 +64,6 @@ class TD3:
 
         self.max_action = max_action
         self.total_it = 0
-        
-        # Store initial learning rates for adaptive LR
-        self.base_actor_lr = Config.ACTOR_LR
-        self.base_critic_lr = Config.CRITIC_LR
-        self.current_actor_lr = Config.ACTOR_LR
-        self.current_critic_lr = Config.CRITIC_LR
-
-    def update_learning_rate(self, actor_lr, critic_lr):
-        """Update learning rates for both optimizers"""
-        self.current_actor_lr = actor_lr
-        self.current_critic_lr = critic_lr
-        
-        # Update optimizer learning rates
-        for param_group in self.actor_optimizer.param_groups:
-            param_group['lr'] = actor_lr
-        for param_group in self.critic_optimizer.param_groups:
-            param_group['lr'] = critic_lr
-        
-        # Log to TensorBoard
-        if self.writer:
-            self.writer.add_scalar('Training/Actor_LR', actor_lr, self.total_it)
-            self.writer.add_scalar('Training/Critic_LR', critic_lr, self.total_it)
 
     def init_replay_buffer(self, state_dim, action_dim):
         """Initialize replay buffer with correct dimensions"""
@@ -100,23 +76,24 @@ class TD3:
                 beta=0.4,       # Importance sampling (will increase to 1.0)
                 beta_increment=0.0001  # How fast beta increases
             )
-            print(f"✅ Prioritized replay buffer initialized: {state_dim}D state, {action_dim}D action")
+            print(f"Prioritized replay buffer initialized: {state_dim}D state, {action_dim}D action")
         else:
             from buffer import ReplayBuffer
             self.replay_buffer = ReplayBuffer(state_dim, action_dim, int(1e6))
-            print(f"✅ Standard replay buffer initialized: {state_dim}D state, {action_dim}D action")
+            print(f"Standard replay buffer initialized: {state_dim}D state, {action_dim}D action")
 
-    def select_action(self, state, step=0, max_steps=None):
+    def select_action(self, state, step=0, max_steps=None, add_noise=True):
         state = torch.FloatTensor(state.reshape(1, -1)).to(self.device)
         with torch.no_grad():
             action = self.actor(state).cpu().data.numpy().flatten()
 
-        # Add constant exploration noise (matches BDEvan5's working implementation)
-        noise = np.zeros_like(action)
-        noise[0] = np.random.normal(0, 0.1)      # Steering noise (reduced from 0.16)
-        noise[1] = np.random.normal(0, 0.42)     # Speed noise (reduced from 0.7)
+        # Add exploration noise only during training (not testing)
+        if add_noise:
+            noise = np.zeros_like(action)
+            noise[0] = np.random.normal(0, 0.08)      # Steering noise (reduced from 0.16)
+            noise[1] = np.random.normal(0, 0.35)     # Speed noise (reduced from 0.7)
+            action = action + noise
 
-        action = action + noise
         # Clip steering and speed separately
         action[0] = np.clip(action[0], -0.8, 0.8)   # Steering
         action[1] = np.clip(action[1], 1.0, Config.MAX_SPEED)    # Speed
@@ -179,8 +156,8 @@ class TD3:
         with torch.no_grad():
             # Target policy smoothing: Add noise to target actions (matches BDEvan5)
             noise = torch.zeros_like(action)
-            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.1    # Reduced from 0.16
-            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.42   # Reduced from 0.7
+            noise[:, 0] = torch.randn_like(noise[:, 0]) * 0.16    # Reduced from 0.16
+            noise[:, 1] = torch.randn_like(noise[:, 1]) * 0.7   # Reduced from 0.7
             noise = noise.clamp(-Config.NOISE_CLIP, Config.NOISE_CLIP)
 
             # Target action with noise

@@ -15,7 +15,7 @@ class Config:
     # Reward function selection and tuning
     REWARD_FUNCTION = "research"  # Options: "paper_style" (original), "balanced" (racing-optimized), "hybrid_lidar" (LiDAR + Progress), "normalized" (simple & effective), "enhanced" (normalized + heading + side clearance), "research" (multi-component dense reward)
     
-    # 🔧 REWARD SCALING (Critical for critic learning!)
+    # REWARD SCALING (Critical for critic learning!)
     # Problem: Small rewards ([0.05, 0.15]) → small Q-values ([3, 8]) → vanishing gradients
     # Solution: Scale by 5× → rewards ([0.25, 0.75]) → Q-values ([15, 40]) → meaningful gradients
     # This doesn't change reward proportions, just makes signals loud enough for neural network to learn

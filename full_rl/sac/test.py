@@ -10,7 +10,7 @@ import time
 from config import Config
 import pandas as pd
 
-map_name = "Nuerburgring"  # Match training configuration
+map_name = "BrandsHatch"  # Match training configuration
 
 def create_env():
     map_path = os.path.join(
@@ -48,11 +48,11 @@ def test_policy(model_path, episodes=1, deterministic=True):
         # New checkpoint format with full model state
         checkpoint = torch.load(model_path, map_location=device, weights_only=False)
         agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-        print(f"✅ Loaded checkpoint from episode {checkpoint.get('episode', 'unknown')} with reward {checkpoint.get('reward', 'unknown')}")
+        print(f"Loaded checkpoint from episode {checkpoint.get('episode', 'unknown')} with reward {checkpoint.get('reward', 'unknown')}")
     else:
         # Old format - just actor weights
         agent.actor.load_state_dict(torch.load(model_path, map_location=device, weights_only=False))
-        print(f"✅ Loaded actor weights from {model_path}")
+        print(f"Loaded actor weights from {model_path}")
     
     centerline_path = os.path.join(
         os.path.dirname(__file__),
@@ -71,7 +71,7 @@ def test_policy(model_path, episodes=1, deterministic=True):
         total_reward = 0
         steps = 0
         
-        print(f"\n🏁 Starting Episode {ep+1}/{episodes}")
+        print(f"\nStarting Episode {ep+1}/{episodes}")
         
         while not done:
             # Use deterministic policy for evaluation (no exploration noise)
@@ -92,10 +92,10 @@ def test_policy(model_path, episodes=1, deterministic=True):
             env.render()
             #time.sleep(0.01)  # Slow down for visualization
             
-        print(f"📊 Episode {ep+1}: Reward={total_reward:.1f}, Steps={steps}")
+        print(f"Episode {ep+1}: Reward={total_reward:.1f}, Steps={steps}")
         
     env.close()
-    print("\n✅ Testing complete!")
+    print("\nTesting complete!")
 
 if __name__ == "__main__":
     # Choose which model to test

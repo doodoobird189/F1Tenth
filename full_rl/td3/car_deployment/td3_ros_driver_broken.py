@@ -83,7 +83,7 @@ class TD3ROSDriver(Node):
         
         self.get_logger().info('TD3 ROS Driver initialized with synchronized message filtering!')
         self.get_logger().info(f'Loaded model from: {model_path}')
-        self.get_logger().info('🔄 Using message_filters for scan/odom synchronization (±50ms)')
+        self.get_logger().info(' Using message_filters for scan/odom synchronization (±50ms)')
     
     def synced_callback(self, scan_msg, odom_msg):
         """Synchronized scan + odometry callback using message_filters"""
@@ -97,7 +97,7 @@ class TD3ROSDriver(Node):
             scan_time = scan_msg.header.stamp.sec + scan_msg.header.stamp.nanosec / 1e9
             odom_time = odom_msg.header.stamp.sec + odom_msg.header.stamp.nanosec / 1e9
             time_diff_ms = abs(scan_time - odom_time) * 1000
-            self.get_logger().info(f'🔄 Sync #{self.sync_count}: scan/odom time diff = {time_diff_ms:.1f}ms')
+            self.get_logger().info(f' Sync #{self.sync_count}: scan/odom time diff = {time_diff_ms:.1f}ms')
         
         # --- Process LiDAR ---
         ranges = np.array(scan_msg.ranges)

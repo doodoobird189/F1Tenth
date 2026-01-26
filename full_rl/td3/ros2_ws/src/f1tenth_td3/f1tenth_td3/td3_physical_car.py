@@ -27,7 +27,7 @@ class TD3PhysicalCarNode(Node):
     def __init__(self):
         super().__init__('td3_physical_car_node')
         
-        self.get_logger().info("🚗 Starting TD3 Physical Car Node")
+        self.get_logger().info(" Starting TD3 Physical Car Node")
         
         # Parameters
         self.declare_parameter('model_path', '/home/racecar/td3_deployment/checkpoint_ep_1500.pth')
@@ -61,13 +61,13 @@ class TD3PhysicalCarNode(Node):
             checkpoint = torch.load(model_path, map_location=self.device)
             if isinstance(checkpoint, dict) and 'actor_state_dict' in checkpoint:
                 self.agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-                self.get_logger().info(f"✅ Loaded TD3 checkpoint from episode {checkpoint.get('episode', 'unknown')}")
+                self.get_logger().info(f"Loaded TD3 checkpoint from episode {checkpoint.get('episode', 'unknown')}")
             else:
                 self.agent.actor.load_state_dict(checkpoint)
-                self.get_logger().info("✅ Loaded TD3 state dict")
+                self.get_logger().info("Loaded TD3 state dict")
             self.agent.actor.eval()
         else:
-            self.get_logger().error(f"❌ Model file not found: {model_path}")
+            self.get_logger().error(f"Model file not found: {model_path}")
             raise FileNotFoundError(f"Model file not found: {model_path}")
         
         # Initialize state tracking
@@ -89,7 +89,7 @@ class TD3PhysicalCarNode(Node):
         # Control timer (runs TD3 inference)
         self.control_timer = self.create_timer(0.02, self.control_callback)  # 50Hz
         
-        self.get_logger().info("✅ TD3 Physical Car Node ready!")
+        self.get_logger().info("TD3 Physical Car Node ready!")
         
         # Stats
         self.step_count = 0

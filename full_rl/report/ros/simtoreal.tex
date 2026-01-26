@@ -1,53 +1,25 @@
 \chapter{Sim-to-Real Transfer and Deployment}
 \label{chap:simtoreal}
 
-% NOTE: This chapter uses the following packages (load these in your main preamble):
-% \usepackage{amsmath, amssymb, mathtools}
-% \usepackage{tikz}
-% \usetikzlibrary{positioning, arrows.meta, shapes.geometric}
-% \usepackage{siunitx}
-% \usepackage{listings}
-% Encoding: ensure UTF-8. pdfLaTeX compatible.
+This chapter presents the ROS 2 deployment architecture for transferring trained reinforcement learning 
+policies from simulation to operational hardware. The implementation focuses on message synchronization, 
+state vector construction matching training distributions, and conservative safety constraints for initial 
+testing phases.
 
-This chapter presents the comprehensive sim-to-real transfer methodology for deploying
-trained reinforcement learning agents on physical F1TENTH autonomous racing vehicles.
-The implementation addresses the critical challenge of transferring policies trained in
-simulation to real-world hardware through systematic state representation consistency,
-ROS 2 integration, and robust safety mechanisms. Both TD3 and SAC algorithms are deployed using identical
-deployment architectures with algorithm-specific adaptations.
-
-\section{ROS 2 Integration and Deployment Architecture}
+\section{ROS 2 Integration Architecture}
 \label{sec:ros_integration}
 
-The deployment architecture bridges the trained reinforcement learning policies with the ROS 2 Jazzy
-ecosystem, enabling seamless operation in both Gazebo simulation and physical hardware environments. This
-section presents the system architecture for transferring policies from the training environment to
-operational deployment, with emphasis on state synchronization, asynchronous message handling, and real-time
-control considerations.
+The deployment system bridges trained policies with ROS 2 Jazzy through a driver node that subscribes to 
+sensor topics (\texttt{/scan}, \texttt{/ego\_racecar/odom}) and publishes Ackermann drive commands to 
+\texttt{/drive}. The architecture addresses the asynchronous nature of ROS sensor streams through explicit 
+message synchronization and decoupled control timing.
 
-\subsection{System Architecture Overview}
+\subsection{Message Synchronization}
 
-The deployment system comprises three primary components: the F1TENTH Gym ROS bridge, the policy driver node,
-and the vehicle platform (either Gazebo simulation or physical hardware). The F1TENTH Gym ROS bridge serves
-as the critical interface layer, translating between the F1TENTH Gym simulator environment used during
-training and the standardized ROS 2 message protocols employed in deployment. This bridge maintains
-topic-level compatibility with physical F1TENTH hardware, enabling trained policies to operate on real
-vehicles without algorithmic modifications.
-
-\subsection{Asynchronous Message Synchronization}
-
-A fundamental challenge in ROS-based autonomous systems is the asynchronous nature of sensor data streams.
-LiDAR scans and odometry measurements arrive on independent topics with different publication rates and
-timestamps, necessitating explicit synchronization to construct consistent state vectors for policy
-evaluation.
-
-\subsubsection{Time Synchronization Architecture}
-
-The deployment system employs the ROS 2 message filtering framework to implement approximate time
-synchronization between sensor streams. The synchronizer maintains independent message queues for each
-subscribed topic (LiDAR scan and odometry) and invokes a unified callback function only when temporally
-aligned measurements are available from all sources. This architecture is illustrated in
-Figure~\ref{fig:message_sync}.
+LiDAR scans and odometry arrive asynchronously on independent topics with different publication rates. The 
+ROS 2 \texttt{message\_filters} framework implements approximate time synchronization, buffering messages 
+from each topic and triggering callbacks only when temporally aligned data is available from all sources 
+(Figure~\ref{fig:message_sync}).
 
 \begin{figure}[H]
 \centering
@@ -75,34 +47,22 @@ Figure~\ref{fig:message_sync}.
 \draw[arrow] (sync) -- (callback);
 
 \end{tikzpicture}
-\caption{Message synchronization architecture using approximate time filtering. Independent sensor streams are
-buffered and aligned within a 50 millisecond temporal window before triggering the unified state processing
-callback.}
+\caption{Message synchronization architecture. Independent sensor streams are buffered and aligned within 
+50ms temporal tolerance before triggering state construction.}
 \label{fig:message_sync}
 \end{figure}
 
-The synchronization parameters are configured to balance temporal consistency with system responsiveness. A
-queue depth of 10 messages accommodates typical publication rate variations, while a 50 millisecond temporal
-tolerance window permits minor timestamp discrepancies arising from sensor processing delays or network
-latency. Empirical testing confirmed that scan and odometry messages typically arrive within 10--30
-milliseconds of each other, well within the configured tolerance.
+The synchronizer maintains 10-message queues for each topic with 50ms temporal tolerance, accommodating 
+typical sensor timing variations. Empirical testing confirmed scan and odometry messages typically arrive 
+within 10--30ms of each other.
 
-\subsubsection{Decoupled Control Loop Design}
+\subsection{Decoupled Control Loop}
 
-To ensure deterministic control timing independent of sensor arrival patterns, the deployment architecture
-implements a decoupled control loop design. The synchronized callback function updates internal state buffers
-upon message arrival but does not directly compute or publish control commands. Instead, a separate
-timer-based control loop executes at fixed 10 Hz frequency, computing actions from the most recently
-synchronized state data and publishing drive commands to the vehicle actuators.
-
-This architectural decoupling provides three critical advantages. First, the control loop frequency remains
-constant regardless of sensor publication rate variations, ensuring predictable vehicle behavior. Second,
-explicit data freshness monitoring (200 millisecond threshold) enables detection of sensor communication
-failures and appropriate fallback behaviors. Third, the separation permits independent optimization of
-synchronization tolerance and control frequency for different deployment scenarios.
-
-Figure~\ref{fig:control_flow} illustrates the complete data flow from sensor acquisition through synchronized
-state construction to action computation and vehicle command publication.
+To ensure deterministic control independent of sensor timing, the architecture separates message 
+synchronization from action computation. Synchronized callbacks update internal state buffers, while a 
+separate 10~Hz timer triggers policy evaluation and command publication using the most recent state 
+(Figure~\ref{fig:control_flow}). This decoupling maintains constant control frequency regardless of sensor 
+arrival patterns and enables data freshness monitoring (200ms threshold for stale data warnings).
 
 \begin{figure}[H]
 \centering
@@ -137,112 +97,58 @@ state construction to action computation and vehicle command publication.
 \draw[dasharrow] (timer) -- node[right, font=\tiny] {trigger} (policy);
 
 \end{tikzpicture}
-\caption{Decoupled control loop architecture. Asynchronous sensor data populates state buffers, while a
-fixed-frequency timer triggers deterministic policy evaluation and command publication independent of sensor
-timing.}
+\caption{Decoupled control loop. Asynchronous sensors populate state buffers; fixed-frequency timer 
+triggers policy evaluation independently of sensor timing.}
 \label{fig:control_flow}
 \end{figure}
 
-\subsection{State Vector Construction for Deployment}
+\subsection{State Vector Construction}
 
-While the fundamental state representation remains identical to the training configuration (1080 LiDAR ranges
-plus vehicle dynamics), the deployment implementation requires additional preprocessing to handle real-world
-sensor characteristics absent in idealized simulation environments.
+The deployment state vector must match the training distribution exactly. The 727-dimensional state comprises:
 
-\subsubsection{LiDAR Data Preprocessing}
+\begin{itemize}
+    \item \textbf{LiDAR (720 values)}: Raw scans downsampled from 1080 to 720 beams, clipped to 
+    [0.26, 30.04]~m, normalized to [0, 1]. Invalid values (NaN, infinity) replaced with range limits.
+    
+    \item \textbf{Vehicle dynamics (7 values)}: Longitudinal velocity $v_x \in [1.0, 8.0]$~m/s, yaw rate 
+    $\omega \in [-3.0, 3.0]$~rad/s, relative heading to centerline, current steering angle, current speed, 
+    previous steering angle, previous speed. All normalized to [0, 1] using training ranges.
+\end{itemize}
 
-Physical LiDAR sensors frequently produce invalid measurements due to specular reflections, maximum range
-exceedances, or sensor malfunctions, manifesting as NaN (Not-a-Number) or infinite values in the range data.
-The deployment system implements robust preprocessing to sanitize these anomalous readings while maintaining
-consistency with the training data distribution. Invalid measurements are replaced with conservative
-estimates: maximum range values for out-of-range or undefined readings, and minimum range values for negative
-anomalies. Following sanitization, range data undergoes identical clipping and normalization to the training
-preprocessing pipeline, ensuring distributional consistency between training and deployment observations.
+\paragraph{Relative Heading Limitation} The relative heading component ($\theta_{\text{rel}}$) requires 
+knowledge of the optimal racing line and vehicle orientation relative to track centerline. In simulation 
+environments with known track geometry, this can be computed from pose estimates and waypoint databases. 
+However, for real hardware deployment without pre-mapped tracks, this state component requires online 
+localization using particle filters or SLAM systems to estimate heading error relative to a learned or 
+sensed centerline. The current implementation uses a placeholder value (0.5, representing neutral heading) 
+for initial testing; full deployment would integrate with localization systems providing 
+$\theta_{\text{rel}}$ estimates.
 
-\subsubsection{Vehicle Dynamics Extraction}
+\subsection{Safety Constraints}
 
-Odometry data provides vehicle state information through standardized ROS 2 message types containing both pose
-and velocity (twist) information. The deployment system extracts longitudinal velocity, yaw rate, and previous
-steering angle from these messages, applying identical normalization factors to those employed during
-training. This normalization consistency is critical for maintaining valid input distributions to the trained
-policy networks, as neural networks are sensitive to input scaling mismatches between training and inference.
+For initial hardware validation, conservative safety limits are enforced:
 
-\subsection{Policy Deployment and Action Computation}
+\begin{itemize}
+    \item \textbf{Speed limiting}: Maximum speed restricted to 3.0~m/s (compared to training maximum of 
+    8.0~m/s). This provides substantial safety margin for policy validation before full-speed operation.
+    
+    \item \textbf{Data freshness monitoring}: Control loop checks sensor data age; messages older than 
+    200ms trigger warnings indicating potential communication failures.
+    
+    \item \textbf{Emergency stop}: Driver node responds to interrupt signals by publishing zero-speed 
+    commands, enabling immediate operator intervention.
+\end{itemize}
 
-The trained policy networks are loaded from PyTorch checkpoint files and executed in inference mode for
-deployment. Action computation differs slightly between TD3 and SAC due to their distinct policy
-representations, though both produce identical action space outputs (steering angle and speed command).
+\subsection{Algorithm Deployment}
 
-\subsubsection{Algorithm-Specific Deployment Modes}
+Both TD3 and SAC policies load from PyTorch checkpoints containing trained actor networks. TD3 uses 
+deterministic action selection directly from the actor network. SAC, trained with stochastic policies, 
+deploys in deterministic mode by evaluating distribution means without sampling, providing repeatable 
+behavior while preserving learned decision-making characteristics. Actions are published as 
+\texttt{AckermannDriveStamped} messages containing steering angle ($\pm$0.8~rad) and speed (1.0--3.0~m/s 
+for testing, trainable to 8.0~m/s).
 
-TD3 employs a deterministic policy that directly maps states to actions through the actor network without
-stochastic sampling. The network produces continuous action values which are clipped to physically valid
-ranges (steering: $\pm$0.8 radians, speed: 1.0--8.0 m/s) before transmission to vehicle actuators.
-
-SAC's policy is fundamentally stochastic, parameterizing a Gaussian distribution over actions at each state.
-For deployment, deterministic mode is employed by evaluating the distribution mean without sampling, providing
-consistent and repeatable behavior suitable for operational use while preserving the policy characteristics
-learned during entropy-regularized training. This approach eliminates exploration noise while retaining the
-robust decision-making capabilities acquired through maximum entropy reinforcement learning.
-
-\subsubsection{Command Message Publication}
-
-Computed actions are published as Ackermann drive messages, the standard ROS representation for Ackermann
-steering vehicles. Each message contains steering angle and speed commands along with timestamp and coordinate
-frame metadata, ensuring proper integration with the broader ROS ecosystem for trajectory recording,
-visualization, and temporal coordination with other system components.
-
-\subsection{Gazebo Simulation Environment}
-
-The Gazebo physics simulator serves as an intermediate testing environment between pure simulation training
-and physical hardware deployment. The F1TENTH Gym ROS bridge instantiates Gazebo worlds containing complete
-vehicle models, sensor configurations, and track environments, with all sensor data and control interfaces
-exposed through standard ROS topics identical to those provided by physical hardware.
-
-The Gazebo environment provides three critical validation capabilities. First, physics simulation introduces
-realistic dynamics effects including tire slip, aerodynamic drag, and inertial responses absent in the
-simplified kinematic model employed during training. This enables identification of policy behaviors that
-exploit simulator-specific dynamics before hardware testing. Second, sensor simulation models incorporate
-noise characteristics, range limitations, and timing behaviors representative of physical LiDAR and odometry
-systems. Third, the integrated visualization environment enables direct observation of vehicle trajectories
-and identification of failure modes in a safe, repeatable testing context.
-
-Track environments are configured using occupancy grid maps generated from the same track definitions used
-during training, ensuring geometric consistency while introducing the sensorimotor loop timing and actuation
-delays characteristic of physical deployment. This graduated approach to sim-to-real transfer reduces the
-reality gap between training and deployment environments.
-
-\subsection{Model Transfer and Checkpoint Management}
-
-Trained policy networks are transferred from the training environment through PyTorch checkpoint files
-containing the complete actor network state dictionary along with optional training metadata (episode count,
-final reward, hyperparameters). The deployment system implements flexible checkpoint loading procedures to
-accommodate both full checkpoint dictionaries and standalone state dictionaries, ensuring compatibility with
-various model saving strategies employed during training.
-
-\subsection{Safety Mechanisms and Operational Constraints}
-
-Several safety mechanisms are integrated into the deployment architecture to protect physical hardware and
-ensure graceful degradation under anomalous operating conditions.
-
-\paragraph{Data Freshness Monitoring} The decoupled control loop architecture enables explicit tracking of
-sensor data age. Messages older than 200 milliseconds trigger warning notifications, alerting operators to
-potential communication failures while the system continues operation with the most recent valid state data.
-
-\paragraph{Conservative Speed Limiting} Initial deployment phases employ substantially reduced speed limits
-(1.0--3.0 m/s) compared to the training maximum (8.0 m/s), providing safety margins for policy validation and
-identification of deployment-specific behaviors before full-speed operation. Speed limits can be incrementally
-increased as deployment reliability is established.
-
-\paragraph{Emergency Stop Capability} The deployment nodes respond immediately to operator interrupt signals,
-publishing zero-speed commands and terminating gracefully. This enables rapid operator intervention if policy
-behavior deviates from expectations or environmental conditions exceed operational design constraints.
-
-\paragraph{Collision Detection Integration} The deployment architecture includes provisions for emergency stop
-triggered by external collision detection systems, though specific implementations depend on sensor
-configurations and safety system architectures of target platforms.
-
-This comprehensive deployment architecture provides a robust and maintainable bridge between trained policies
-and operational vehicles, systematically addressing the challenges of temporal synchronization, sensor data
-processing, and safety-critical control inherent to real-time autonomous systems.
+This deployment architecture successfully transfers trained policies to ROS 2 environments while maintaining 
+safety constraints and addressing the practical challenges of asynchronous sensor integration and real-time 
+control timing.
 

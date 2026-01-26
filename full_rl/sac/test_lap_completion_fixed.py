@@ -50,16 +50,16 @@ def check_lap_completion_FIXED(car_x, car_y, start_x, start_y, cumulative_distan
     wraparound_progress_criterion = base_progress < 0.3  # Low progress (wrapped around)
     
     if wraparound_distance_criterion and wraparound_position_criterion and wraparound_progress_criterion:
-        print(f"  🔧 WRAPAROUND DETECTED: distance={cumulative_distance:.0f}m, pos_error={distance_from_start:.1f}m, progress={base_progress:.2f}")
+        print(f"  WRAPAROUND DETECTED: distance={cumulative_distance:.0f}m, pos_error={distance_from_start:.1f}m, progress={base_progress:.2f}")
         return True
     
     return False
 
-print('🧪 Testing FIXED Lap Completion Detection Logic')
-print('═' * 70)
+print(' Testing FIXED Lap Completion Detection Logic')
+print('' * 70)
 
 # Config values
-print(f'\n📊 Configuration:')
+print(f'\nConfiguration:')
 print(f'   min_lap_distance: {Config.LAP_COMPLETION["min_lap_distance"]} m')
 print(f'   return_threshold: {Config.LAP_COMPLETION["return_threshold"]} m')
 print(f'   min_progress: {Config.LAP_COMPLETION["min_progress"]:.1%}')
@@ -67,9 +67,9 @@ print(f'   min_progress: {Config.LAP_COMPLETION["min_progress"]:.1%}')
 # Test scenarios
 start_x, start_y = 10.0, 5.0
 
-print('\n' + '─' * 70)
+print('\n' + '' * 70)
 print('TEST 1: Normal lap completion (lap_count = 1)')
-print('─' * 70)
+print('' * 70)
 result = check_lap_completion_FIXED(
     car_x=12.0, car_y=6.0, 
     start_x=start_x, start_y=start_y,
@@ -77,11 +77,11 @@ result = check_lap_completion_FIXED(
     current_progress=1.05,
     lap_count=1
 )
-print(f'   Result: {"✅ LAP COMPLETED" if result else "❌ NOT COMPLETED"}')
+print(f'   Result: {"LAP COMPLETED" if result else "NOT COMPLETED"}')
 
-print('\n' + '─' * 70)
+print('\n' + '' * 70)
 print('TEST 2: Fallback A - High progress, back at start')
-print('─' * 70)
+print('' * 70)
 result = check_lap_completion_FIXED(
     car_x=12.0, car_y=7.0,
     start_x=start_x, start_y=start_y,
@@ -90,11 +90,11 @@ result = check_lap_completion_FIXED(
     lap_count=0
 )
 print(f'   Progress: 0.85 ≥ 0.8, near start')
-print(f'   Result: {"✅ LAP COMPLETED" if result else "❌ NOT COMPLETED"}')
+print(f'   Result: {"LAP COMPLETED" if result else "NOT COMPLETED"}')
 
-print('\n' + '─' * 70)
+print('\n' + '' * 70)
 print('TEST 3: Fallback B - WRAPAROUND (lap_count stuck at 0)')
-print('─' * 70)
+print('' * 70)
 result = check_lap_completion_FIXED(
     car_x=11.0, car_y=6.0,
     start_x=start_x, start_y=start_y,
@@ -105,11 +105,11 @@ result = check_lap_completion_FIXED(
 distance = np.sqrt((11.0 - start_x)**2 + (6.0 - start_y)**2)
 print(f'   Progress: 0.05 (< 0.8 but < 0.3 triggers wraparound)')
 print(f'   Distance: {distance:.1f}m, Cumulative: 1250.0m')
-print(f'   Result: {"✅ LAP COMPLETED" if result else "❌ NOT COMPLETED"}')
+print(f'   Result: {"LAP COMPLETED" if result else "NOT COMPLETED"}')
 
-print('\n' + '─' * 70)
+print('\n' + '' * 70)
 print('TEST 4: False positive check - Early in lap, near start')
-print('─' * 70)
+print('' * 70)
 result = check_lap_completion_FIXED(
     car_x=11.0, car_y=6.0,
     start_x=start_x, start_y=start_y,
@@ -118,11 +118,11 @@ result = check_lap_completion_FIXED(
     lap_count=0
 )
 print(f'   Low distance (50m < 1200m) should prevent false trigger')
-print(f'   Result: {"✅ LAP COMPLETED" if result else "❌ NOT COMPLETED (correct!)"}')
+print(f'   Result: {"LAP COMPLETED" if result else "NOT COMPLETED (correct!)"}')
 
-print('\n' + '─' * 70)
+print('\n' + '' * 70)
 print('TEST 5: False positive check - Far from start, low progress')
-print('─' * 70)
+print('' * 70)
 result = check_lap_completion_FIXED(
     car_x=50.0, car_y=30.0,  # Far from start
     start_x=start_x, start_y=start_y,
@@ -133,11 +133,11 @@ result = check_lap_completion_FIXED(
 distance = np.sqrt((50.0 - start_x)**2 + (30.0 - start_y)**2)
 print(f'   Distance from start: {distance:.1f}m (> 25m threshold)')
 print(f'   Should NOT trigger (not back at start)')
-print(f'   Result: {"✅ LAP COMPLETED" if result else "❌ NOT COMPLETED (correct!)"}')
+print(f'   Result: {"LAP COMPLETED" if result else "NOT COMPLETED (correct!)"}')
 
-print('\n' + '═' * 70)
-print('✅ SOLUTION SUMMARY')
-print('═' * 70)
+print('\n' + '' * 70)
+print('SOLUTION SUMMARY')
+print('' * 70)
 print('\nAdded FALLBACK B: Wraparound detection')
 print('  Triggers when:')
 print('    1. Cumulative distance >= min_lap_distance (1200m)')

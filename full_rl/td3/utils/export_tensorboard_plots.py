@@ -196,7 +196,7 @@ if __name__ == "__main__":
         print("Creating summary plot...")
         create_summary_plot(data, output_dir)
         
-        print(f"\n✅ All plots exported to: {output_dir}")
-        print(f"📊 Generated {len(data)} individual plots + 1 summary plot")
+        print(f"\nAll plots exported to: {output_dir}")
+        print(f"Generated {len(data)} individual plots + 1 summary plot")
     else:
-        print("❌ No scalar data found in TensorBoard logs")
+        print("No scalar data found in TensorBoard logs")

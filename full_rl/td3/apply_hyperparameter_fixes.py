@@ -13,7 +13,7 @@ def backup_config():
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_name = f"config_backup_{timestamp}.py"
     shutil.copy("config.py", backup_name)
-    print(f"✅ Backed up config.py to {backup_name}")
+    print(f"Backed up config.py to {backup_name}")
     return backup_name
 
 def apply_fixes(conservative=True):
@@ -61,10 +61,10 @@ def print_summary(backup_file, changes):
     print("\n" + "="*80)
     print("HYPERPARAMETER FIXES APPLIED SUCCESSFULLY")
     print("="*80)
-    print(f"\n📁 Backup saved: {backup_file}")
-    print("\n🔧 Changes made:")
+    print(f"\n Backup saved: {backup_file}")
+    print("\nChanges made:")
     for change in changes:
-        print(f"   ✅ {change}")
+        print(f"   {change}")
     
     print("\n" + "="*80)
     print("NEXT STEPS:")
@@ -77,12 +77,12 @@ def print_summary(backup_file, changes):
     print("4. Monitor TensorBoard:")
     print("   tensorboard --logdir=data/logs")
     print("5. Check for improvements after ~200 episodes")
-    print("\n📊 Expected improvements:")
+    print("\nExpected improvements:")
     print("   - TD Error should stabilize or decrease")
     print("   - Q-values should grow slower (~1.5 per 1k steps instead of 3.8)")
     print("   - Critic loss should stabilize around 0.02-0.03")
     print("   - More consistent episode rewards with less oscillation")
-    print("\n💡 If still unstable after 200 episodes, run this script again with:")
+    print("\n If still unstable after 200 episodes, run this script again with:")
     print("   python3 apply_hyperparameter_fixes.py --aggressive")
     print("="*80)
 
@@ -110,7 +110,7 @@ def main():
     
     response = input("\nProceed? (yes/no): ").strip().lower()
     if response not in ['yes', 'y']:
-        print("❌ Aborted. No changes made.")
+        print("Aborted. No changes made.")
         return
     
     # Apply the fixes
@@ -118,7 +118,7 @@ def main():
     changes = apply_fixes(conservative=conservative)
     
     if not changes:
-        print("\n⚠️  No changes detected. Config may already be updated or format changed.")
+        print("\n No changes detected. Config may already be updated or format changed.")
         print("   Please manually verify config.py")
         return
     

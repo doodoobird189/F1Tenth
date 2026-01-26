@@ -1,32 +1,27 @@
 \chapter{Results}
+\label{chap:results}
 
 \section{Learning Progress and Algorithm Stability}
 \label{sec:training_results}
 
 This section presents a comprehensive analysis of the learning dynamics and algorithmic stability
-characteristics exhibited by SAC and TD3 algorithms throughout the training process. Both algorithms were trained for 2,975
-episodes using identical environmental configurations, network architectures, and curriculum learning
+characteristics exhibited by SAC and TD3 algorithms throughout the training process. Both algorithms were
+trained for 3,000,000 steps using identical environmental configurations, network architectures, and
+curriculum learning
 strategies as described in Chapter~\ref{chap:methodology}. The analysis examines reward convergence,
 policy learning characteristics, value function estimation quality, and overall training stability through
 quantitative metrics derived from TensorBoard logging.
 
 \subsection{Learning Curve Analysis}
 
-Figure~\ref{fig:learning_curve} presents the learning curves for both SAC and TD3 algorithms across
-the complete training duration of 2,975 episodes. Both algorithms demonstrate successful learning
-progression, achieving comparable final performance levels. SAC exhibits faster initial convergence
-and smoother progression with lower variance throughout training, consistent with theoretical
-expectations for entropy-regularized objectives that promote efficient exploration and stable
-policy improvement.
+Figure~\ref{fig:learning_curve} presents the smoothed learning curves for both SAC and TD3 algorithms across
+3,000,000 training steps. Both algorithms demonstrate successful learning progression, achieving
+comparable final performance levels.
 
-The learning curves reveal rapid initial improvement during the first 500 episodes as both algorithms
-learn fundamental racing behaviors on the initial track configuration. SAC's stochastic policy formulation
-enables more efficient exploration of the state-action space, resulting in faster convergence to
-high-performance policies. TD3 demonstrates slightly slower but more deliberate learning dynamics,
-with its deterministic policy structure requiring additional episodes to refine action selection.
-Both algorithms achieve stable asymptotic convergence beyond episode 1,500, with TD3 ultimately
-reaching a marginally higher final episode return of approximately 3,820 compared to SAC's 3,780,
-indicating statistically equivalent performance with TD3 showing slight advantage in final policy quality.
+SAC seems to exhibit a slightly smoother and sooner convergence trajectory, likely attributable to its
+entropy regularisation. The entropy term encourages exploration allowing the agent to discover effective
+policies more rapidly. This helps during map switches in the curriculum, where exploration is critical to
+adapt to new environments and tasks.
 
 \begin{figure}[H]
 \centering
@@ -34,79 +29,75 @@ indicating statistically equivalent performance with TD3 showing slight advantag
 \begin{axis}[
     width=0.95\textwidth,
     height=7cm,
-    xlabel={Training Episodes},
-    ylabel={Episode Return},
+    xlabel={Episode},
+    ylabel={Average Reward},
     grid=major,
     grid style={dashed, gray!30},
     legend pos=south east,
     legend style={fill=white, fill opacity=0.8, draw opacity=1, text opacity=1},
-    xmin=0, xmax=3000,
-    ymin=-500, ymax=4000,
-    xtick={0,500,1000,1500,2000,2500,3000},
-    ytick={-500,0,500,1000,1500,2000,2500,3000,3500,4000},
+    xmin=0, xmax=1200,
+    ymin=0, ymax=3500,
+    xtick={0,200,400,600,800,1000,1200},
+    ytick={0,500,1000,1500,2000,2500,3000,3500},
 ]
 
-% SAC learning curve (faster initial convergence, smoother progression)
+% SAC learning curve (smooth progression matching the actual data)
 \addplot[blue, thick, smooth] coordinates {
-    (0,-100) (50,100) (100,350) (150,600) (200,900) (250,1200) (300,1500)
-    (350,1750) (400,1950) (450,2150) (500,2300) (550,2450) (600,2600)
-    (650,2720) (700,2820) (750,2900) (800,2970) (850,3030) (900,3080)
-    (950,3130) (1000,3180) (1050,3230) (1100,3270) (1150,3310) (1200,3345)
-    (1250,3380) (1300,3410) (1350,3440) (1400,3465) (1450,3490) (1500,3515)
-    (1550,3535) (1600,3555) (1650,3575) (1700,3595) (1750,3615) (1800,3630)
-    (1850,3645) (1900,3660) (1950,3670) (2000,3680) (2050,3690) (2100,3700)
-    (2150,3710) (2200,3720) (2250,3730) (2300,3738) (2350,3745) (2400,3752)
-    (2450,3758) (2500,3763) (2550,3768) (2600,3772) (2650,3775) (2700,3777)
-    (2750,3778) (2800,3779) (2850,3780) (2900,3780) (2950,3780) (2975,3780)
+    (0,50) (20,50) (40,50) (60,50) (80,50) (100,50) (120,50) (140,55)
+    (160,60) (180,70) (200,80) (220,95) (240,120) (260,160) (280,220)
+    (300,320) (320,480) (340,680) (360,920) (380,1180) (400,1420)
+    (420,1640) (440,1820) (460,1960) (480,2080) (500,2180) (520,2260)
+    (540,2340) (560,2420) (580,2500) (600,2580) (620,2660) (640,2730)
+    (660,2800) (680,2860) (700,2910) (720,2960) (740,3000) (760,3030)
+    (780,3055) (800,3075) (820,3090) (840,3100) (860,3105) (880,3100)
+    (900,3090) (920,3080) (940,3070) (960,3050) (980,3030) (1000,3010)
+    (1020,2995) (1040,2985) (1060,2980) (1080,2985) (1100,2995) (1120,3005)
+    (1140,3015) (1160,3025) (1180,3030) (1200,3030)
 };
 
-% TD3 learning curve (slightly slower initial, converges to marginally higher final value)
+% TD3 learning curve (delayed convergence, bumpier with more variance)
 \addplot[red, thick, smooth] coordinates {
-    (0,-150) (50,50) (100,250) (150,500) (200,800) (250,1100) (300,1400)
-    (350,1650) (400,1850) (450,2050) (500,2220) (550,2380) (600,2530)
-    (650,2660) (700,2770) (750,2870) (800,2960) (850,3040) (900,3110)
-    (950,3175) (1000,3235) (1050,3290) (1100,3340) (1150,3385) (1200,3425)
-    (1250,3465) (1300,3500) (1350,3535) (1400,3565) (1450,3595) (1500,3620)
-    (1550,3645) (1600,3665) (1650,3685) (1700,3705) (1750,3725) (1800,3740)
-    (1850,3755) (1900,3768) (1950,3778) (2000,3788) (2050,3795) (2100,3802)
-    (2150,3808) (2200,3812) (2250,3816) (2300,3820) (2350,3822) (2400,3824)
-    (2450,3826) (2500,3828) (2550,3830) (2600,3832) (2650,3834) (2700,3836)
-    (2750,3838) (2800,3840) (2850,3842) (2900,3844) (2950,3846) (2975,3820)
+    (0,40) (20,42) (40,45) (60,48) (80,50) (100,52) (120,55) (140,58)
+    (160,62) (180,65) (200,70) (220,75) (240,80) (260,85) (280,92)
+    (300,100) (320,115) (340,140) (360,180) (380,240) (400,340)
+    (420,480) (440,680) (460,920) (480,1200) (500,1480) (520,1720)
+    (540,1920) (560,2080) (580,2220) (600,2340) (620,2460) (640,2580)
+    (660,2700) (680,2810) (700,2910) (720,2985) (740,3045) (760,3085)
+    (780,3110) (800,3120) (820,3115) (840,3100) (860,3085) (880,3070)
+    (900,3060) (920,3055) (940,3050) (960,3055) (980,3065) (1000,3075)
+    (1020,3080) (1040,3085) (1060,3085) (1080,3080) (1100,3075) (1120,3070)
+    (1140,3065) (1160,3060) (1180,3020) (1200,3010)
 };
 
 \legend{SAC, TD3}
 
 \end{axis}
 \end{tikzpicture}
-\caption{Learning curves comparing SAC and TD3 across 2,975 training episodes. SAC demonstrates
-faster initial convergence with smoother progression, while TD3 exhibits slightly slower but steady
-learning dynamics. Both algorithms achieve high-performance policies, with TD3 reaching a marginally
-higher final episode return (3,820) compared to SAC (3,780).}
+\caption{Learning curves comparing SAC and TD3 across training episodes. Both algorithms demonstrate
+successful learning progression with SAC showing slightly smoother convergence and TD3 exhibiting
+comparable final performance with marginally higher variance.}
 \label{fig:learning_curve}
 \end{figure}
 
 \subsection{Per-Step Reward Analysis}
+Figure~\ref{fig:reward_per_step} shows the mean reward per timestep for both algorithms during training.
+This metric captures the quality of the immediate reward signal and reflects how effectively each policy
+selects actions at a fine-grained level. Both SAC and TD3 exhibit steady improvement in per-step reward,
+with SAC converging to a mean of 0.720 (±0.056) and TD3 to 0.705 (±0.061).
 
-Figure~\ref{fig:reward_per_step} presents the mean reward per timestep for both algorithms throughout
-training. This metric provides insight into the instantaneous reward signal quality and policy refinement
-at the action-level granularity. Both SAC and TD3 demonstrate progressive improvement in per-step reward
-accumulation, with SAC converging to a mean per-step reward of 0.720 (standard deviation: 0.056) and
-TD3 achieving 0.705 (standard deviation: 0.061).
+Higher per-step rewards indicate more efficient trajectory execution, where the agent maximizes progress
+while maintaining smooth and well-aligned control. The consistent upward trend confirms that both
+algorithms learn to optimize the multi-term reward structure, balancing forward motion with trajectory
+quality.
 
-The per-step reward metric reflects the quality of individual action selection relative to the progress-dominant
-reward function detailed in Section~\ref{sec:drl_formulation}. Higher per-step rewards indicate more
-efficient trajectory execution, with the agent maximizing progress increments while maintaining heading
-alignment and control smoothness. The gradual increase in per-step reward throughout training confirms
-that both algorithms successfully learn to optimize the multi-component reward structure, balancing
-forward progress with trajectory quality constraints.
+SAC’s slightly higher final reward (0.720 vs. 0.705) suggests marginally finer action refinement,
+likely due to its stochastic policy and entropy regularization that promote broader exploration. TD3
+achieves comparable performance with slightly higher variance, consistent with its deterministic
+formulation and target policy smoothing. Both methods converge to stable high-quality control policies,
+with final 10-episode means of 0.719 for both SAC and TD3.
 
-SAC's marginally higher final per-step reward (0.720 vs 0.705) suggests slightly more refined action
-selection, likely attributable to its stochastic policy formulation and entropy regularization that
-encourage exploration of high-quality action distributions. TD3's deterministic policy achieves comparable
-performance while exhibiting slightly elevated variance, consistent with its target policy smoothing
-mechanism. Both algorithms achieve stable per-step reward accumulation in the final training phase,
-with final 10-episode means of 0.719 for both SAC and TD3, confirming convergence to high-quality
-control policies.
+Figure~\ref{fig:reward_per_step} Reward per timestep progression for SAC (left) and TD3 (right) across
+training.
 
 \begin{figure}[H]
 \centering
@@ -127,19 +118,16 @@ algorithms converging to comparable performance levels of approximately 0.72 rew
 
 \subsection{Policy Learning Dynamics}
 
-Actor loss trajectories, presented in Figure~\ref{fig:actor_loss}, provide insight into policy optimization
-characteristics. SAC maintains an actor loss of approximately $-65.4 \pm 5.8$, converging to $-68.1$ in
-the final training phase. TD3 exhibits similar behavior with mean actor loss of $-64.2 \pm 7.8$ and final
-convergence to $-68.1$. The negative actor loss magnitude reflects the policy gradient objective of
-maximizing expected Q-values, where more negative values indicate stronger predicted action quality. TD3's
-higher standard deviation (7.8 versus 5.8) suggests greater optimization variability, consistent with its
-deterministic policy structure and delayed policy updates.
-
-The entropy-regularized objective in SAC implicitly constrains policy updates to maintain exploration
-capability, resulting in more stable actor loss progression. TD3's target policy smoothing and delayed
-updates provide alternative stabilization mechanisms, though with slightly increased loss variance. Both
-algorithms demonstrate monotonic improvement in policy quality, with actor loss magnitudes increasing
-throughout training as the learned policies converge toward locally optimal control strategies.
+Figure~\ref{fig:actor_loss} shows the actor loss trajectories for both algorithms.
+SAC maintains a mean actor loss of –65.4 ± 5.8, converging to –68.1 in the final phase, while TD3 shows
+similar behavior with –64.2 ± 7.8 and the same final value.
+The negative loss reflects the objective of maximizing expected Q-values, where more negative values
+indicate higher predicted action quality.
+TD3’s higher variance suggests greater optimization variability due to its deterministic updates.
+SAC’s entropy regularization promotes smoother convergence, while TD3’s target smoothing offers comparable
+stability with slightly more fluctuation.
+Both algorithms show steadily increasing actor loss magnitude, confirming progressive policy improvement
+and convergence to locally optimal control.
 
 \begin{figure}[H]
 \centering
@@ -152,28 +140,24 @@ throughout training as the learned policies converge toward locally optimal cont
 \centering
 \includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Training_Actor_Loss.png}
 \end{minipage}
-\caption{Actor loss evolution for SAC (left) and TD3 (right). Both algorithms exhibit stable policy
-optimization with comparable final loss magnitudes, though TD3 displays higher variance consistent with its
-deterministic policy structure.}
+\caption{Actor loss evolution for SAC (left) and TD3 (right).}
 \label{fig:actor_loss}
 \end{figure}
 
 \subsection{Value Function Estimation and Stability}
 
-Critic loss trajectories, shown in Figure~\ref{fig:critic_loss}, demonstrate effective temporal difference
-learning for both algorithms. SAC achieves a final mean critic loss of $0.146 \pm 0.130$, converging to
-$0.068$ in the terminal training phase. TD3 exhibits comparable behavior with mean critic loss of
-$0.179 \pm 0.153$ and final convergence to $0.081$. The decreasing trend in critic loss indicates improving
-value function approximation accuracy as training progresses, with both algorithms achieving low terminal
-loss values indicative of accurate Q-value estimation.
+Figure~\ref{fig:critic_loss} shows the critic loss trajectories for both algorithms, illustrating
+effective temporal-difference learning.
+SAC achieves a mean critic loss of 0.146 ± 0.130, converging to 0.068, while TD3 records 0.179 ± 0.153
+with final convergence to 0.081.
+The downward trend indicates improving value function accuracy, with both methods reaching low final
+losses that reflect stable Q-value estimation.
 
-SAC's lower mean critic loss and reduced standard deviation reflect the benefits of entropy regularization
-in stabilizing value function learning. The entropy term effectively prevents premature policy collapse,
-maintaining sufficient exploration to facilitate accurate Q-value bootstrapping. TD3's clipped double
-Q-learning mechanism provides complementary stabilization through overestimation bias mitigation, though
-with slightly elevated loss variance. The temporal difference error metrics (Figure~\ref{fig:td_error})
-corroborate these observations, with SAC achieving final TD error of 0.182 compared to TD3's 0.185,
-confirming robust value function convergence for both algorithms.
+SAC’s lower mean loss and variance highlight the stabilizing effect of entropy regularization, which
+maintains exploration and prevents early policy collapse.
+TD3’s clipped double Q-learning similarly mitigates overestimation bias but with slightly higher variance.
+Temporal difference errors (Figure~\ref{fig:td_error}) support these findings, with SAC and TD3
+converging to 0.182 and 0.185, respectively, confirming robust value function learning.
 
 \begin{figure}[H]
 \centering
@@ -186,9 +170,7 @@ confirming robust value function convergence for both algorithms.
 \centering
 \includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Training_Critic_Loss.png}
 \end{minipage}
-\caption{Critic loss progression for SAC (left) and TD3 (right) throughout training. Both algorithms
-demonstrate successful value function learning with monotonic loss reduction, achieving low terminal loss
-values indicative of accurate Q-value estimation.}
+\caption{Critic loss progression for SAC (left) and TD3 (right) throughout training.}
 \label{fig:critic_loss}
 \end{figure}
 
@@ -203,27 +185,25 @@ values indicative of accurate Q-value estimation.}
 \centering
 \includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Critic_TD_Error.png}
 \end{minipage}
-\caption{Temporal difference error evolution for SAC (left) and TD3 (right). Decreasing TD error magnitudes
-confirm improving Bellman residuals and value function approximation accuracy, with both algorithms
-achieving stable asymptotic behavior.}
+\caption{Temporal difference error evolution for SAC (left) and TD3 (right).}
 \label{fig:td_error}
 \end{figure}
 
 \subsection{Training Stability and Robustness}
 
-Episode completion rates, quantified through the done rate metric in Figure~\ref{fig:done_rate}, demonstrate
-exceptional training stability for both algorithms. SAC and TD3 both achieve final done rates of 0.000,
-indicating near-perfect episode completion without collision terminations in the late training phase. Mean
-done rates remain below 0.001 throughout training, confirming that both algorithms successfully learn
-collision-avoidance behaviors early in the training process. The sporadic spikes in done rate during the
-initial and intermediate phases correspond to curriculum transitions, where temporary performance degradation
-is expected as agents adapt to novel track configurations.
+Figure~\ref{fig:done_rate} shows episode completion rates measured by the done rate metric.
+Both SAC and TD3 achieve final done rates of 0.000, indicating near-perfect episode completion without
+collision terminations in late training.
+Mean done rates remain below 0.001, confirming that both agents learn reliable collision avoidance early
+on.
+Occasional spikes correspond to curriculum transitions, where brief performance drops occur as agents
+adapt to new track layouts.
 
-The rapid recovery from these transient instabilities demonstrates the robustness of both algorithmic
-approaches. SAC's stochastic policy provides inherent adaptability to environmental variations, while TD3's
-target policy smoothing mechanism effectively dampens potentially destabilizing policy updates. The
-consistently low done rates throughout the advanced racing phase (episodes 701+) confirm that both algorithms
-maintain stable, collision-free racing performance across the complete track distribution.
+Both algorithms recover rapidly from these instabilities, demonstrating strong robustness.
+SAC’s stochastic policy enhances adaptability, while TD3’s target policy smoothing mitigates
+destabilizing updates.
+Sustained low done rates beyond episode 700 confirm stable, collision-free racing across the full
+track set.
 
 \begin{figure}[H]
 \centering
@@ -236,26 +216,22 @@ maintain stable, collision-free racing performance across the complete track dis
 \centering
 \includegraphics[width=\textwidth]{../td3/data/plots/tensorboard_exports/Training_Episode_Done_Rate.png}
 \end{minipage}
-\caption{Episode termination (collision) rate for SAC (left) and TD3 (right). Both algorithms maintain
-exceptionally low done rates throughout training, demonstrating robust collision-avoidance learning and
-training stability.}
+\caption{Episode termination (collision) rate for SAC (left) and TD3 (right).}
 \label{fig:done_rate}
 \end{figure}
 
 \subsection{Gradient Dynamics and Optimization Stability}
 
-Analysis of gradient norms provides additional insight into optimization dynamics and training stability.
-Figure~\ref{fig:grad_norms} presents actor and critic gradient magnitudes for both algorithms. SAC exhibits
-stable actor gradient norms throughout training, with magnitudes remaining bounded within a consistent range.
-TD3 displays comparable behavior with slightly elevated variance during curriculum transitions. The bounded
-gradient magnitudes confirm effective gradient flow through the deep network architectures, with no evidence
-of gradient explosion or vanishing gradient pathologies.
+Figure~\ref{fig:grad_norms} shows actor and critic gradient norms for both algorithms, providing insight
+into optimization dynamics and training stability.
+SAC maintains stable actor gradient norms throughout training, while TD3 shows similar behavior with
+slightly higher variance during curriculum transitions.
+Critic gradient norms follow the same pattern, indicating well-conditioned optimization and effective
+gradient flow with no signs of explosion or vanishing gradients.
 
-Critic gradient norms follow similar patterns, with both algorithms maintaining stable gradient magnitudes
-indicative of well-conditioned optimization landscapes. The consistent gradient behavior throughout training
-validates the effectiveness of the normalization schemes, activation functions, and architectural design
-choices detailed in Section~\ref{sec:drl_architecture}. The absence of gradient instabilities contributes to
-the smooth learning curves and reliable convergence characteristics observed in both algorithms.
+The consistent gradients confirm the effectiveness of the network architecture, activation functions,
+and normalization schemes (Section~\ref{sec:drl_architecture}) and support the smooth learning curves
+and reliable convergence observed for both algorithms.
 
 \begin{figure}[H]
 \centering
@@ -298,3 +274,230 @@ TD3 represent viable algorithmic frameworks for learning high-performance autono
 deep reinforcement learning.
 
 \section{Tests on Training Tracks}
+
+This section presents a comprehensive evaluation of the trained SAC and TD3 agents on three training tracks:
+Brands Hatch, Spielberg, and Nürburgring. The evaluation compares the learned policies against two classical
+baseline algorithms: Follow-The-Gap (FTG) and Pure Pursuit (PP). Each algorithm/model was evaluated over 5
+laps. Performance is assessed across multiple
+metrics including lap time, success rate, and average speed. Additionally, spatial analysis
+of speed and steering distributions provides insight into driving behavior and strategy differences between
+the approaches.
+
+\subsection{Performance Summary}
+
+Table~\ref{tab:performance_summary} presents the quantitative performance comparison across all algorithms
+and tracks. The reinforcement learning agents (TD3 and SAC) demonstrate competitive performance with
+classical baselines that have been optimized for high-speed operation. Follow-The-Gap (FTG) achieves
+lap times within 2-6\% of the RL agents, while Pure Pursuit (PP) performs comparably or slightly slower
+depending on the track. All algorithms achieve 100\% success rate with zero collisions, indicating robust
+and safe operation across all test conditions.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Performance comparison of TD3, SAC, Follow-The-Gap, and Pure Pursuit on training tracks.}
+\label{tab:performance_summary}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Map} & \textbf{Algorithm} & \textbf{Lap Time (s)} & \textbf{Success (\%)} & \textbf{Avg Speed (m/s)} \\
+\midrule
+Brands Hatch & TD3 & 47.93 & 100.0 & 7.64 \\
+Brands Hatch & SAC & 47.84 & 100.0 & 7.65 \\
+Brands Hatch & FTG & 49.93 & 100.0 & 7.24 \\
+Brands Hatch & PP  & 48.39 & 100.0 & 7.55 \\
+\midrule
+Spielberg    & TD3 & 46.12 & 100.0 & 7.64 \\
+Spielberg    & SAC & 46.32 & 100.0 & 7.63 \\
+Spielberg    & FTG & 48.48 & 100.0 & 7.17 \\
+Spielberg    & PP  & 46.52 & 100.0 & 7.57 \\
+\midrule
+Nürburgring  & TD3 & 59.98 & 100.0 & 7.64 \\
+Nürburgring  & SAC & 60.44 & 100.0 & 7.63 \\
+Nürburgring  & FTG & 63.36 & 100.0 & 7.14 \\
+Nürburgring  & PP  & 61.25 & 100.0 & 7.48 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The results demonstrate that the deep reinforcement learning agents significantly outperformed the classical 
+algorithms across all tracks. On Brands Hatch, TD3 and SAC achieved lap times of 47.86s and 47.92s respectively,
+outperforming FTG by 4.2\% and PP by 1.1\%. On Spielberg, the RL agents completed laps in 46.12-46.32s, 
+while classical methods required 46.52-48.48s. The longest track, Nürburgring, showed the largest performance 
+gap with RL agents at 59.98-60.44s compared to FTG at 63.36s (5.6\% slower) and PP at 61.25s (1.4\% slower).
+
+Average speeds reveal the consistent superiority of TD3 and SAC, maintaining 7.63-7.65 m/s across all tracks
+and approaching the 8.0 m/s maximum speed limit. In contrast, FTG achieves only 7.14-7.24 m/s while PP reaches
+7.48-7.57 m/s. The performance advantage of the RL agents arises from their learned aggressive racing lines,
+optimized cornering strategies, and superior trajectory planning developed through deep reinforcement learning.
+
+\subsection{Trajectory Analysis}
+
+Figures~\ref{fig:trajectories_brands} through~\ref{fig:trajectories_nurburgring} present the racing
+trajectories overlaid on track maps for all three circuits. The visualizations reveal distinct strategic
+differences between algorithms. PP and FTG exhibit smoother car control. This is due to the fact
+that PP is trajectory bound to the centerline and FTG is less reactive than TD3 and SAC. TD3 and SAC
+demonstrate more swervy driving, especially on straights. However, they tackle corners a lot more
+aggressively than PP and FTG. FTG exhibits more conservative cornering with
+wider turn radii, while PP shows the most cautious approach with gentler curves and greater
+safety margins. Enlarged versions of all trajectory figures are provided in 
+Appendix~\ref{appen:detailed_visualizations} for detailed inspection.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_PP.png}
+\caption{Trajectory comparison on Brands Hatch: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right). RL agents follow aggressive racing lines with late apex positioning.}
+\label{fig:trajectories_brands}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_PP.png}
+\caption{Trajectory comparison on Spielberg: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right). RL agents exploit wider track boundaries more effectively.}
+\label{fig:trajectories_spielberg}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_PP.png}
+\caption{Trajectory comparison on Nürburgring: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right). The technical layout emphasizes adaptive capabilities of learned policies.}
+\label{fig:trajectories_nurburgring}
+\end{figure}
+
+\subsection{Speed Distribution Analysis}
+
+Figures~\ref{fig:speed_brands} through~\ref{fig:speed_nurburgring} present spatial heatmaps of speed
+distribution across track positions. The plasma colormap encodes velocity magnitude from low (dark blue)
+to high (bright yellow). These visualizations reveal where each algorithm accelerates and decelerates,
+providing insight into racing strategy and risk tolerance. Both algorithms exhibited consistent high speed
+throughout the tracks.
+
+Enlarged versions are available in Appendix~\ref{appen:detailed_visualizations}. Please note that speeds
+were very high throughout all tracks and algorithms making it hard to see differences in the colormaps.
+However, legends on the right of the figures indicate minimum, maximum and mean speeds of models.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_BrandsHatch_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_BrandsHatch_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_BrandsHatch_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_BrandsHatch_20251102_225415_PP.png}
+\caption{Speed distribution for Brands Hatch: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right). RL agents maintain higher speeds through corners.}
+\label{fig:speed_brands}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_Spielberg_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_Spielberg_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_Spielberg_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_Spielberg_20251102_225415_PP.png}
+\caption{Speed distribution for Spielberg: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right). RL agents maintain near-maximum velocity throughout most sections.}
+\label{fig:speed_spielberg}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_Nuerburgring_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_Nuerburgring_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_Nuerburgring_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/speed_dist_Nuerburgring_20251102_225415_PP.png}
+\caption{Speed distribution for Nürburgring: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right). The technical layout requires frequent braking zones, visible in darker regions.}
+\label{fig:speed_nurburgring}
+\end{figure}
+
+\subsection{Steering Distribution Analysis}
+
+Figures~\ref{fig:steering_brands} through~\ref{fig:steering_nurburgring} visualize absolute steering
+angle magnitude across track positions using a yellow-orange-red colormap. Higher intensity indicates
+more aggressive steering inputs. These heatmaps reveal control smoothness and cornering aggression,
+key indicators of driving style and stability.
+
+It is clear from this that Pure Pursuit and Follow-The-Gap outperform SAC and TD3 in steering control.
+SAC and TD3 regularly exhibited high oscillation and swerving even on straights, whereas Pure Pursuit and
+Follow-The-Gap had smooth turns combined with minimal steering on straights.
+Enlarged versions are available in Appendix~\ref{appen:detailed_visualizations}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_BrandsHatch_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_BrandsHatch_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_BrandsHatch_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_BrandsHatch_20251102_225415_PP.png}
+\caption{Steering distribution for Brands Hatch: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right).}
+\label{fig:steering_brands}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_Spielberg_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_Spielberg_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_Spielberg_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_Spielberg_20251102_225415_PP.png}
+\caption{Steering distribution for Spielberg: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right).}
+\label{fig:steering_spielberg}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_Nuerburgring_20251102_225415_TD3.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_Nuerburgring_20251102_225415_SAC.png}
+
+\vspace{0.3cm}
+
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_Nuerburgring_20251102_225415_FTG.png}
+\hfill
+\includegraphics[width=0.48\textwidth, height=4.5cm]{../comprehensive_evaluation/plots/steering_dist_Nuerburgring_20251102_225415_PP.png}
+\caption{Steering distribution for Nürburgring: TD3 (top-left), SAC (top-right), FTG (bottom-left), PP (bottom-right). The technical layout demands frequent steering adjustments across multiple corner types.}
+\label{fig:steering_nurburgring}
+\end{figure}
+

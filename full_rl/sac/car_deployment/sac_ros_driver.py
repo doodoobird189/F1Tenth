@@ -38,13 +38,13 @@ class SACROSDriver(Node):
                 if isinstance(checkpoint, dict) and 'actor_state_dict' in checkpoint:
                     # Checkpoint format
                     self.actor.load_state_dict(checkpoint['actor_state_dict'])
-                    print(f"✅ Loaded SAC actor from checkpoint: {model_path}")
+                    print(f"Loaded SAC actor from checkpoint: {model_path}")
                 else:
                     # Direct state_dict format
                     self.actor.load_state_dict(checkpoint)
-                    print(f"✅ Loaded SAC actor from state dict: {model_path}")
+                    print(f"Loaded SAC actor from state dict: {model_path}")
             else:
-                print(f"❌ Model file not found: {model_path}")
+                print(f"Model file not found: {model_path}")
                 print("Available model files:")
                 model_dir = os.path.dirname(model_path)
                 if os.path.exists(model_dir):
@@ -57,19 +57,19 @@ class SACROSDriver(Node):
                     checkpoint = torch.load(fallback_path, map_location='cpu', weights_only=True)
                     if 'actor_state_dict' in checkpoint:
                         self.actor.load_state_dict(checkpoint['actor_state_dict'])
-                        print(f"✅ Loaded SAC actor from fallback: {fallback_path}")
+                        print(f"Loaded SAC actor from fallback: {fallback_path}")
                     else:
-                        print(f"❌ Invalid checkpoint format in fallback model")
+                        print(f"Invalid checkpoint format in fallback model")
                         sys.exit(1)
                 else:
-                    print(f"❌ No trained SAC model found. Please train a model first.")
+                    print(f"No trained SAC model found. Please train a model first.")
                     sys.exit(1)
         except Exception as e:
-            print(f"❌ Error loading SAC model: {e}")
+            print(f"Error loading SAC model: {e}")
             sys.exit(1)
         
         self.actor.eval()
-        print("🚗 SAC ROS Driver initialized successfully")
+        print(" SAC ROS Driver initialized successfully")
         
         # ROS2 Publishers
         self.drive_publisher = self.create_publisher(
@@ -98,7 +98,7 @@ class SACROSDriver(Node):
         self.relative_heading = 0.0  # Tracking relative heading to centerline
         self.step_count = 0
         
-        print("🎯 SAC ROS Driver ready for autonomous racing!")
+        print("SAC ROS Driver ready for autonomous racing!")
 
     def synchronized_callback(self, scan_msg, odom_msg):
         """Process synchronized LiDAR and odometry data"""
@@ -108,7 +108,7 @@ class SACROSDriver(Node):
             scan_time = scan_msg.header.stamp.sec + scan_msg.header.stamp.nanosec / 1e9
             odom_time = odom_msg.header.stamp.sec + odom_msg.header.stamp.nanosec / 1e9
             time_diff_ms = abs(scan_time - odom_time) * 1000
-            self.get_logger().info(f'🔄 Sync #{self.step_count}: scan/odom time diff = {time_diff_ms:.1f}ms')
+            self.get_logger().info(f' Sync #{self.step_count}: scan/odom time diff = {time_diff_ms:.1f}ms')
         
         # --- Process LiDAR ---
         ranges = np.array(scan_msg.ranges)
@@ -144,7 +144,7 @@ class SACROSDriver(Node):
         try:
             # Check if data is available
             if self.last_scan is None or self.last_velocity is None:
-                self.get_logger().warn('⚠️ No synchronized data available yet')
+                self.get_logger().warn('No synchronized data available yet')
                 return
             
             # Build state vector to match training format (UPDATED: 727 dimensions)
@@ -196,7 +196,7 @@ class SACROSDriver(Node):
             
             # Debug: Log raw vs clipped speeds occasionally
             if self.step_count % 50 == 1:
-                self.get_logger().info(f'🐛 Debug - Raw speed: {speed_raw:.2f}, Clipped: {speed:.2f}')
+                self.get_logger().info(f' Debug - Raw speed: {speed_raw:.2f}, Clipped: {speed:.2f}')
             
             # Store action for next iteration (store the actual commanded values)
             self.last_action = np.array([steering, speed])
@@ -225,23 +225,23 @@ class SACROSDriver(Node):
 
 def main(args=None):
     """Main function to run the SAC ROS driver"""
-    print("🚀 Starting SAC ROS Driver for F1TENTH")
+    print("Starting SAC ROS Driver for F1TENTH")
     
     rclpy.init(args=args)
     
     try:
         sac_driver = SACROSDriver()
-        print("🏁 SAC autonomous racing active - press Ctrl+C to stop")
+        print("SAC autonomous racing active - press Ctrl+C to stop")
         rclpy.spin(sac_driver)
     except KeyboardInterrupt:
-        print("\n🛑 SAC Driver stopped by user")
+        print("\n SAC Driver stopped by user")
     except Exception as e:
-        print(f"❌ SAC Driver error: {e}")
+        print(f"SAC Driver error: {e}")
     finally:
         if 'sac_driver' in locals():
             sac_driver.destroy_node()
         rclpy.shutdown()
-        print("👋 SAC ROS Driver shutdown complete")
+        print(" SAC ROS Driver shutdown complete")
 
 if __name__ == '__main__':
     main()

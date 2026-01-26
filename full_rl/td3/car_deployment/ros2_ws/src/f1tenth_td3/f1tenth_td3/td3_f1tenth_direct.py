@@ -51,7 +51,7 @@ class TD3F1TenthNode(Node):
     def __init__(self):
         super().__init__('td3_f1tenth_node')
         
-        self.get_logger().info("🚀 Starting TD3 F1TENTH Node")
+        self.get_logger().info("Starting TD3 F1TENTH Node")
         
         # Parameters
         self.declare_parameter('model_path', '/home/ethan/F1Tenth/full_rl/models/best_eval_checkpoint.pth')
@@ -93,7 +93,7 @@ class TD3F1TenthNode(Node):
         self.obs, _ = self.env.reset()
         self.last_action = None
         
-        self.get_logger().info("✅ F1TENTH environment initialized")
+        self.get_logger().info("F1TENTH environment initialized")
         
         # Initialize TD3 agent
         state_dim = 1084  # 1080 LiDAR + 4 dynamics
@@ -107,13 +107,13 @@ class TD3F1TenthNode(Node):
             checkpoint = torch.load(model_path, map_location=self.device)
             if isinstance(checkpoint, dict) and 'actor_state_dict' in checkpoint:
                 self.agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-                self.get_logger().info(f"✅ Loaded TD3 checkpoint from episode {checkpoint.get('episode', 'unknown')}")
+                self.get_logger().info(f"Loaded TD3 checkpoint from episode {checkpoint.get('episode', 'unknown')}")
             else:
                 self.agent.actor.load_state_dict(checkpoint)
-                self.get_logger().info("✅ Loaded TD3 state dict")
+                self.get_logger().info("Loaded TD3 state dict")
             self.agent.actor.eval()
         else:
-            self.get_logger().error(f"❌ Model file not found: {model_path}")
+            self.get_logger().error(f"Model file not found: {model_path}")
             raise FileNotFoundError(f"Model file not found: {model_path}")
         
         # Initialize state tracking
@@ -128,7 +128,7 @@ class TD3F1TenthNode(Node):
         # Control timer
         self.control_timer = self.create_timer(1.0/control_freq, self.control_callback)
         
-        self.get_logger().info(f"✅ TD3 F1TENTH Node ready! Publishing at {control_freq} Hz")
+        self.get_logger().info(f"TD3 F1TENTH Node ready! Publishing at {control_freq} Hz")
         
         # Stats
         self.step_count = 0
@@ -227,7 +227,7 @@ class TD3F1TenthNode(Node):
         
         # DEBUG: Print state info occasionally
         if self.step_count % 20 == 0:
-            self.get_logger().info(f"🔍 DEBUG - State shape: {state.shape}, "
+            self.get_logger().info(f"DEBUG - State shape: {state.shape}, "
                                   f"LiDAR range: [{state[:1080].min():.3f}, {state[:1080].max():.3f}], "
                                   f"Dynamics: {state[1080:]}")
         
@@ -238,7 +238,7 @@ class TD3F1TenthNode(Node):
         
         # DEBUG: Print raw action
         if self.step_count % 20 == 0:
-            self.get_logger().info(f"🔍 DEBUG - Raw TD3 action: {action}")
+            self.get_logger().info(f"DEBUG - Raw TD3 action: {action}")
         
         # Convert to physical units
         steering = np.clip(action[0] * self.max_steering, -self.max_steering, self.max_steering)
@@ -247,7 +247,7 @@ class TD3F1TenthNode(Node):
         # DEBUG: Check if we're getting the same action every time
         if hasattr(self, 'last_steering') and hasattr(self, 'last_speed'):
             if abs(steering - self.last_steering) < 1e-6 and abs(speed - self.last_speed) < 1e-6:
-                self.get_logger().warn(f"⚠️  IDENTICAL ACTION DETECTED! This indicates a problem.")
+                self.get_logger().warn(f" IDENTICAL ACTION DETECTED! This indicates a problem.")
         
         self.last_steering = steering
         self.last_speed = speed
@@ -276,7 +276,7 @@ class TD3F1TenthNode(Node):
         
         # Reset if done
         if done or truncated:
-            self.get_logger().info(f"🏁 Episode finished after {self.step_count} steps, total reward: {self.total_reward:.2f}")
+            self.get_logger().info(f"Episode finished after {self.step_count} steps, total reward: {self.total_reward:.2f}")
             self.obs, _ = self.env.reset()
             self.last_action = None
             self.step_count = 0

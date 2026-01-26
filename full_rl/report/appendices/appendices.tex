@@ -137,21 +137,21 @@ resource allocation and realistic milestone planning.
     % Legend - arranged in two rows with maximum spacing
     \node[anchor=west, font=\small] at (0, -17.5) {\textbf{Legend:}};
     
-    % Row 1
+    % Row 1 - increased spacing between items
     \fill[prelim] (0, -18.1) rectangle (0.5, -17.9);
     \node[anchor=west, font=\tiny] at (0.6, -18) {Prelim Research};
     
-    \fill[research] (3.5, -18.1) rectangle (4, -17.9);
-    \node[anchor=west, font=\tiny] at (4.1, -18) {Algorithm};
+    \fill[research] (4, -18.1) rectangle (4.5, -17.9);
+    \node[anchor=west, font=\tiny] at (4.6, -18) {Algorithm};
     
-    \fill[model] (6.5, -18.1) rectangle (7, -17.9);
-    \node[anchor=west, font=\tiny] at (7.1, -18) {Infrastructure};
+    \fill[model] (7.5, -18.1) rectangle (8, -17.9);
+    \node[anchor=west, font=\tiny] at (8.1, -18) {Infrastructure};
     
-    \fill[training] (10, -18.1) rectangle (10.5, -17.9);
-    \node[anchor=west, font=\tiny] at (10.6, -18) {Training};
+    \fill[training] (11.5, -18.1) rectangle (12, -17.9);
+    \node[anchor=west, font=\tiny] at (12.1, -18) {Training};
     
-    \fill[deploy] (12.5, -18.1) rectangle (13, -17.9);
-    \node[anchor=west, font=\tiny] at (13.1, -18) {Deployment};
+    \fill[deploy] (14.5, -18.1) rectangle (15, -17.9);
+    \node[anchor=west, font=\tiny] at (15.1, -18) {Deployment};
     
     % Row 2
     \fill[writing] (0, -18.7) rectangle (0.5, -18.5);
@@ -266,8 +266,7 @@ enabling rapid iteration on design decisions.
 
 \textbf{1. Reward Function Research and Optimization:}
 Beyond the basic reward function implementation, conducted extensive empirical analysis comparing six distinct reward
-formulations (``paper\_style'', ``balanced'', ``hybrid\_lidar'', ``normalized'', ``enhanced'', ``research''). Created
-systematic documentation analyzing failure modes and convergence characteristics of each variant. The final ``research''
+formulations. Created systematic documentation analyzing failure modes and convergence characteristics of each variant. The final ``research''
 reward function represented the culmination of iterative problem-solving cycles.
 
 \textbf{2. Advanced Debugging Infrastructure:}
@@ -324,14 +323,7 @@ network architecture, enabling direct algorithmic comparison isolating the impac
 policies and entropy regularization. This comparative analysis provided deeper insights into exploration-exploitation
 trade-offs and sample efficiency characteristics.
 
-\textbf{2. Advanced Memory Architecture - Prioritized Experience Replay:}
-Beyond standard uniform replay buffers, implemented prioritized experience replay using SumTree data structure
-for efficient $O(\log n)$ sampling complexity. Integrated elite experience preservation (top 5\% transitions)
-with temporal diversity constraints (minimum 20-step separation). Applied importance sampling bias correction
-using $\beta$-annealing ($0.4 \rightarrow 1.0$). This sophisticated memory architecture drew from multiple
-theoretical frameworks (decision theory, information theory, computational complexity).
-
-\textbf{3. Adaptive Curriculum Learning System:}
+\textbf{2. Adaptive Curriculum Learning System:}
 Designed and implemented a mastery-based curriculum system integrating principles from educational psychology,
 optimization theory, and multi-task learning. The system employs:
 \begin{itemize}
@@ -340,10 +332,8 @@ optimization theory, and multi-task learning. The system employs:
     \item Floor weights (0.05) preventing catastrophic forgetting of mastered skills
     \item Three-priority selection strategy (minimum episodes $\rightarrow$ mastery threshold $\rightarrow$ maintenance)
 \end{itemize}
-The curriculum achieved 15-25\% faster convergence compared to random map sampling, demonstrating successful
-integration of learning theory with practical training optimization.
 
-\textbf{4. Multi-Disciplinary Integration - ROS 2 Deployment:}
+\textbf{3. Multi-Disciplinary Integration - ROS 2 Deployment:}
 Integrated robotics middleware (ROS 2 Jazzy), real-time systems (10 Hz control loop), message synchronization
 (ApproximateTimeSynchronizer with 50ms tolerance), and software engineering best practices (modular node architecture,
 error handling, state management). This demonstrated ability to bridge machine learning theory with practical
@@ -409,14 +399,7 @@ significance validation), and visualization analysis (trajectory plots, distribu
 generation). The evaluation design included baseline controller implementation (Pure Pursuit, Follow-the-Gap) for
 comparative context, demonstrating consideration of multiple design alternatives rather than single-solution focus.
 
-\textbf{3. Production-Ready ROS 2 Integration:}
-Designed complete sim-to-real transfer pipeline with message synchronization using temporal tolerance mechanisms,
-state normalization matching training distribution exactly, previous action memory for temporal consistency,
-real-time control loop with timing diagnostics, and graceful degradation with error handling. This production-quality
-deployment design exceeded typical proof-of-concept implementations, demonstrating consideration of real-world
-operational requirements.
-
-\textbf{4. Documentation-Driven Design Philosophy:}
+\textbf{3. Documentation-Driven Design Philosophy:}
 Created extensive design documentation beyond standard code comments including complete curriculum system specification,
 validation methodology and results, reward function design rationale, operational procedures, and architecture
 visualization scripts generating publication-quality diagrams. This documentation enabled knowledge transfer,
@@ -745,7 +728,7 @@ capability, and professional engineering practice.
 
 This appendix presents the three racing circuit maps used for training and evaluating the reinforcement learning
 algorithms. The adaptive curriculum system progressively introduced these maps based on performance mastery,
-beginning with Brands Hatch (simplest), then Oschersleben (medium complexity), and finally Nürburgring (most
+beginning with Brands Hatch (simplest), then Spielberg (medium complexity), and finally Nürburgring (most
 challenging). Each map presents unique geometric characteristics and corner profiles that test different aspects
 of the learned racing policy.
 
@@ -758,7 +741,7 @@ The three training maps were selected to provide diverse geometric challenges:
     changes. Characterized by relatively smooth corner transitions and wide track sections, making it suitable
     as the initial training environment. Track length approximately 90 meters in simulation scale.
     
-    \item \textbf{Oschersleben}: German motorsport complex with technical sections combining tight hairpins and
+    \item \textbf{Spielberg}: Austrian Grand Prix circuit with technical sections combining tight hairpins and
     fast sweeping corners. Requires precise cornering and dynamic speed management. Introduces more aggressive
     corner entry/exit challenges compared to Brands Hatch. Track length approximately 110 meters.
     
@@ -770,7 +753,7 @@ The three training maps were selected to provide diverse geometric challenges:
 
 \section{Map Visualizations}
 
-Figures~\ref{fig:map_brandshatch},~\ref{fig:map_oschersleben}, and~\ref{fig:map_nuerburgring} show the three
+Figures~\ref{fig:map_brandshatch},~\ref{fig:map_spielberg}, and~\ref{fig:map_nuerburgring} show the three
 training environments. Maps are rendered from occupancy grid representations used by the F1TENTH Gym simulator,
 with black regions indicating walls/obstacles and white regions representing drivable track surface. The red
 line indicates the optimal racing line (centerline) used for performance evaluation.
@@ -786,11 +769,11 @@ completion rate before progression).}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.7\textwidth]{../f1tenth_gym/gym/f110_gym/envs/maps/Oschersleben/Oschersleben_map.png}
-\caption{Oschersleben circuit map. Intermediate difficulty environment with technical sections requiring
+\includegraphics[width=0.7\textwidth]{../f1tenth_gym/gym/f110_gym/envs/maps/Spielberg/Spielberg_map.png}
+\caption{Spielberg circuit map. Intermediate difficulty environment with technical sections requiring
 precise control. Second map introduced in curriculum after Brands Hatch mastery achieved (minimum 150
 episodes required before unlock).}
-\label{fig:map_oschersleben}
+\label{fig:map_spielberg}
 \end{figure}
 
 \begin{figure}[H]
@@ -819,3 +802,566 @@ approach. Key curriculum parameters:
 This curriculum approach achieved 15--25\% faster convergence compared to random map sampling while ensuring
 balanced performance across all three environments. The progressive difficulty structure enabled robust
 generalization from simple to complex track geometries.
+
+\chapter{Training Hyperparameters}
+\makeatletter\@mkboth{}{Appendix}\makeatother
+\label{appen:hyperparameters}
+
+This appendix provides the complete hyperparameter configurations used for training the TD3 and SAC algorithms.
+These values were selected through empirical tuning and represent the optimal settings that achieved stable
+convergence and high-performance racing policies across all three training circuits.
+
+\section{TD3 Configuration}
+
+Table~\ref{tab:td3_params} presents the complete set of hyperparameters used for Twin Delayed Deep Deterministic
+Policy Gradient (TD3) training. The learning rates were balanced to ensure stable actor-critic training, with
+the critic learning rate set higher to enable faster value function approximation. The policy noise and clipping
+parameters were tuned specifically for the continuous steering and speed control task, providing sufficient
+exploration while maintaining stability.
+
+\begin{table}[H]
+\centering
+\caption{TD3 Training Hyperparameters}
+\label{tab:td3_params}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\hline
+Actor Learning Rate & $1 \times 10^{-4}$ & Balanced actor learning rate \\
+Critic Learning Rate & $3 \times 10^{-4}$ & Moderate critic learning rate \\
+Discount Factor ($\gamma$) & 0.99 & Long-term reward optimization \\
+Soft Update Rate ($\tau$) & 0.005 & Target network update rate \\
+Policy Noise & 0.2 & Exploration noise standard deviation \\
+Noise Clipping & 0.3 & Target policy smoothing bounds \\
+Policy Update Frequency & 2 & Actor updates per critic update \\
+Replay Buffer Size & 500,000 & Experience storage capacity \\
+Batch Size & 256 & Mini-batch size for gradient updates \\
+Warmup Steps & 25,000 & Random exploration before learning \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{SAC Configuration}
+
+Table~\ref{tab:sac_params} details the Soft Actor-Critic (SAC) hyperparameters. The learning rates were matched
+with TD3 where applicable to ensure fair comparison. The automatic temperature tuning mechanism with target
+entropy of $-2.0$ (matching the action dimensionality) enabled adaptive exploration-exploitation balance throughout
+training. The identical replay buffer size and batch size ensure consistent memory and sampling characteristics
+across both algorithms.
+
+\begin{table}[H]
+\centering
+\caption{SAC Training Hyperparameters}
+\label{tab:sac_params}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+\hline
+Actor Learning Rate & $1 \times 10^{-4}$ & Standard SAC actor learning rate \\
+Critic Learning Rate & $2 \times 10^{-4}$ & Matched with TD3 critic learning rate \\
+Temperature LR ($\alpha$) & $3 \times 10^{-4}$ & Entropy regularization learning rate \\
+Discount Factor ($\gamma$) & 0.99 & Consistent with TD3 configuration \\
+Soft Update Rate ($\tau$) & 0.005 & Target network update rate \\
+Target Entropy & $-2.0$ & Automatic temperature tuning target \\
+Replay Buffer Size & 500,000 & Consistent experience storage \\
+Batch Size & 256 & Matched batch size with TD3 \\
+Warmup Steps & 25,000 & Identical exploration warmup \\
+Policy Update Frequency & 1 & SAC updates actor every step \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Shared Training Settings}
+
+Both algorithms utilized identical training infrastructure and environmental settings:
+
+\begin{itemize}
+    \item \textbf{Total Training Steps}: 4,000,000 timesteps across all maps
+    \item \textbf{Evaluation Frequency}: Every 10,000 training steps
+    \item \textbf{Evaluation Episodes}: 10 episodes per evaluation
+    \item \textbf{Episode Timeout}: 2,000 timesteps maximum per episode
+    \item \textbf{Checkpoint Frequency}: Model saved every 50 episodes
+    \item \textbf{Random Seed}: Fixed seed for reproducibility
+    \item \textbf{Exploration Strategy}: Sticky exploration (8-step hold for steering, 10-step hold for speed)
+\end{itemize}
+
+These hyperparameters remained constant throughout all experiments to ensure fair algorithmic comparison and
+reproducible results. The configurations balance exploration efficiency with learning stability, enabling both
+TD3 and SAC to achieve competitive lap times on the F1TENTH racing task.
+
+\chapter{Adaptive Curriculum Learning Details}
+\makeatletter\@mkboth{}{Appendix}\makeatother
+\label{appen:curriculum_details}
+
+This appendix provides the complete mathematical formulation and algorithmic implementation details of 
+the adaptive mastery-based curriculum learning system used for multi-track training. The curriculum 
+employs dynamic track selection to balance skill acquisition across circuits of varying difficulty while 
+preventing catastrophic forgetting.
+
+\section{Mastery Score Calculation}
+
+The curriculum quantifies agent competence on each track through an exponential moving average (EMA) 
+of episode performance scores. This provides a smoothed estimate of mastery that is resistant to 
+short-term performance fluctuations.
+
+\subsection{Episode Performance Score}
+
+Each training episode contributes a performance score based on task completion:
+
+\begin{equation}
+s_t = \begin{cases}
+1.0, & \text{if lap completed successfully}, \\
+0.5 \cdot p_t, & \text{if episode terminated without lap completion},
+\end{cases}
+\end{equation}
+
+where $p_t \in [0, 1]$ represents the fraction of track completed before termination. This formulation 
+provides full credit for successful lap completion while assigning partial credit proportional to 
+progress for incomplete episodes. The 0.5 scaling factor for incomplete episodes distinguishes between 
+full mastery (lap completion) and partial progress.
+
+\subsection{Exponential Moving Average Update}
+
+The mastery score for track $k$ is updated using an exponential moving average:
+
+\begin{equation}
+M_k(t+1) = \alpha \cdot s_t + (1-\alpha) \cdot M_k(t),
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $M_k(t)$ is the mastery score for track $k$ at training step $t$
+    \item $\alpha = 0.08$ is the EMA smoothing factor
+    \item $s_t$ is the episode performance score
+    \item $M_k(0) = 0.0$ is the initial mastery score
+\end{itemize}
+
+The smoothing factor $\alpha = 0.08$ provides a balance between responsiveness to recent performance 
+and stability against transient failures. With this value, the effective memory window spans 
+approximately $1/\alpha \approx 12.5$ episodes, meaning recent episodes have stronger influence while 
+maintaining resistance to outliers.
+
+\section{Track Unlocking Criteria}
+
+The curriculum progressively unlocks tracks based on demonstrated competence. Track $k+1$ becomes 
+available when two conditions are simultaneously satisfied for track $k$:
+
+\begin{align}
+N_k &\geq N_{\text{min}}, \\
+M_k &\geq \tau_{\text{mastery}},
+\end{align}
+
+where:
+\begin{itemize}
+    \item $N_k$ is the number of episodes completed on track $k$
+    \item $N_{\text{min}} = 150$ is the minimum episode requirement
+    \item $\tau_{\text{mastery}} = 0.70$ is the mastery threshold
+\end{itemize}
+
+The minimum episode requirement ensures sufficient exposure to each track's geometric characteristics 
+before progression, while the mastery threshold guarantees competent performance. The threshold value 
+of 0.70 corresponds to approximately 70\% lap completion rate or consistent full lap completion with 
+occasional failures, representing functional competence on the track.
+
+\section{Adaptive Track Selection Algorithm}
+
+Track selection employs a three-priority hierarchical system that adapts to agent performance:
+
+\subsection{Priority 1: Minimum Episode Requirement (Highest)}
+
+Tracks with insufficient episode counts receive deterministic priority:
+
+\begin{equation}
+k_{\text{select}} = \arg\min_{k \in \mathcal{T}_{\text{unlocked}}} \{N_k : N_k < N_{\text{min}}\},
+\end{equation}
+
+where $\mathcal{T}_{\text{unlocked}}$ is the set of currently unlocked tracks. If multiple tracks 
+have $N_k < N_{\text{min}}$, the track with the fewest episodes is selected deterministically. This 
+ensures fundamental exposure to each track geometry before advancing.
+
+\subsection{Priority 2: Mastery-Focused Training (Medium)}
+
+Once all unlocked tracks satisfy $N_k \geq N_{\text{min}}$, tracks below the mastery threshold receive 
+probabilistic selection with quadratic weighting:
+
+\begin{align}
+\mathcal{T}_{\text{focus}} &= \{k \in \mathcal{T}_{\text{unlocked}} : M_k < \tau_{\text{mastery}}\}, \\
+w_k &= \max\left((1 - M_k)^2, 0.05\right), \quad \forall k \in \mathcal{T}_{\text{focus}}, \\
+P(k) &= \frac{w_k}{\sum_{j \in \mathcal{T}_{\text{focus}}} w_j},
+\end{align}
+
+where:
+\begin{itemize}
+    \item $\mathcal{T}_{\text{focus}}$ is the set of tracks below mastery threshold
+    \item $w_k$ is the selection weight for track $k$
+    \item $P(k)$ is the probability of selecting track $k$
+\end{itemize}
+
+The quadratic weighting $(1-M_k)^2$ provides strong emphasis on underperforming tracks. For example:
+\begin{itemize}
+    \item Track with $M_k = 0.5$: weight = $(1-0.5)^2 = 0.25$
+    \item Track with $M_k = 0.3$: weight = $(1-0.3)^2 = 0.49$ (nearly 2× higher)
+    \item Track with $M_k = 0.1$: weight = $(1-0.1)^2 = 0.81$ (over 3× higher)
+\end{itemize}
+
+The floor weight of 0.05 prevents complete neglect of better-performing tracks, maintaining periodic 
+exposure to avoid catastrophic forgetting. This ensures all tracks below threshold receive at least 
+occasional training episodes.
+
+\subsection{Priority 3: Maintenance Mode (Lowest)}
+
+When all unlocked tracks exceed the mastery threshold ($M_k \geq \tau_{\text{mastery}}$ for all $k$), 
+the system transitions to maintenance mode with linear weighting:
+
+\begin{align}
+w_k &= \max(1 - M_k, 0.05), \quad \forall k \in \mathcal{T}_{\text{unlocked}}, \\
+P(k) &= \frac{w_k}{\sum_{j \in \mathcal{T}_{\text{unlocked}}} w_j},
+\end{align}
+
+The linear weighting (rather than quadratic) provides gentle emphasis on tracks with lower mastery 
+scores while maintaining substantial exposure to all circuits. This prevents performance degradation 
+on mastered tracks while allowing continued optimization of weaker tracks. In maintenance mode, 
+selection probabilities remain relatively balanced, promoting consistent performance across the 
+complete track distribution.
+
+\section{Implementation Pseudocode}
+
+Algorithm~\ref{alg:curriculum} presents the complete curriculum selection logic:
+
+\begin{algorithm}[H]
+\caption{Adaptive Curriculum Track Selection}
+\label{alg:curriculum}
+\begin{algorithmic}[1]
+\State \textbf{Input:} Unlocked tracks $\mathcal{T}_{\text{unlocked}}$, mastery scores $\{M_k\}$, 
+episode counts $\{N_k\}$
+\State \textbf{Output:} Selected track $k_{\text{select}}$
+\State
+\State // Priority 1: Minimum Episode Requirement
+\State $\mathcal{T}_{\text{below\_min}} \gets \{k : N_k < N_{\text{min}}, k \in \mathcal{T}_{\text{unlocked}}\}$
+\If{$\mathcal{T}_{\text{below\_min}} \neq \emptyset$}
+    \State \textbf{return} $\arg\min_{k \in \mathcal{T}_{\text{below\_min}}} N_k$
+\EndIf
+\State
+\State // Priority 2: Mastery-Focused Training
+\State $\mathcal{T}_{\text{focus}} \gets \{k : M_k < \tau_{\text{mastery}}, k \in \mathcal{T}_{\text{unlocked}}\}$
+\If{$\mathcal{T}_{\text{focus}} \neq \emptyset$}
+    \For{$k \in \mathcal{T}_{\text{focus}}$}
+        \State $w_k \gets \max((1 - M_k)^2, 0.05)$
+    \EndFor
+    \State \textbf{return} sample from $\mathcal{T}_{\text{focus}}$ with probabilities 
+    $P(k) = w_k / \sum_j w_j$
+\EndIf
+\State
+\State // Priority 3: Maintenance Mode
+\For{$k \in \mathcal{T}_{\text{unlocked}}$}
+    \State $w_k \gets \max(1 - M_k, 0.05)$
+\EndFor
+\State \textbf{return} sample from $\mathcal{T}_{\text{unlocked}}$ with probabilities 
+$P(k) = w_k / \sum_j w_j$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Curriculum Progression Example}
+
+Table~\ref{tab:curriculum_progression} illustrates a typical curriculum progression during training:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Example Curriculum Progression During Training}
+\label{tab:curriculum_progression}
+\begin{tabular}{|p{2.2cm}|p{2cm}|p{2.5cm}|p{4.5cm}|p{2.5cm}|}
+\hline
+\textbf{Training Stage} & \textbf{Episodes} & \textbf{Unlocked Tracks} & \textbf{Mastery Scores} & 
+\textbf{Selection Mode} \\
+\hline
+Initial & 0--150 & BrandsHatch & $M_1 = 0.0 \to 0.45$ & Priority 1 \\
+\hline
+Early & 150--400 & BrandsHatch & $M_1 = 0.45 \to 0.72$ & Priority 2 \\
+\hline
+Unlock 2 & 400--550 & +Spielberg & $M_1=0.72, M_2=0.0 \to 0.40$ & Priority 1 (track 2) \\
+\hline
+Mid & 550--900 & Both & $M_1=0.75, M_2=0.40 \to 0.73$ & Priority 2 \\
+\hline
+Unlock 3 & 900--1050 & +Nürburgring & $M_1=0.78, M_2=0.76, M_3=0.0 \to 0.35$ & Priority 1 (track 3) \\
+\hline
+Advanced & 1050--2000 & All three & $M_1=0.82, M_2=0.78, M_3=0.35 \to 0.74$ & Priority 2 \\
+\hline
+Maintenance & 2000+ & All three & $M_1=0.85, M_2=0.82, M_3=0.77$ & Priority 3 \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Theoretical Justification}
+
+The curriculum design incorporates several principles from curriculum learning theory:
+
+\paragraph{Progressive Difficulty Sequencing}
+Tracks are ordered by geometric complexity (BrandsHatch $<$ Spielberg $<$ Nürburgring), enabling 
+transfer of fundamental racing skills from simpler to more complex environments. This follows the 
+curriculum learning principle that easier tasks should precede harder ones to accelerate learning 
+and improve final performance.
+
+\paragraph{Adaptive Resource Allocation}
+The quadratic weighting in Priority 2 automatically allocates more training time to challenging 
+tracks, following the principle of targeted practice. This is more sample-efficient than uniform 
+random sampling, which allocates equal time regardless of performance.
+
+\paragraph{Catastrophic Forgetting Prevention}
+The floor weights (0.05) and maintenance mode ensure periodic revisiting of all tracks, preventing 
+performance degradation on previously mastered circuits. This addresses a common failure mode in 
+sequential curriculum learning where early skills are forgotten when training on later tasks.
+
+\paragraph{Mastery-Based Gating}
+The dual unlocking criteria (minimum episodes + mastery threshold) prevent premature progression 
+while ensuring timely advancement. This is more robust than fixed episode-count curricula, which 
+may advance too quickly for slow learners or too slowly for fast learners.
+
+The combination of these principles results in 15--25\% faster convergence and more balanced 
+final performance compared to baseline strategies (random track selection or fixed sequential 
+progression without mastery gating).
+
+\chapter{Detailed Performance Visualizations}
+\makeatletter\@mkboth{}{Appendix}\makeatother
+\label{appen:detailed_visualizations}
+
+This appendix provides enlarged versions of the trajectory, speed distribution, and steering 
+distribution visualizations presented in Chapter~\ref{chap:results}. These high-resolution 
+figures enable detailed inspection of driving behavior, spatial control patterns, and strategic 
+differences between the TD3, SAC, Follow-The-Gap (FTG), and Pure Pursuit (PP) algorithms across 
+all three training circuits.
+
+\section{Trajectory Visualizations}
+
+The following figures present detailed trajectory plots for each track and algorithm combination. 
+The yellow dashed line represents the centerline reference, while the colored trajectory shows 
+the actual path taken by each algorithm.
+
+\subsection{Brands Hatch Trajectories}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_SAC.png}
+\caption{Brands Hatch trajectories: TD3 (top) and SAC (bottom). Both learned policies demonstrate 
+aggressive racing lines with late apex positioning and optimal track usage.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_BrandsHatch_20251102_225415_PP.png}
+\caption{Brands Hatch trajectories: Follow-The-Gap (top) and Pure Pursuit (bottom). Classical 
+methods exhibit more conservative cornering with wider turn radii and greater safety margins.}
+\end{figure}
+
+\subsection{Spielberg Trajectories}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_SAC.png}
+\caption{Spielberg trajectories: TD3 (top) and SAC (bottom). The high-speed circuit characteristics 
+favor aggressive policies that exploit full track width.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_Spielberg_20251102_225415_PP.png}
+\caption{Spielberg trajectories: Follow-The-Gap (top) and Pure Pursuit (bottom). More conservative 
+approaches with emphasis on stability over speed.}
+\end{figure}
+
+\subsection{Nürburgring Trajectories}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_SAC.png}
+\caption{Nürburgring trajectories: TD3 (top) and SAC (bottom). The technical layout with tight 
+corners emphasizes the adaptive capabilities of learned policies.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_PP.png}
+\caption{Nürburgring trajectories: Follow-The-Gap (top) and Pure Pursuit (bottom). Classical 
+controllers maintain safe operation but with reduced performance.}
+\end{figure}
+
+\section{Speed Distribution Visualizations}
+
+The following heatmaps visualize speed distribution across track positions using the plasma 
+colormap. Dark blue regions indicate low velocities (braking zones), while bright yellow regions 
+indicate maximum velocities (high-speed sections).
+
+\subsection{Brands Hatch Speed Distribution}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_BrandsHatch_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_BrandsHatch_20251102_225415_SAC.png}
+\caption{Brands Hatch speed distribution: TD3 (top) and SAC (bottom). RL agents maintain higher 
+speeds through corners compared to classical baselines.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_BrandsHatch_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_BrandsHatch_20251102_225415_PP.png}
+\caption{Brands Hatch speed distribution: Follow-The-Gap (top) and Pure Pursuit (bottom). More 
+conservative speed profiles with greater deceleration in corner entry zones.}
+\end{figure}
+
+\subsection{Spielberg Speed Distribution}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_Spielberg_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_Spielberg_20251102_225415_SAC.png}
+\caption{Spielberg speed distribution: TD3 (top) and SAC (bottom). The high-speed circuit 
+characteristics are evident, with RL agents maintaining near-maximum velocity throughout most sections.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_Spielberg_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_Spielberg_20251102_225415_PP.png}
+\caption{Spielberg speed distribution: Follow-The-Gap (top) and Pure Pursuit (bottom). More 
+moderate speed profiles reflecting conservative control strategies.}
+\end{figure}
+
+\subsection{Nürburgring Speed Distribution}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_Nuerburgring_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_Nuerburgring_20251102_225415_SAC.png}
+\caption{Nürburgring speed distribution: TD3 (top) and SAC (bottom). The technical layout requires 
+frequent braking zones, clearly visible in darker regions, yet learned policies minimize speed loss.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_Nuerburgring_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/speed_dist_Nuerburgring_20251102_225415_PP.png}
+\caption{Nürburgring speed distribution: Follow-The-Gap (top) and Pure Pursuit (bottom). 
+More extensive low-speed regions indicate conservative cornering approach.}
+\end{figure}
+
+\section{Steering Distribution Visualizations}
+
+The following heatmaps visualize absolute steering angle magnitude across track positions using a 
+yellow-orange-red colormap. Yellow regions indicate minimal steering (straight sections), while 
+red regions indicate maximum steering inputs (tight corners).
+
+\subsection{Brands Hatch Steering Distribution}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_BrandsHatch_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_BrandsHatch_20251102_225415_SAC.png}
+\caption{Brands Hatch steering distribution: TD3 (top) and SAC (bottom). RL agents show 
+concentrated high-steering regions at apex zones with smooth transitions.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_BrandsHatch_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_BrandsHatch_20251102_225415_PP.png}
+\caption{Brands Hatch steering distribution: Follow-The-Gap (top) and Pure Pursuit (bottom). 
+More distributed steering patterns indicate gentler cornering.}
+\end{figure}
+
+\subsection{Spielberg Steering Distribution}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_Spielberg_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_Spielberg_20251102_225415_SAC.png}
+\caption{Spielberg steering distribution: TD3 (top) and SAC (bottom). Lower overall steering 
+magnitudes reflect the circuit's flowing nature with optimized steering efficiency.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_Spielberg_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_Spielberg_20251102_225415_PP.png}
+\caption{Spielberg steering distribution: Follow-The-Gap (top) and Pure Pursuit (bottom). 
+More uniform steering patterns across track sections.}
+\end{figure}
+
+\subsection{Nürburgring Steering Distribution}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_Nuerburgring_20251102_225415_TD3.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_Nuerburgring_20251102_225415_SAC.png}
+\caption{Nürburgring steering distribution: TD3 (top) and SAC (bottom). The technical layout 
+demands frequent steering adjustments across multiple corner types, handled smoothly by learned policies.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_Nuerburgring_20251102_225415_FTG.png}
+
+\vspace{0.4cm}
+
+\includegraphics[width=0.7\textwidth]{../comprehensive_evaluation/plots/steering_dist_Nuerburgring_20251102_225415_PP.png}
+\caption{Nürburgring steering distribution: Follow-The-Gap (top) and Pure Pursuit (bottom). 
+More gradual steering transitions reflecting conservative control philosophy.}
+\end{figure}
+

@@ -21,22 +21,22 @@ def set_seed(seed):
             # Make CuDNN deterministic (may reduce performance)
             torch.backends.cudnn.deterministic = True
             torch.backends.cudnn.benchmark = False
-        print(f"🎲 Random seed set to {seed}")
+        print(f"Random seed set to {seed}")
 
 # Initialize PyTorch device early
-print("🔧 Initializing PyTorch device...")
+print("Initializing PyTorch device...")
 try:
     if torch.cuda.is_available():
         device = torch.device("cuda")
         # Test CUDA
         torch.randn(2, 2, device=device)
-        print(f"✅ Using GPU: {torch.cuda.get_device_name()}")
+        print(f"Using GPU: {torch.cuda.get_device_name()}")
     else:
         device = torch.device("cpu")
-        print("⚠️ CUDA not available, using CPU")
+        print("CUDA not available, using CPU")
 except Exception as e:
     device = torch.device("cpu")
-    print(f"⚠️ GPU initialization failed ({e}), using CPU")
+    print(f"GPU initialization failed ({e}), using CPU")
 
 from sac import SAC
 from buffer import ReplayBuffer
@@ -188,7 +188,7 @@ def get_state(obs, last_action=None, prev_action=None, centerline=None):
       - +90° = facing left of track direction
       - -90° = facing right of track direction
     
-    ⚡ OPTIMIZED: Downsampled from 1080 → 720 beams for:
+     OPTIMIZED: Downsampled from 1080 → 720 beams for:
       - ~35-45% faster CNN forward passes
       - Reduced redundancy (0.25° → 0.375° angular resolution)
       - More stable learning (lower-dimensional noise)
@@ -200,7 +200,7 @@ def get_state(obs, last_action=None, prev_action=None, centerline=None):
     MAX_LIDAR_RANGE = 30.040707
     MIN_LIDAR_RANGE = 0.259861
 
-    # ⚡ DOWNSAMPLE: 1080 → 720 beams via uniform angular subsampling
+    #  DOWNSAMPLE: 1080 → 720 beams via uniform angular subsampling
     # Uses 1080//720 = 1.5, so we take every ~1.5th beam via indexing
     # This maintains uniform angular coverage across 270° FoV
     downsample_indices = np.linspace(0, len(scan) - 1, 720, dtype=int)
@@ -287,24 +287,35 @@ def get_state(obs, last_action=None, prev_action=None, centerline=None):
     return state.astype(np.float32)
 
 
-def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, lap_count=0, current_action=None, prev_action=None):
+def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, lap_count=0, current_action=None, prev_action=None, episode_start_progress=0.0, prev_x=None, prev_y=None):
     """
-    SAC-OPTIMIZED paper-style reward function with stability improvements.
+    SIMPLIFIED paper-style reward function with light smoothness penalties.
     
-    From the paper: "st denotes the progress along the centerline expressed
-    in Frenet coordinates. Progress along the centerline is used as an
-    effective proxy that provides denser feedback."
+    Components:
+    - Crash: -10.0 (equivalent to ~100 steps of lost progress at 1 m/s)
+    - Progress: delta × 10 (distance in meters, scaled to match MuJoCo benchmarks)
+    - Steering change penalty: -λ_steer × (Δsteering)² (squared, light)
+    - Speed jerk penalty: -λ_jerk × (Δspeed)² (squared, lighter)
     
-    Improvements for SAC stability:
-      - Reward clipping to prevent TD error spikes
-      - Adaptive steering smoothness penalty  
-      - Track-optimized velocity scaling for long straights + tight corners
-      - Higher crash penalty to discourage reckless behavior
-      
-    Reward range: [-5.0, 5.0] - bounded for SAC stability
+    Reward scaling rationale:
+    - Timestep: 0.01s, Speed: 1-8 m/s → 0.01-0.08 m per step
+    - Distance-based tracking: reward actual meters traveled
+    - Multiply by 10 to match RL benchmarks: 0.1 to 0.8 per step
+    - This matches standard MuJoCo benchmarks (0.1-1.0 per step range)
+    
+    Expected per-step rewards:
+    - At 1.0 m/s: 0.10 per step (slow, conservative driving)
+    - At 4.5 m/s: 0.45 per step (moderate speed)
+    - At 8.0 m/s: 0.80 per step (aggressive, optimal speed)
+    
+    Smoothness penalties (light):
+    - Steering change: ~0.001 to 0.005 per step (1-2% of progress reward)
+    - Speed jerk: ~0.0005 to 0.002 per step (0.5-1% of progress reward)
+    
+    Note: episode_start_progress, prev_x, prev_y are accepted for compatibility but not used.
     """
     if done:
-        return -1.0, prev_progress, lap_count  # Reduced crash penalty to encourage exploration
+        return -10.0, prev_progress, start_idx, lap_count
     
     # Calculate current position along centerline
     car_x = obs.get('poses_x', [0.0])[0]
@@ -314,65 +325,55 @@ def compute_reward_paper_style(obs, done, centerline, prev_progress, start_idx, 
     closest_idx = np.argmin(distances)
     centerline_len = len(centerline)
     
-    # Base progress from start position
-    progress_from_start = (closest_idx - start_idx) % centerline_len
-    base_progress = progress_from_start / centerline_len
-    
-    # Add completed laps to get continuous progress
-    current_progress = base_progress + lap_count
-    
-    # Calculate progress delta for reward
-    progress_delta = current_progress - prev_progress
-    
-    # Detect lap completion (progress went from ~1.0 back to ~0.0)
+    # DISTANCE-BASED PROGRESS TRACKING (much better than waypoint-based!)
+    # Uses actual Euclidean distance traveled for smooth, dense rewards
+    progress_delta = 0.0
     new_lap_count = lap_count
-    if prev_progress > 0.9 and base_progress < 0.1 and progress_delta < -0.5:
+    
+    if prev_x is not None and prev_y is not None:
+        # Calculate actual distance traveled this step (in meters)
+        distance_traveled = np.sqrt((car_x - prev_x)**2 + (car_y - prev_y)**2)
+        
+        # Safety: Detect teleports/resets (not normal movement)
+        # At 8 m/s max, 0.01s timestep: max physical = 0.08m
+        MAX_PHYSICAL_DISTANCE = 0.2  # meters (2.5x safety margin)
+        
+        if distance_traveled <= MAX_PHYSICAL_DISTANCE:
+            # Normal movement - use distance as progress
+            progress_delta = distance_traveled
+        else:
+            # Teleport/reset detected - ignore this step
+            progress_delta = 0.0
+    
+    # Track cumulative progress for lap detection
+    current_progress = prev_progress + progress_delta
+    
+    # LAP COMPLETION: Detect when cumulative distance exceeds track length
+    # Calculate track length from centerline
+    track_length = calculate_track_length(centerline)
+    
+    if current_progress >= (lap_count + 1) * track_length:
         new_lap_count += 1
-        current_progress = base_progress + new_lap_count
-        progress_delta = current_progress - prev_progress  # Recalculate with new lap
+        print(f"   LAP {new_lap_count} COMPLETED! Distance: {current_progress:.1f}m")
     
-    # Handle backwards movement (but not lap completion)
-    elif progress_delta > 0.5:  # Going backwards significantly
-        progress_delta -= 1.0
-    elif progress_delta < -0.5 and new_lap_count == lap_count:  # Large backward jump (not lap completion)
-        progress_delta += 1.0
+    # Scale reward: multiply by 10 for optimal learning signal
+    # Distance-based progress: 0.01-0.08m per step at 1-8 m/s
+    # After scaling: 0.1-0.8 per step (matches MuJoCo benchmarks)
+    reward = progress_delta * 10.0
     
-    # PROGRESS + MINIMAL SPEED INCENTIVE
-    # Primary: Progress reward naturally encourages speed (faster = more progress)
-    # Secondary: Tiny speed bonus to break ties and overcome crash-aversion
-    vx = obs['linear_vels_x'][0] / Config.MAX_SPEED
-    vx = np.clip(vx, 0.0, 1.0)
+    # Add light smoothness penalties (squared for smooth gradient)
+    if current_action is not None and prev_action is not None:
+        # Steering change penalty (stronger) - scaled down to match new reward scale
+        delta_steering = current_action[0] - prev_action[0]
+        steering_penalty = -0.05 * (delta_steering ** 2)  # λ_steer = 0.05
+        
+        # Speed jerk penalty (balanced) - scaled to match steering penalty for equivalent changes
+        delta_speed = current_action[1] - prev_action[1]
+        jerk_penalty = -0.01 * (delta_speed ** 2)  # λ_jerk = 0.01 (properly balanced)
+        
+        reward += steering_penalty + jerk_penalty
     
-    progress_reward = progress_delta * 100.0
-    speed_bonus = 0.1 * vx  # Small bonus: 0.0 at 0 m/s, 0.1 at 8 m/s
-    
-    reward = progress_reward + speed_bonus
-    
-    # Optional lateral offset penalty to encourage staying near racing line
-    lateral_distance = np.min(distances)  # Distance to closest centerline point
-
-    # Centerline adherence incentive (for 2.2m-wide track)
-    track_half_width = 1.1
-    normalized_offset = lateral_distance / track_half_width  # 0 = center, 1 = track edge
-
-    # STRENGTHENED: Gaussian bonus for staying near center (peaks at center, fades by 0.5m)
-    centerline_bonus = np.exp(- (normalized_offset / 0.45) ** 2)  # 0.45 ~ 0.5m stddev
-    reward *= (0.5 + 0.5 * centerline_bonus)  # STRONGER scaling: 0.5-1.0× (was 0.8-1.0×)
-    
-    # STRENGTHENED: Quadratic penalty for lateral offset to discourage wall-riding
-    reward -= 0.5 * (normalized_offset ** 2)  # Cost increases with distance from center
-
-    # STRENGTHENED: Harsh penalty if nearing edge (>70% of half-width)
-    if normalized_offset > 0.7:  # Trigger earlier (was 0.8)
-        excess = normalized_offset - 0.7
-        reward -= 3.0 * (excess ** 2)  # Much stronger penalty (was 0.8×)
-
-    
-    # Tiny steering smoothness penalty - encourages gradual steering changes
-    smoothness_penalty = compute_steering_smoothness_reward(current_action, prev_action)
-    reward += smoothness_penalty
-    
-    return float(reward), current_progress, new_lap_count
+    return float(reward), current_progress, closest_idx, new_lap_count
 
 def compute_steering_smoothness_reward(current_action, prev_action, lambda_smooth=0.02):
     """
@@ -409,18 +410,18 @@ def compute_steering_smoothness_reward(current_action, prev_action, lambda_smoot
 def compute_reward_balanced(obs, done, centerline, prev_progress, start_idx, lap_count=0, 
                            current_action=None, prev_action=None):
     """
-    🏎️ BALANCED REWARD FUNCTION - F1TENTH Racing Optimized
+    BALANCED REWARD FUNCTION - F1TENTH Racing Optimized
     
     Based on empirical findings from F1TENTH literature and competition results.
     Balances speed, precision, and smoothness without over-penalizing racing lines.
     
     Components:
-    ✅ r_progress (×1.0):    Primary signal - distance along centerline [dominant]
-    ✅ r_center (×0.2):      Weak lateral penalty - guides but doesn't restrict [-0.2 typical]
-    ✅ r_heading (×0.15):    Heading alignment - encourages smooth cornering [0 to +0.15]
-    ✅ r_speed (×0.1):       Speed bonus - rewards velocity maintenance [0 to +0.1]
-    ✅ r_smooth (×0.1):      Steering smoothness - reduces oscillations [-0.08 typical]
-    ✅ r_crash (−5.0):       Collision penalty - instant termination signal
+    r_progress (×1.0):    Primary signal - distance along centerline [dominant]
+    r_center (×0.2):      Weak lateral penalty - guides but doesn't restrict [-0.2 typical]
+    r_heading (×0.15):    Heading alignment - encourages smooth cornering [0 to +0.15]
+    r_speed (×0.1):       Speed bonus - rewards velocity maintenance [0 to +0.1]
+    r_smooth (×0.1):      Steering smoothness - reduces oscillations [-0.08 typical]
+    r_crash (−5.0):       Collision penalty - instant termination signal
     
     Expected reward ranges per step:
         Fast straight:  +0.15 (progress) + 0.15 (heading) + 0.1 (speed) - 0.02 (smooth) = +0.38
@@ -599,7 +600,7 @@ def compute_reward_hybrid_lidar(obs, done, centerline, prev_progress, start_idx,
 def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, lap_count=0,
                               current_action=None, prev_action=None):
     """
-    🔬 NORMALIZED REWARD - Simple and Effective (ENHANCED with QUADRATIC Smoothness)
+    NORMALIZED REWARD - Simple and Effective (ENHANCED with QUADRATIC Smoothness)
     
     Proven to work well with TD3. Focus on direct speed reward without complex progress tracking.
     Now includes quadratic smoothness penalties from hybrid_lidar for superior driving quality.
@@ -614,12 +615,12 @@ def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, l
       - Progress tracking (for lap completion ONLY, not used in reward)
     
     Components:
-    ✅ r_speed (×0.6):              Direct speed reward [0, 0.6] (DOMINANT)
-    ✅ r_clearance (×0.3):          LiDAR-based safety [0, 0.3]
-    ✅ r_steering_mag (×0.15²):     QUADRATIC magnitude penalty [0, -0.15] (was linear -0.2)
-    ✅ r_steering_jerk (×0.2²):     QUADRATIC jerk penalty [0, -0.2] (was linear -0.3)
-    ✅ r_crash (−5.0 to −7.0):      Speed-scaled collision penalty
-    ✅ r_risk (−0.3):               Early warning for proximity <1m
+    r_speed (×0.6):              Direct speed reward [0, 0.6] (DOMINANT)
+    r_clearance (×0.3):          LiDAR-based safety [0, 0.3]
+    r_steering_mag (×0.15²):     QUADRATIC magnitude penalty [0, -0.15] (was linear -0.2)
+    r_steering_jerk (×0.2²):     QUADRATIC jerk penalty [0, -0.2] (was linear -0.3)
+    r_crash (−5.0 to −7.0):      Speed-scaled collision penalty
+    r_risk (−0.3):               Early warning for proximity <1m
     
     Quadratic Benefits:
     • Small steering (0.2 rad) → minimal penalty (~-0.006)
@@ -739,7 +740,7 @@ def compute_reward_normalized(obs, done, centerline, prev_progress, start_idx, l
 def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap_count=0,
                            current_action=None, prev_action=None):
     """
-    🌟 ENHANCED REWARD - Normalized + Heading + Side Clearance
+    ENHANCED REWARD - Normalized + Heading + Side Clearance
     
     Extends normalized reward with:
       - Heading alignment toward next waypoint (strategic)
@@ -747,14 +748,14 @@ def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap
       - All benefits of normalized reward
     
     Components:
-    ✅ r_speed (×0.5):          Direct speed reward [0, 0.5]
-    ✅ r_clearance_front (×0.25): Front LiDAR clearance [0, 0.25]
-    ✅ r_clearance_side (×0.15):  Side LiDAR clearance [0, 0.15] (NEW!)
-    ✅ r_heading (×0.2):        Alignment with next waypoint [0, 0.2] (NEW!)
-    ✅ r_steering_mag (×0.2):   Magnitude penalty [0, -0.2]
-    ✅ r_steering_jerk (×0.3):  Jerk penalty [0, -0.3]
-    ✅ r_crash (−5.0 to −7.0):  Speed-scaled collision penalty
-    ✅ r_risk (−0.3):           Early warning for proximity <1m
+    r_speed (×0.5):          Direct speed reward [0, 0.5]
+    r_clearance_front (×0.25): Front LiDAR clearance [0, 0.25]
+    r_clearance_side (×0.15):  Side LiDAR clearance [0, 0.15] (NEW!)
+    r_heading (×0.2):        Alignment with next waypoint [0, 0.2] (NEW!)
+    r_steering_mag (×0.2):   Magnitude penalty [0, -0.2]
+    r_steering_jerk (×0.3):  Jerk penalty [0, -0.3]
+    r_crash (−5.0 to −7.0):  Speed-scaled collision penalty
+    r_risk (−0.3):           Early warning for proximity <1m
     
     Range: [-10.0, 1.0] (clipped)
     Typical: +0.4 to +0.6 per step when racing well with good heading
@@ -862,19 +863,19 @@ def compute_reward_enhanced(obs, done, centerline, prev_progress, start_idx, lap
 def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_count=0,
                            current_action=None, prev_action=None, episode_start_progress=0.0, prev_x=None, prev_y=None):
     """
-    🎓 BALANCED MULTI-COMPONENT REWARD - F1TENTH Racing (Paper Formulation)
+     BALANCED MULTI-COMPONENT REWARD - F1TENTH Racing (Paper Formulation)
     
-    ✨ NORMALIZED & PROPERLY SCALED ✨
+     NORMALIZED & PROPERLY SCALED 
     
     Based on F1TENTH/autonomous racing literature with proper component balancing:
     - Evans et al. "Deep RL for High-Speed Autonomous Racing" (2020)
     - Wymann et al. "TORCS: The Open Racing Car Simulator" (2000)
     
     Components (Properly Normalized & Balanced):
-    ✅ r_progress:     0.0 → +0.30  (70-80% of reward) - Drive forward
-    ✅ r_heading:     -0.05 → +0.05 (~10%) - Track alignment
-    ✅ r_smoothness:  -0.02 → 0.00  (2-5%) - Penalize oscillation
-    ✅ r_crash:       -1.0          (Terminal) - Collision penalty
+    r_progress:     0.0 → +0.30  (70-80% of reward) - Drive forward
+    r_heading:     -0.05 → +0.05 (~10%) - Track alignment
+    r_smoothness:  -0.02 → 0.00  (2-5%) - Penalize oscillation
+    r_crash:       -1.0          (Terminal) - Collision penalty
     
     Target Reward Distribution (per timestep):
     • Good racing:      +0.30 to +0.40 (progress-dominated, smooth)
@@ -912,9 +913,9 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     cur_idx = np.argmin(distances)
     num_waypoints = len(centerline)
     
-    # ═══════════════════════════════════════════════════════════════════════
-    # 🏁 DISTANCE-BASED FRACTIONAL PROGRESS TRACKING
-    # ═══════════════════════════════════════════════════════════════════════
+    # 
+    # DISTANCE-BASED FRACTIONAL PROGRESS TRACKING
+    # 
     # KEY FIX: Use Euclidean distance traveled instead of integer waypoint indices
     # Problem: cur_idx only changes every ~6 steps at 8 m/s (0.171 waypoints/step)
     # Solution: Track actual distance moved and convert to fractional progress
@@ -944,9 +945,9 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
             progress_delta = 0.0
             progress_delta_normalized = 0.0
         
-        # ═══════════════════════════════════════════════════════════════════════
-        # 🏁 LAP COMPLETION DETECTION (Dual Method)
-        # ═══════════════════════════════════════════════════════════════════════
+        # 
+        # LAP COMPLETION DETECTION (Dual Method)
+        # 
         # Method 1: Progress-based (Primary) - Detects when we cross 1.0 threshold
         # Method 2: Waypoint wrap-around (Backup) - Handles edge cases on real tracks
         
@@ -988,12 +989,12 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     r_prog = progress_delta * DISTANCE_REWARD_SCALE
     # 
     # Results on ANY track:
-    #   At 8 m/s: 0.08m × 1.125 = 0.09 per step ✅
-    #   At 4 m/s: 0.04m × 1.125 = 0.045 per step ✅
-    #   At 2 m/s: 0.02m × 1.125 = 0.0225 per step ✅
+    #   At 8 m/s: 0.08m × 1.125 = 0.09 per step 
+    #   At 4 m/s: 0.04m × 1.125 = 0.045 per step 
+    #   At 2 m/s: 0.02m × 1.125 = 0.0225 per step 
     # 
-    # BrandsHatch (356m): 0.09 per step → Progress = 69% ✅
-    # Spielberg (4300m): 0.09 per step → Progress = 69% ✅
+    # BrandsHatch (356m): 0.09 per step → Progress = 69% 
+    # Spielberg (4300m): 0.09 per step → Progress = 69% 
     # 
     # Multi-track benefit: Policy sees consistent reward magnitudes!
     
@@ -1045,7 +1046,7 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
     # === TOTAL REWARD ===
     reward = r_prog + r_heading + r_lateral + r_smooth
     
-    # 🔧 SCALE REWARD for critic learning (Config.REWARD_SCALE = 5.0)
+    # SCALE REWARD for critic learning (Config.REWARD_SCALE = 5.0)
     # This amplifies reward magnitude without changing proportions
     # Result: Q-values move from [3, 8] → [15, 40] range (better for gradients)
     reward = reward * Config.REWARD_SCALE
@@ -1059,23 +1060,23 @@ def compute_reward_research(obs, done, centerline, prev_progress, prev_idx, lap_
 def get_reward_function():
     """Select reward function based on config."""
     if Config.REWARD_FUNCTION == "balanced":
-        print("🏁 Using BALANCED reward function (racing-optimized)")
+        print("Using BALANCED reward function (racing-optimized)")
         return compute_reward_balanced
     elif Config.REWARD_FUNCTION == "hybrid_lidar":
-        print("🔬 Using HYBRID LIDAR reward function (LiDAR + Progress)")
+        print("Using HYBRID LIDAR reward function (LiDAR + Progress)")
         return compute_reward_hybrid_lidar
     elif Config.REWARD_FUNCTION == "normalized":
-        print("🔬 Using NORMALIZED reward function (Simple & Effective)")
+        print("Using NORMALIZED reward function (Simple & Effective)")
         return compute_reward_normalized
     elif Config.REWARD_FUNCTION == "enhanced":
-        print("🌟 Using ENHANCED reward function (Normalized + Heading + Side Clearance)")
+        print("Using ENHANCED reward function (Normalized + Heading + Side Clearance)")
         return compute_reward_enhanced
     elif Config.REWARD_FUNCTION == "research":
-        print(f"🎓 Using RESEARCH-GRADE reward function (Multi-Component Dense Reward)")
+        print(f" Using RESEARCH-GRADE reward function (Multi-Component Dense Reward)")
         print(f"   Reward Scale: {Config.REWARD_SCALE}× (amplifies magnitude for better gradients)")
         return compute_reward_research
     else:
-        print("📄 Using PAPER_STYLE reward function (original)")
+        print(" Using PAPER_STYLE reward function (original)")
         return compute_reward_paper_style
 
 
@@ -1173,19 +1174,19 @@ def main():
     # Initialize agent with prioritized replay
     agent = SAC(state_dim, action_dim, max_action, training_device=device, use_prioritized=False)
     
-    # 🔧 HOT FIX: Reset log_alpha if it's stuck at old target value
+    # HOT FIX: Reset log_alpha if it's stuck at old target value
     # This handles the case where training started with target_entropy=-2.0 (alpha converged to 0.004)
     # but we've now changed to target_entropy=-1.0 (needs alpha≈0.10)
     current_alpha = agent.log_alpha.exp().item()
     if current_alpha < 0.02:  # If alpha is too low (stuck at old target)
-        print(f"\n🔧 HOT FIX: Detected low alpha ({current_alpha:.4f}), resetting for new target entropy")
+        print(f"\nHOT FIX: Detected low alpha ({current_alpha:.4f}), resetting for new target entropy")
         print(f"   Old target: -2.0 → alpha≈0.004 (too greedy)")
         print(f"   New target: -1.0 → alpha≈0.10 (balanced)")
         # Reset log_alpha to value that gives alpha≈0.10: log(0.10) = -2.3
         agent.log_alpha.data = torch.tensor([-2.3], device=agent.device)
         # Reset optimizer state to avoid momentum from old convergence
         agent.alpha_optimizer = torch.optim.Adam([agent.log_alpha], lr=Config.ALPHA_LR)
-        print(f"   ✅ Alpha reset to {agent.log_alpha.exp().item():.4f} (will fine-tune to target)")
+        print(f"   Alpha reset to {agent.log_alpha.exp().item():.4f} (will fine-tune to target)")
     
     # Initialize the replay buffer after agent creation
     agent.init_replay_buffer(state_dim, action_dim)
@@ -1197,7 +1198,7 @@ def main():
     log_dir = "./data/logs"
     os.makedirs(log_dir, exist_ok=True)
     writer = SummaryWriter(log_dir)
-    print(f"📊 TensorBoard logging initialized: {log_dir}")
+    print(f"TensorBoard logging initialized: {log_dir}")
     
     # For backward compatibility, keep buffer reference
     buffer = agent.replay_buffer
@@ -1220,7 +1221,7 @@ def main():
             'reward': reward,
             'total_steps': total_steps
         }, filepath)
-        print(f"💾 Checkpoint saved: {filepath} (reward: {reward:.1f})")
+        print(f" Checkpoint saved: {filepath} (reward: {reward:.1f})")
     
     def load_checkpoint(agent, filepath):
         """Load model checkpoint"""
@@ -1232,12 +1233,12 @@ def main():
         agent.critic_optimizer.load_state_dict(checkpoint['critic_optimizer_state_dict'])
         agent.alpha_optimizer.load_state_dict(checkpoint['alpha_optimizer_state_dict'])
         
-        # ⚠️ CRITICAL: Do NOT restore log_alpha when target_entropy has changed!
+        # CRITICAL: Do NOT restore log_alpha when target_entropy has changed!
         # Let automatic entropy tuning adjust alpha to the new target (-1.0 instead of -2.0)
         # Old checkpoint has log_alpha ≈ -5.5 (alpha=0.004), but new target needs alpha ≈ 0.10
         # agent.log_alpha = checkpoint['log_alpha']  # DISABLED - use fresh log_alpha
-        print(f"📂 Checkpoint loaded: {filepath} (reward: {checkpoint['reward']:.1f})")
-        print(f"⚠️  Alpha reset to initial value (log_alpha={agent.log_alpha.item():.3f}) for new target entropy")
+        print(f" Checkpoint loaded: {filepath} (reward: {checkpoint['reward']:.1f})")
+        print(f" Alpha reset to initial value (log_alpha={agent.log_alpha.item():.3f}) for new target entropy")
         
         return checkpoint['episode'], checkpoint['reward'], checkpoint.get('total_steps', 0)
     
@@ -1348,11 +1349,11 @@ def main():
         avg_reward = total_reward_all_maps / total_items
         
         # Print detailed results
-        print(f"  📊 Evaluation Results ({laps_per_item} laps per map):")
+        print(f"  Evaluation Results ({laps_per_item} laps per map):")
         for map_name, results in map_results.items():
-            status = "✓" if results['success'] else "✗"
+            status = "" if results['success'] else ""
             print(f"    {status} {map_name}: {results['reward']:.1f} reward, {results['laps_completed']}/{results['target_laps']} laps")
-        print(f"  📊 Overall: {avg_reward:.1f} avg reward, {total_laps_completed}/{len(all_maps)*laps_per_item} total laps")
+        print(f"  Overall: {avg_reward:.1f} avg reward, {total_laps_completed}/{len(all_maps)*laps_per_item} total laps")
         
         return avg_reward
     
@@ -1373,7 +1374,7 @@ def main():
         mastery_unlock_threshold=0.70,
         mastery_ema_alpha=0.08
     )
-    print("\n📚 Adaptive Curriculum Initialized:")
+    print("\nAdaptive Curriculum Initialized:")
     print(f"  Minimum episodes per map: {curriculum.min_episodes_per_map}")
     print(f"  Mastery unlock threshold: {curriculum.mastery_unlock_threshold:.1%}")
     print(f"  Starting map: {current_map}")
@@ -1381,21 +1382,21 @@ def main():
     # Load checkpoint if specified
     if Config.LOAD_MODEL is not None:
         if os.path.exists(Config.LOAD_MODEL):
-            print(f"\n🔄 Loading checkpoint from: {Config.LOAD_MODEL}")
+            print(f"\n Loading checkpoint from: {Config.LOAD_MODEL}")
             start_episode, checkpoint_reward, loaded_steps = load_checkpoint(agent, Config.LOAD_MODEL)
             episode = start_episode
             total_steps = loaded_steps
             best_reward = checkpoint_reward
             
-            print(f"✅ Resumed from episode {episode}, total steps: {total_steps}")
+            print(f"Resumed from episode {episode}, total steps: {total_steps}")
             print(f"   Previous best reward: {checkpoint_reward:.1f}")
-            print(f"⚠️  Note: Curriculum state not restored from checkpoint")
+            print(f" Note: Curriculum state not restored from checkpoint")
             print(f"   Curriculum will restart from IMS")
         else:
-            print(f"⚠️ Checkpoint file not found: {Config.LOAD_MODEL}")
+            print(f"Checkpoint file not found: {Config.LOAD_MODEL}")
             print(f"   Starting training from scratch...")
     else:
-        print("\n🆕 Starting training from scratch")
+        print("\nStarting training from scratch")
     
     while total_steps < Config.MAX_STEPS:
 
@@ -1411,7 +1412,7 @@ def main():
             
             # Switch environment if map changed
             if new_map != current_map:
-                print(f"\n🗺️  Switching from {current_map} to {new_map}")
+                print(f"\n Switching from {current_map} to {new_map}")
                 current_map = new_map
                 current_env = create_env_with_map(current_map)
             
@@ -1424,7 +1425,7 @@ def main():
                 
                 # Print training distribution
                 dist = curriculum.get_training_distribution()
-                print(f"\n📊 Training Distribution:")
+                print(f"\nTraining Distribution:")
                 for map_name in ['IMS', 'BrandsHatch', 'Spielberg']:
                     print(f"  {map_name:15s}: {dist[map_name]:5.1f}%")
         else:
@@ -1467,7 +1468,7 @@ def main():
 
             # Check if exploration just ended and reset car to random position for diverse learning
             if total_steps >= Config.START_TIMESTEPS and not exploration_just_ended:
-                print(f"  🔄 Resetting car to random position for diverse learning...")
+                print(f"   Resetting car to random position for diverse learning...")
                 
                 obs = reset_env_random_centerline(current_env, centerline)
                 
@@ -1493,7 +1494,7 @@ def main():
                 
                 exploration_just_ended = True
                 episode_steps = 0  
-                print(f"  ✅ Car reset to random position for SAC policy training")
+                print(f"  Car reset to random position for SAC policy training")
             
             # Choose action
             if total_steps < Config.START_TIMESTEPS:
@@ -1527,18 +1528,22 @@ def main():
             prev_x = next_obs.get('poses_x', [0.0])[0]
             prev_y = next_obs.get('poses_y', [0.0])[0]
             
-            # 🏁 LAP COMPLETION TERMINATION: End episode when lap is completed
+            # LAP COMPLETION TERMINATION: End episode when lap is completed
             lap_completed_this_step = (new_lap_count > lap_count)
             if lap_completed_this_step:
                 done = True  # Terminate episode on lap completion
-                print(f"  🎉 LAP {new_lap_count} COMPLETED at step {episode_steps}! Progress: {current_progress:.2f}")
+                print(f"   LAP {new_lap_count} COMPLETED at step {episode_steps}! Progress: {current_progress:.2f}")
             
             # Update lap count
             lap_count = new_lap_count
             
             # Debug info every 1000 steps to monitor progress
             if episode_steps > 0 and episode_steps % 1000 == 0:
-                print(f"  📊 Step {episode_steps}: Progress {current_progress:.1%}, Laps: {lap_count}")
+                # Progress is now cumulative distance in meters
+                track_length = calculate_track_length(centerline)
+                distance_in_current_lap = current_progress - (lap_count * track_length)
+                lap_progress_pct = (distance_in_current_lap / track_length) * 100
+                print(f"  Step {episode_steps}: Distance {current_progress:.1f}m, Lap {lap_count} ({lap_progress_pct:.1f}%)")
             
             # Update tracking variables
             prev_idx = cur_idx
@@ -1566,7 +1571,7 @@ def main():
                 '''
                 # Log prioritized replay metrics periodically
                 if episode % 25 == 0 and agent.use_prioritized:
-                    print(f"📊 PER Stats - Beta: {metrics.get('beta', 0):.3f}, "
+                    print(f"PER Stats - Beta: {metrics.get('beta', 0):.3f}, "
                           f"Elite: {metrics.get('elite_count', 0)}, "
                           f"TD Error: {metrics.get('td_error_mean', 0):.4f}")
                           '''
@@ -1634,8 +1639,16 @@ def main():
 
         print(f"Episode {episode} finished:")
         if total_steps >= Config.START_TIMESTEPS:
+            # Calculate track length for meaningful progress display
+            track_length = calculate_track_length(centerline)
+            # Progress is now cumulative distance in meters
+            # Calculate laps completed
+            laps_completed = int(prev_progress / track_length)
+            distance_in_current_lap = prev_progress - (laps_completed * track_length)
+            lap_progress_pct = (distance_in_current_lap / track_length) * 100
+            
             print(f"  Map: {current_map} (Mastery: {curriculum.mastery_ema[current_map]:.1%})")
-            print(f"  Progress: {prev_progress:.3f} ({prev_progress*100:.1f}%)")
+            print(f"  Distance: {prev_progress:.1f}m (Lap {laps_completed}, {lap_progress_pct:.1f}% of current lap)")
         print(f"  Reward: {episode_reward:.1f}")
         print(f"  Avg (last 10): {avg_reward:.1f}")
         print(f"  Steps: {episode_steps}")
@@ -1663,7 +1676,7 @@ def main():
         if episode % 25 == 0 and episode > 250:
             eval_reward = evaluate_policy(agent, laps_per_item=2)
             best_display = "N/A" if best_eval_reward == -float('inf') else f"{best_eval_reward:.1f}"
-            print(f"🎯 Deterministic Eval Reward (All Maps): {eval_reward:.1f} (best: {best_display})")
+            print(f"Deterministic Eval Reward (All Maps): {eval_reward:.1f} (best: {best_display})")
             
             # Log evaluation metrics to TensorBoard
             writer.add_scalar('Evaluation/Reward', eval_reward, episode)
@@ -1686,7 +1699,7 @@ def main():
     
     # Close TensorBoard writer
     writer.close()
-    print("📊 TensorBoard logging finished")
+    print("TensorBoard logging finished")
     
     env.close()
 

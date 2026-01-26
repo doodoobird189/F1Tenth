@@ -89,14 +89,14 @@ class RobustnessEvaluator:
             checkpoint = torch.load(self.config.TD3_MODEL_PATH,
                                    map_location=self.device, weights_only=False)
             td3_agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-            print(f"✅ Loaded TD3 from {self.config.TD3_MODEL_PATH}")
+            print(f"Loaded TD3 from {self.config.TD3_MODEL_PATH}")
         except RuntimeError as e:
-            print(f"⚠️ Warning: TD3 loading failed, attempting compatible loading...")
+            print(f"Warning: TD3 loading failed, attempting compatible loading...")
             print(f"   Error: {str(e)[:100]}...")
             td3_agent.actor.load_state_dict(checkpoint['actor_state_dict'], strict=False)
-            print(f"✅ Loaded TD3 (partial) - some weights may be randomly initialized")
+            print(f"Loaded TD3 (partial) - some weights may be randomly initialized")
         except Exception as e:
-            print(f"❌ Error loading TD3: {e}")
+            print(f"Error loading TD3: {e}")
             raise
         
         # SAC
@@ -112,17 +112,17 @@ class RobustnessEvaluator:
             checkpoint = torch.load(self.config.SAC_MODEL_PATH,
                                    map_location=self.device, weights_only=False)
             sac_agent.actor.load_state_dict(checkpoint['actor_state_dict'])
-            print(f"✅ Loaded SAC from {self.config.SAC_MODEL_PATH}")
+            print(f"Loaded SAC from {self.config.SAC_MODEL_PATH}")
         except RuntimeError as e:
-            print(f"⚠️ Warning: SAC loading failed, attempting compatible loading...")
+            print(f"Warning: SAC loading failed, attempting compatible loading...")
             print(f"   Error: {str(e)[:100]}...")
             sac_agent.actor.load_state_dict(checkpoint['actor_state_dict'], strict=False)
-            print(f"✅ Loaded SAC (partial) - some weights may be randomly initialized")
+            print(f"Loaded SAC (partial) - some weights may be randomly initialized")
         except Exception as e:
-            print(f"❌ Error loading SAC: {e}")
+            print(f"Error loading SAC: {e}")
             raise
         
-        print("✅ Successfully loaded both TD3 and SAC agents")
+        print("Successfully loaded both TD3 and SAC agents")
         return td3_agent, sac_agent
     
     def test_lidar_noise(self, map_name: str = "BrandsHatch", episodes: int = 5):
@@ -141,7 +141,7 @@ class RobustnessEvaluator:
         }
         
         for noise_level in self.config.LIDAR_NOISE_LEVELS:
-            print(f"\n🔊 Testing with LiDAR noise level: {noise_level*100:.1f}%")
+            print(f"\n Testing with LiDAR noise level: {noise_level*100:.1f}%")
             
             # Test TD3
             td3_results = self._evaluate_with_lidar_noise(
@@ -159,7 +159,7 @@ class RobustnessEvaluator:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         results_file = os.path.join(self.config.RESULTS_DIR, f"test2a_lidar_noise_{timestamp}.json")
         save_results_json(results, results_file)
-        print(f"\n✅ LiDAR noise test results saved to {results_file}")
+        print(f"\nLiDAR noise test results saved to {results_file}")
         
         return results
     
@@ -238,7 +238,7 @@ class RobustnessEvaluator:
         for steering_noise in self.config.STEERING_NOISE_LEVELS:
             for speed_noise in [0.0]:  # Test steering noise only first
                 noise_key = f"steer_{steering_noise:.2f}_speed_{speed_noise:.2f}"
-                print(f"\n🔊 Testing with Steering noise: {steering_noise:.2f}, Speed noise: {speed_noise:.2f}")
+                print(f"\n Testing with Steering noise: {steering_noise:.2f}, Speed noise: {speed_noise:.2f}")
                 
                 # Test TD3
                 td3_results = self._evaluate_with_actuator_noise(
@@ -256,7 +256,7 @@ class RobustnessEvaluator:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         results_file = os.path.join(self.config.RESULTS_DIR, f"test2b_actuator_noise_{timestamp}.json")
         save_results_json(results, results_file)
-        print(f"\n✅ Actuator noise test results saved to {results_file}")
+        print(f"\nActuator noise test results saved to {results_file}")
         
         return results
     
@@ -331,12 +331,12 @@ class RobustnessEvaluator:
         }
         
         # TD3
-        print("\n🤖 Testing TD3 with random starting positions...")
+        print("\n Testing TD3 with random starting positions...")
         td3_results = self._evaluate_with_random_starts(td3_agent, 'TD3', map_name, episodes)
         results['TD3'] = td3_results
         
         # SAC
-        print("\n🤖 Testing SAC with random starting positions...")
+        print("\n Testing SAC with random starting positions...")
         sac_results = self._evaluate_with_random_starts(sac_agent, 'SAC', map_name, episodes)
         results['SAC'] = sac_results
         
@@ -344,7 +344,7 @@ class RobustnessEvaluator:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         results_file = os.path.join(self.config.RESULTS_DIR, f"test2c_start_variation_{timestamp}.json")
         save_results_json(results, results_file)
-        print(f"\n✅ Starting position variation results saved to {results_file}")
+        print(f"\nStarting position variation results saved to {results_file}")
         
         return results
     
