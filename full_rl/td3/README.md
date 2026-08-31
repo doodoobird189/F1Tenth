@@ -399,7 +399,7 @@ monitor = LearningCurveMonitor(
 
 ## Complete Training Analytics & Deep Learning Analysis
 
-> **📋 For Complete Technical Analysis**: See the comprehensive academic report at **[`../report/stellenbosch_ee_report.pdf`](../report/stellenbosch_ee_report.pdf)** for detailed theoretical background, experimental methodology, statistical analysis, and comparative algorithm evaluation.
+> **For Complete Technical Analysis**: See the comprehensive academic report at **[`../report/stellenbosch_ee_report.pdf`](../report/stellenbosch_ee_report.pdf)** for detailed theoretical background, experimental methodology, statistical analysis, and comparative algorithm evaluation.
 
 ### Value Function Learning & Temporal Difference Analysis
 <p align="center">
@@ -548,7 +548,7 @@ python main.py --device cuda --batch_size 1024 --num_workers 4
 python main.py --num_envs 8 --async_training
 ```
 
-## 📚 Research Applications
+## Research Applications
 
 ### Academic Use Cases
 - **Continuous Control Research**: Benchmark for new algorithms
@@ -562,7 +562,7 @@ python main.py --num_envs 8 --async_training
 - **Game AI**: Racing game intelligence  
 - **Simulation**: Virtual testing environments
 
-## 🤝 Contributing
+## Contributing
 
 ### Adding Features
 1. **New Network Architectures**: Modify `model.py`

@@ -453,7 +453,7 @@ full_rl/
 ├──  data/                         # Training Data & Results
 │   ├── logs/                       # Training logs
 │   └── plots/                      # Learning curves
-├── 📖 report/                       # Academic Documentation
+├── report/                       # Academic Documentation
 │   ├── stellenbosch_ee_report.pdf  # Complete project report
 │   └── images/                     # Figures and diagrams
 └──  Utilities
@@ -555,7 +555,7 @@ ros2 launch f1tenth_td3 td3_driver.launch.py model_path:=path/to/model.pth
 
 ## Complete Training Performance Analysis
 
-> **📋 Comprehensive Academic Analysis**: For detailed theoretical background, methodology, and complete statistical analysis, see the full academic report: **[`report/stellenbosch_ee_report.pdf`](report/stellenbosch_ee_report.pdf)** - This 157-page research document provides in-depth technical analysis, literature review, and complete experimental methodology.
+> **Comprehensive Academic Analysis**: For detailed theoretical background, methodology, and complete statistical analysis, see the full academic report: **[`report/stellenbosch_ee_report.pdf`](report/stellenbosch_ee_report.pdf)** - This 157-page research document provides in-depth technical analysis, literature review, and complete experimental methodology.
 
 ### Deep Learning Metrics - TD3 Algorithm
 

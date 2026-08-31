@@ -255,7 +255,7 @@ ros2 launch f1tenth_sac sac_driver.launch.py \
 
 ## Complete Training Analytics & Maximum Entropy Learning Analysis
 
-> **📋 Comprehensive Academic Documentation**: For detailed theoretical background, statistical analysis, and complete experimental methodology, see the full research report: **[`../report/stellenbosch_ee_report.pdf`](../report/stellenbosch_ee_report.pdf)** - This provides in-depth SAC algorithm analysis, entropy regularization theory, and comparative evaluation.
+> **Comprehensive Academic Documentation**: For detailed theoretical background, statistical analysis, and complete experimental methodology, see the full research report: **[`../report/stellenbosch_ee_report.pdf`](../report/stellenbosch_ee_report.pdf)** - This provides in-depth SAC algorithm analysis, entropy regularization theory, and comparative evaluation.
 
 ### Temporal Difference Learning & Value Function Convergence
 <p align="center">

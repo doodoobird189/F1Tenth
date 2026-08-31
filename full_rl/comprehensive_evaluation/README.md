@@ -217,8 +217,8 @@ def performance_test(algorithm, track, num_episodes=50):
 #### **Stress Test Conditions**
 - ** Sensor Noise**: LiDAR measurement uncertainty (0.1-0.5m std)
 - ** Actuator Lag**: Control delay simulation (10-50ms)  
-- **🌊 Track Variations**: Surface friction changes (0.7-1.3x)
-- **🎲 Random Disturbances**: Wind effects and external forces
+- **Track Variations**: Surface friction changes (0.7-1.3x)
+- **Random Disturbances**: Wind effects and external forces
 
 #### **Robustness Metrics**  
 ```python  
@@ -542,16 +542,16 @@ def detect_performance_regression(current_results, baseline_results, threshold=0
 ##  Future Enhancements
 
 ### Planned Features
-- **🌐 Multi-Track Curriculum**: Progressive evaluation across track difficulties
-- ** Real-Time Evaluation**: Live performance monitoring during training
+- **Multi-Track Curriculum**: Progressive evaluation across track difficulties
+- **Real-Time Evaluation**: Live performance monitoring during training
 - **Automated Hyperparameter Tuning**: Performance-driven optimization
-- ** Advanced Visualization**: 3D trajectory analysis and VR integration
+- **Advanced Visualization**: 3D trajectory analysis and VR integration
 
 ### Integration Opportunities  
-- **🔗 MLflow Integration**: Experiment tracking and model registry
-- ** Cloud Evaluation**: Distributed testing on cloud infrastructure
-- **📱 Mobile Dashboard**: Remote monitoring and analysis capabilities
-- **🤝 Community Platform**: Shared benchmarking and leaderboards
+- **MLflow Integration**: Experiment tracking and model registry
+- **Cloud Evaluation**: Distributed testing on cloud infrastructure
+- **Mobile Dashboard**: Remote monitoring and analysis capabilities
+- **Community Platform**: Shared benchmarking and leaderboards
 
 ---
 

@@ -1,9 +1,5 @@
 # F1TENTH Autonomous Racing with Deep Reinforcement Learning
 
-<p align="center">
-  <img src="full_rl/report/images/car1.png" alt="F1TENTH Racing Car" width="300"/>
-</p>
-
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.8+-green.svg)](https://python.org)
 [![ROS2](https://img.shields.io/badge/ROS2-Humble-blue.svg)](https://docs.ros.org/en/humble/)
@@ -25,10 +21,6 @@ This repository contains a comprehensive implementation of autonomous racing alg
 - **Complete Training Analysis**: Extensive TensorBoard metrics and statistical analysis
 
 ## Performance Highlights
-
-<p align="center">
-  <img src="full_rl/comprehensive_evaluation/plots/lap_time_comparison_20251102_225415.png" alt="Performance Comparison" width="600"/>
-</p>
 
 - **TD3**: Best overall lap times with deterministic control
 - **SAC**: Superior exploration and robustness to track variations
@@ -123,10 +115,6 @@ F1TENTH/
 
 ## Results Summary
 
-<p align="center">
-  <img src="full_rl/comprehensive_evaluation/plots/success_rate_comparison_20251102_225415.png" alt="Success Rate Comparison" width="500"/>
-</p>
-
 ### Performance Metrics (Average across all tracks)
 
 | Algorithm     | Lap Time (s) | Success Rate | Top Speed (m/s) |
@@ -161,11 +149,25 @@ ros2 launch f1tenth_td3 complete_system.launch.py
 
 ## Training Performance Overview
 
-**TD3 Learning Dynamics**: The TD3 algorithm demonstrates strong learning progression through deterministic policy optimization. Training shows consistent reward improvement with characteristic temporal difference error reduction as the twin critic networks learn accurate value function approximations. The delayed policy updates and target policy smoothing contribute to stable convergence without the typical oscillations seen in standard actor-critic methods.
+All training plots below are exported directly from TensorBoard logs (`full_rl/td3/data/plots/tensorboard_exports/` and `full_rl/sac/data/plots/tensorboard_exports/`) and reflect real training runs, not illustrative examples.
 
-**SAC Learning Characteristics**: SAC exhibits robust learning through maximum entropy reinforcement learning, automatically balancing exploration and exploitation via entropy regularization. The training dynamics show adaptive temperature tuning (alpha parameter) that optimally manages the exploration-exploitation trade-off without manual hyperparameter adjustment. This results in more sample-efficient learning and superior generalization across different racing scenarios.
+### TD3 Training Summary
 
-*For detailed training metrics including TD error evolution, loss functions, gradient analysis, and complete statistical evaluation, see the comprehensive training visualizations in the algorithm-specific documentation: [`full_rl/td3/README.md`](full_rl/td3/README.md) and [`full_rl/sac/README.md`](full_rl/sac/README.md).*
+<p align="center">
+  <img src="full_rl/td3/data/plots/tensorboard_exports/training_summary.png" alt="TD3 Training Summary" width="700"/>
+</p>
+
+TD3's twin critics converge to a stable Q-value estimate (final Q1/Q2 mean ≈ 67.4, up from a near-zero start), while the TD error drops from an early peak of ~0.99 down to a final 10-checkpoint mean of ~0.18. Average episode reward rises from a minimum of ~6 to a final 10-checkpoint mean of ~2,465, with episode length growing from 45 steps to the full 4,000-step cap as the policy learns to avoid crashes. Critic gradient norms shrink from a max of ~233 to ~11 by the end of training, indicating a stabilizing value function.
+
+### SAC Training Summary
+
+<p align="center">
+  <img src="full_rl/sac/data/plots/tensorboard_exports/training_summary.png" alt="SAC Training Summary" width="700"/>
+</p>
+
+SAC shows a similar convergence pattern: Q1/Q2 mean values settle around 68.1 and the TD error falls from a peak of ~0.84 to a final 10-checkpoint mean of ~0.18. Reward mean per step improves from as low as 0.15 to a final 10-checkpoint mean of ~0.72, and critic gradient norms fall from a max of ~354 to ~19. Speed policy std shrinks from ~0.94 on average to a final value of ~0.38, showing the stochastic policy becoming more confident as training progresses.
+
+*For the complete set of per-metric plots (critic losses, gradient norms, policy statistics, curriculum progression, etc.), see [`full_rl/td3/README.md`](full_rl/td3/README.md) and [`full_rl/sac/README.md`](full_rl/sac/README.md).*
 
 ## Academic Documentation
 
@@ -174,16 +176,7 @@ This project includes comprehensive academic documentation:
 - **Full Report**: Complete methodology, results, and analysis ([PDF](full_rl/report/stellenbosch_ee_report.pdf))
 - **Performance Analysis**: Statistical evaluation across multiple metrics
 - **Ablation Studies**: Component-wise algorithm analysis  
-- **Visualization**: Trajectory plots, learning curves, and performance distributions
-
-## Racing Trajectories
-
-<p align="center">
-  <img src="full_rl/comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_TD3.png" alt="TD3 Nürburgring Trajectory" width="300"/>
-  <img src="full_rl/comprehensive_evaluation/plots/trajectories_Nuerburgring_20251102_225415_SAC.png" alt="SAC Nürburgring Trajectory" width="300"/>
-</p>
-
-*Racing trajectories on Nürburgring track: TD3 (left) shows aggressive racing lines, SAC (right) demonstrates smoother, more conservative paths*
+- **Visualization**: TensorBoard training curves and statistical summaries
 
 ## Technical Innovations
 
