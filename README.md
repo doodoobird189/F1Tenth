@@ -11,7 +11,7 @@
 
 ## Project Overview
 
-> **📋 Complete Academic Documentation**: This project includes a comprehensive 157-page academic report with detailed theoretical analysis, experimental methodology, and statistical evaluation. **[Access the full report here: `full_rl/report/stellenbosch_ee_report.pdf`](full_rl/report/stellenbosch_ee_report.pdf)**
+> **Complete Academic Documentation**: This project includes a comprehensive 157-page academic report with detailed theoretical analysis, experimental methodology, and statistical evaluation. **[Access the full report here: `full_rl/report/stellenbosch_ee_report.pdf`](full_rl/report/stellenbosch_ee_report.pdf)**
 
 This repository contains a comprehensive implementation of autonomous racing algorithms for the F1TENTH platform, developed as a final year engineering project at Stellenbosch University. The project compares state-of-the-art Deep Reinforcement Learning (DRL) algorithms against classical control methods for high-speed autonomous racing.
 
