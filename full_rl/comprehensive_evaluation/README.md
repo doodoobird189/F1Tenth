@@ -29,7 +29,7 @@ This evaluation system provides **rigorous benchmarking** of autonomous racing a
 #### **Standardized Protocol**
 ```python
 EVALUATION_PROTOCOL = {
-    'episodes_per_test': 50,        # Statistical significance
+    'episodes_per_test': 5,         # EPISODES_PER_MAP in config_eval.py
     'max_episode_steps': 2000,      # Timeout prevention  
     'random_seed': 42,              # Reproducibility
     'environment_reset': 'consistent', # Fair comparison
@@ -106,62 +106,29 @@ comprehensive_evaluation/
 
 ### Latest Benchmark Results
 
-#### **Overall Performance Ranking**
+Results from the final evaluation run (`tables/statistical_comparison_20251102_225415.tex`), also reported as Table 4.1 of the project report. Each controller is deterministic in evaluation, so repeated episodes give identical laps (±0.00).
 
-| Rank | Algorithm      | Avg Lap Time | Success Rate | Speed Score | Overall Score |
-|------|----------------|--------------|--------------|-------------|---------------|
-| 1st  | **TD3**        | **24.2s**    | 95%          | **8.5 m/s** | **92.3**     |
-| 2nd  | **SAC**        | 25.1s        | **98%**      | 7.9 m/s     | **89.7**     |
-| 3rd  | Pure Pursuit   | 26.8s        | 92%          | 6.2 m/s     | 78.4         |
-| 4th  | Follow-the-Gap | 28.5s        | 88%          | 5.8 m/s     | 71.2         |
+| Track | Algorithm | Lap Time (s) | Success (%) | Collisions | Avg Speed (m/s) | Path Deviation (m) |
+|---|---|---:|---:|---:|---:|---:|
+| Brands Hatch | TD3 | 47.93 | 100 | 0 | 7.64 | 0.614 |
+| Brands Hatch | **SAC** | **47.84** | 100 | 0 | 7.65 | 0.608 |
+| Brands Hatch | Follow-the-Gap | 49.93 | 100 | 0 | 7.24 | 0.588 |
+| Brands Hatch | Pure Pursuit | 48.39 | 100 | 0 | 7.55 | 0.603 |
+| Spielberg | **TD3** | **46.12** | 100 | 0 | 7.64 | 0.645 |
+| Spielberg | SAC | 46.32 | 100 | 0 | 7.63 | 0.656 |
+| Spielberg | Follow-the-Gap | 48.48 | 100 | 0 | 7.17 | 0.629 |
+| Spielberg | Pure Pursuit | 46.52 | 100 | 0 | 7.57 | 0.654 |
+| Nürburgring | **TD3** | **59.98** | 100 | 0 | 7.64 | 0.629 |
+| Nürburgring | SAC | 60.44 | 100 | 0 | 7.63 | 0.649 |
+| Nürburgring | Follow-the-Gap | 63.36 | 100 | 0 | 7.14 | 0.607 |
+| Nürburgring | Pure Pursuit | 61.25 | 100 | 0 | 7.48 | 0.638 |
 
-#### **Track-Specific Performance**
+The deep RL agents set the fastest lap on every track: 0.9–2.1% faster than Pure Pursuit and 4.4–5.6% faster than Follow-the-Gap.
 
 <p align="center">
   <img src="plots/success_rate_comparison_20251102_225415.png" alt="Success Rate Analysis" width="400"/>
   <img src="plots/lap_time_boxplot_20251102_225415.png" alt="Lap Time Distribution" width="400"/>
 </p>
-
-### Detailed Metrics Analysis
-
-#### **BrandsHatch Circuit Results**
-```
-Track Characteristics: Technical, Medium Speed, 15 Corners
-Total Distance: 3.908 km
-Optimal Racing Line: Requires late braking, tight cornering
-
-Algorithm Performance:
-├── TD3: 23.8s (±0.4s), 96% success, 8.7 m/s peak
-├── SAC: 24.9s (±0.3s), 98% success, 7.8 m/s peak  
-├── Pure Pursuit: 26.1s (±0.6s), 94% success, 6.4 m/s peak
-└── Follow-the-Gap: 27.8s (±0.8s), 90% success, 5.9 m/s peak
-```
-
-#### **Nürburgring Circuit Results**  
-```
-Track Characteristics: Complex, High Speed, 20+ Corners
-Total Distance: 5.148 km  
-Optimal Racing Line: Requires aggressive late-apex cornering
-
-Algorithm Performance:
-├── TD3: 24.1s (±0.5s), 94% success, 8.4 m/s peak
-├── SAC: 24.8s (±0.2s), 99% success, 8.1 m/s peak
-├── Pure Pursuit: 27.2s (±0.7s), 91% success, 6.1 m/s peak  
-└── Follow-the-Gap: 28.9s (±1.0s), 86% success, 5.7 m/s peak
-```
-
-#### **Spielberg Circuit Results**
-```
-Track Characteristics: High Speed, Wide Track, Long Straights  
-Total Distance: 4.318 km
-Optimal Racing Line: Emphasizes straight-line speed
-
-Algorithm Performance:
-├── TD3: 24.7s (±0.3s), 95% success, 8.3 m/s peak
-├── SAC: 25.6s (±0.4s), 97% success, 7.8 m/s peak
-├── Pure Pursuit: 27.1s (±0.5s), 91% success, 6.1 m/s peak
-└── Follow-the-Gap: 28.8s (±0.9s), 88% success, 5.8 m/s peak
-```
 
 ##  Detailed Test Descriptions
 
@@ -232,20 +199,9 @@ def calculate_robustness_score(baseline_performance, noisy_performance):
     return max(0, robustness_score)  # Ensure non-negative
 ```
 
-#### **Robustness Results Summary**
-```
-Sensor Noise Tolerance (0.3m LiDAR std):
-├── SAC: 91% of baseline performance (Most Robust)
-├── TD3: 87% of baseline performance  
-├── Pure Pursuit: 82% of baseline performance
-└── Follow-the-Gap: 79% of baseline performance
+#### **Robustness Results**
 
-Actuator Delay Tolerance (30ms lag):
-├── SAC: 88% of baseline performance
-├── TD3: 85% of baseline performance
-├── Pure Pursuit: 91% of baseline performance (Best)  
-└── Follow-the-Gap: 86% of baseline performance
-```
+No robustness results have been recorded yet; the project report evaluates nominal conditions only.
 
 ###  Test 3: Trajectory Visualization & Analysis
 

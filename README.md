@@ -7,7 +7,7 @@
 
 ## Project Overview
 
-> **Complete Academic Documentation**: This project includes a comprehensive 157-page academic report with detailed theoretical analysis, experimental methodology, and statistical evaluation. **[Access the full report here: `full_rl/report/stellenbosch_ee_report.pdf`](full_rl/report/stellenbosch_ee_report.pdf)**
+> **Complete Academic Documentation**: This project includes a comprehensive 106-page academic report with detailed theoretical analysis, experimental methodology, and statistical evaluation. **[Access the full report here: `full_rl/report/stellenbosch_ee_report.pdf`](full_rl/report/stellenbosch_ee_report.pdf)**
 
 This repository contains a comprehensive implementation of autonomous racing algorithms for the F1TENTH platform, developed as a final year engineering project at Stellenbosch University. The project compares state-of-the-art Deep Reinforcement Learning (DRL) algorithms against classical control methods for high-speed autonomous racing.
 
@@ -15,16 +15,17 @@ This repository contains a comprehensive implementation of autonomous racing alg
 
 - **Deep RL Algorithms**: TD3 and SAC implementations with advanced neural architectures
 - **Classical Baselines**: Pure Pursuit and Follow-the-Gap controllers for comparison
-- **Real-World Ready**: Complete ROS2 integration for physical F1TENTH deployment
+- **ROS2 Integration**: Driver nodes targeting physical F1TENTH deployment (results so far are from simulation)
 - **Comprehensive Evaluation**: Performance analysis across multiple race tracks
 - **Academic Quality**: Detailed methodology and results documentation
 - **Complete Training Analysis**: Extensive TensorBoard metrics and statistical analysis
 
 ## Performance Highlights
 
-- **TD3**: Best overall lap times with deterministic control
-- **SAC**: Superior exploration and robustness to track variations
-- **Comprehensive**: Tested on BrandsHatch, Nürburgring, and Spielberg tracks
+- **Fastest lap on every track** went to a deep RL agent: SAC on Brands Hatch, TD3 on Spielberg and Nürburgring
+- **1–6% faster laps** than the classical baselines (0.9–2.1% vs Pure Pursuit, 4.4–5.6% vs Follow-the-Gap)
+- **100% lap completion with zero collisions** for every controller on all three tracks
+- **SAC** converged faster and more smoothly in training; **TD3** set the faster laps on two of three tracks
 
 ## Quick Start
 
@@ -115,20 +116,28 @@ F1TENTH/
 
 ## Results Summary
 
-### Performance Metrics (Average across all tracks)
+### Lap time comparison (report Table 4.1)
 
-| Algorithm     | Lap Time (s) | Success Rate | Top Speed (m/s) |
-|---------------|--------------|--------------|-----------------|
-| **TD3**       | **24.2**     | 95%          | **8.5**         |
-| **SAC**       | 25.1         | **98%**      | 7.9             |
-| Pure Pursuit  | 26.8         | 92%          | 6.2             |
-| Follow-the-Gap| 28.5         | 88%          | 5.8             |
+One deterministic evaluation lap per controller and track, in simulation. Fastest lap per track in bold.
+
+| Track | TD3 | SAC | Pure Pursuit | Follow-the-Gap |
+|---|---:|---:|---:|---:|
+| Brands Hatch (356 m) | 47.93 s | **47.84 s** | 48.39 s | 49.93 s |
+| Spielberg (345 m) | **46.12 s** | 46.32 s | 46.52 s | 48.48 s |
+| Nürburgring (446 m) | **59.98 s** | 60.44 s | 61.25 s | 63.36 s |
+
+| | TD3 | SAC | Pure Pursuit | Follow-the-Gap |
+|---|---:|---:|---:|---:|
+| Average speed | 7.64 m/s | 7.63–7.65 m/s | 7.48–7.57 m/s | 7.14–7.24 m/s |
+| Lap completion | 100% | 100% | 100% | 100% |
+
+Raw output: [`full_rl/comprehensive_evaluation/tables/`](full_rl/comprehensive_evaluation/tables/).
 
 ### Key Findings
-- DRL algorithms outperform classical methods in lap time by 8-15%
-- SAC shows best robustness with highest success rates
-- TD3 achieves fastest lap times with deterministic control
-- Both DRL methods demonstrate superior speed profiles compared to baselines
+- The deep RL agents set the fastest lap on every track, 1–6% quicker than the classical baselines
+- The margin over a well-tuned Pure Pursuit is small (0.9–2.1%); over Follow-the-Gap it is 4.4–5.6%
+- RL agents take more aggressive racing lines with later apexes and higher cornering speeds
+- RL agents oscillate on straights, where the classical controllers are smoother; an action-rate penalty or smoothing filter is a likely fix
 
 ## ROS2 Integration
 
@@ -145,7 +154,7 @@ ros2 launch f1tenth_td3 complete_system.launch.py
 ### Supported Platforms
 - **Simulation**: F1TENTH Gym environment
 - **Gazebo**: 3D physics simulation
-- **Physical Car**: Real F1TENTH vehicle deployment
+- **Physical Car**: F1TENTH vehicle deployment (targeted; not yet tested on hardware)
 
 ## Training Performance Overview
 
@@ -183,14 +192,14 @@ This project includes comprehensive academic documentation:
 ### Advanced Features
 - **Curriculum Learning**: Progressive training across track difficulties  
 - **Prioritized Experience Replay**: Efficient learning from important experiences
-- **LiDAR Processing**: 1080-beam sensor integration (270° FOV)
-- **Real-Time Performance**: 50Hz control loop for racing applications
+- **LiDAR Processing**: 1080-beam sensor (270° FOV), downsampled to 720 beams
+- **Real-Time Performance**: 100 Hz control (0.01 s timestep) in simulation
 - **Modular Architecture**: Easy extension and algorithm comparison
 
 ### Neural Network Architecture
-- **State Space**: 1,084 dimensions (LiDAR + vehicle dynamics)
+- **State Space**: 728 dimensions (720 LiDAR beams + vehicle dynamics + previous actions)
 - **Action Space**: 2D continuous (steering angle, speed)
-- **Network Design**: Deep feedforward with batch normalization
+- **Network Design**: Conv1D LiDAR encoder (512 features) + MLP for dynamics, fused with layer-normalised fully connected heads
 - **Optimization**: Adam optimizer with learning rate scheduling
 
 ## Future Work
