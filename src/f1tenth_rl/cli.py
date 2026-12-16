@@ -91,23 +91,26 @@ def cmd_tune(args: argparse.Namespace) -> None:
 
 
 def cmd_train(args: argparse.Namespace) -> None:
+    """Train, resume, or skip ``<runs-dir>/<algo>_seed<seed>``; safe to re-run after a crash."""
     # Imported here so `tune` does not pay for loading torch and SB3.
     from f1tenth_rl.agents.config import AgentConfig
-    from f1tenth_rl.agents.train import train
+    from f1tenth_rl.agents.train import run_or_resume
 
     cfg = AgentConfig(
         algo=args.algo,
         seed=args.seed,
         total_steps=args.steps,
         eval_every_steps=args.eval_every,
+        checkpoint_every_steps=args.checkpoint_every,
         device=args.device,
     )
     train_tracks = TRACK_SPLIT.tracks("train")
     val_tracks = TRACK_SPLIT.tracks("validation")
-    print(f"Training {cfg.algo} (seed {cfg.seed}) for {cfg.total_steps} decisions")
-    print(f"  train: {len(train_tracks)} tracks; validation: {val_tracks}")
-    run_dir = train(cfg, train_tracks, val_tracks, runs_dir=Path(args.runs_dir))
-    print(f"Run directory: {run_dir}")
+    run_dir = Path(args.runs_dir) / f"{cfg.algo}_seed{cfg.seed}"
+    print(f"{cfg.algo} seed {cfg.seed}: {cfg.total_steps} decisions -> {run_dir}")
+    print(f"  train: {len(train_tracks)} tracks; validation: {val_tracks}", flush=True)
+    outcome = run_or_resume(cfg, train_tracks, val_tracks, run_dir)
+    print(f"  {outcome.status}: {outcome.run_dir}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -127,6 +130,9 @@ def main(argv: list[str] | None = None) -> None:
     p_train.add_argument("--seed", type=int, default=0)
     p_train.add_argument("--steps", type=int, default=500_000, help="decisions (20 Hz)")
     p_train.add_argument("--eval-every", type=int, default=25_000, help="steps between validations")
+    p_train.add_argument(
+        "--checkpoint-every", type=int, default=50_000, help="steps between resumable checkpoints"
+    )
     p_train.add_argument("--device", default="auto", help="'auto', 'cuda' or 'cpu'")
     p_train.add_argument("--runs-dir", default=str(RUNS_DIR))
     p_train.set_defaults(func=cmd_train)

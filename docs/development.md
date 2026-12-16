@@ -30,6 +30,18 @@ uv run f1tenth-rl tune pure_pursuit --budget 128 --starts 3 --workers 6
 uv run f1tenth-rl tune follow_the_gap --budget 128 --starts 3 --workers 6
 ```
 
+Training runs are long, so launch them detached and pinned to a commit:
+
+```bash
+# <name> <steps> <parallel> <algo:seed>...; output in runs/<name>/
+scripts/run_experiment.sh pilot 300000 2 td3:0 sac:0
+tail -f runs/pilot/logs/scheduler.log
+# After a crash or reboot, run the same command again: unfinished runs resume from their last
+# checkpoint (every 50k steps) and finished runs are skipped.
+```
+
+A single run can also be started in the foreground with `uv run f1tenth-rl train sac --seed 0`.
+
 ## Layout
 
 | Path | What |
@@ -45,6 +57,8 @@ uv run f1tenth-rl tune follow_the_gap --budget 128 --starts 3 --workers 6
 | `src/f1tenth_rl/baselines.py`, `tuning.py` | Build baselines by name; random-search tuning |
 | `src/f1tenth_rl/cli.py` | `f1tenth-rl` command-line entry point |
 | `configs/baselines/` | Tuned baseline parameters (committed, with provenance) |
+| `src/f1tenth_rl/agents/` | SB3 TD3/SAC: config, resumable training, policy as a Controller |
+| `scripts/run_experiment.sh` | Detached, resumable, commit-pinned launcher for training runs |
 | `tests/` | Unit tests and simulator smoke tests |
 | `third_party/f110_gym/` | Vendored simulator core, unmodified (see `VENDORED.md`) |
 | `data/tracks/` | Downloaded track files (gitignored, GPL-3.0) |

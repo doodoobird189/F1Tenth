@@ -49,3 +49,7 @@ class AgentConfig(BaseModel):
     eval_every_steps: int = Field(default=25_000, ge=1)
     eval_starts_per_track: int = Field(default=2, ge=1)
     eval_time_limit_s: float = Field(default=200.0, gt=0)
+
+    # --- resumability
+    checkpoint_every_steps: int = Field(default=50_000, ge=1)
+    """Save model + replay buffer (about 0.5 GB) so an interrupted run can resume."""
