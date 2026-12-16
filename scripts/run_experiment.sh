@@ -31,7 +31,7 @@ if [ "${F1TENTH_DETACHED:-0}" != 1 ]; then
     fi
     mkdir -p "$LOGS"
     F1TENTH_DETACHED=1 setsid nohup "$0" "$NAME" "$STEPS" "$PARALLEL" "${JOBS[@]}" \
-        > "$LOGS/scheduler.log" 2>&1 < /dev/null &
+        >> "$LOGS/scheduler.log" 2>&1 < /dev/null &
     echo "Started detached scheduler (pid $!). Log: $LOGS/scheduler.log"
     exit 0
 fi
