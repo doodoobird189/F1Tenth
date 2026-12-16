@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 import zlib
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -71,6 +71,31 @@ class EpisodeResult:
     mean_abs_steer_change: float
     """Mean |change in normalised steering action| per decision: lower is smoother."""
     decisions: int
+
+
+@dataclass(frozen=True)
+class Summary:
+    """Aggregate of a set of episodes, with the ranking rule used for tuning and selection."""
+
+    completion_rate: float
+    mean_lap_time_s: float
+    """Mean over completed laps; ``inf`` if none completed."""
+    episodes: int
+
+    def rank_key(self) -> tuple[float, float]:
+        """Sort ascending for best first: highest completion rate, then lowest lap time."""
+        return (-self.completion_rate, self.mean_lap_time_s)
+
+
+def summarise(results: Sequence[EpisodeResult]) -> Summary:
+    if not results:
+        raise ValueError("cannot summarise zero episodes")
+    times = [r.lap_time_s for r in results if r.lap_time_s is not None]
+    return Summary(
+        completion_rate=sum(r.outcome == "completed" for r in results) / len(results),
+        mean_lap_time_s=float(np.mean(times)) if times else math.inf,
+        episodes=len(results),
+    )
 
 
 def eval_env_config(base: EnvConfig, tracks: Iterable[str], protocol: EvalProtocol) -> EnvConfig:

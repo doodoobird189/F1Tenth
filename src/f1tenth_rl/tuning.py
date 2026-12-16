@@ -25,7 +25,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from f1tenth_rl.baselines import PARAM_MODELS, BaselineName, make_baseline
 from f1tenth_rl.env.config import EnvConfig
 from f1tenth_rl.env.racing_env import RacingEnv
-from f1tenth_rl.evaluation.runner import EpisodeResult, EvalProtocol, eval_env_config, evaluate
+from f1tenth_rl.evaluation.runner import (
+    EpisodeResult,
+    EvalProtocol,
+    Summary,
+    eval_env_config,
+    evaluate,
+    summarise,
+)
 
 
 class Range(BaseModel):
@@ -64,7 +71,8 @@ SEARCH_SPACES: dict[BaselineName, dict[str, Range]] = {
         "bubble_radius": Range(low=0.2, high=1.2),
         "gap_threshold": Range(low=1.0, high=4.0),
         "centre_weight": Range(low=0.0, high=1.0),
-        "steer_gain": Range(low=0.5, high=2.0, log=True),
+        # Lower bound 0.2: with 0.5 the first search's winner sat on the boundary (0.53).
+        "steer_gain": Range(low=0.2, high=2.0, log=True),
         "ahead_half_angle": Range(low=math.radians(5), high=math.radians(20)),
         "speed_per_metre": Range(low=0.6, high=2.0, log=True),
         "steer_slowdown": Range(low=0.0, high=0.8),
@@ -75,7 +83,7 @@ SEARCH_SPACES: dict[BaselineName, dict[str, Range]] = {
 class TuningConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    budget: int = Field(default=64, ge=1)
+    budget: int = Field(default=128, ge=1)
     """Configurations evaluated, including the default."""
     seed: int = 0
     protocol: EvalProtocol = Field(default_factory=lambda: EvalProtocol(starts_per_track=3))
@@ -88,17 +96,20 @@ class Trial:
     results: tuple[EpisodeResult, ...]
 
     @property
+    def summary(self) -> Summary:
+        return summarise(self.results)
+
+    @property
     def completion_rate(self) -> float:
-        return sum(r.outcome == "completed" for r in self.results) / len(self.results)
+        return self.summary.completion_rate
 
     @property
     def mean_lap_time_s(self) -> float:
         """Mean over completed laps; ``inf`` if none completed."""
-        times = [r.lap_time_s for r in self.results if r.lap_time_s is not None]
-        return float(np.mean(times)) if times else math.inf
+        return self.summary.mean_lap_time_s
 
     def sort_key(self) -> tuple[float, float, int]:
-        return (-self.completion_rate, self.mean_lap_time_s, self.index)
+        return (*self.summary.rank_key(), self.index)
 
 
 def sample_candidates(name: BaselineName, budget: int, seed: int) -> list[dict[str, Any]]:

@@ -26,8 +26,8 @@ uv run pytest              # tests; any unexpected warning fails the run
 ```bash
 # Tune a baseline on the validation tracks (Sepang, Austin); writes configs/baselines/<name>.yaml
 # and a full trial log under results/tuning/ (gitignored).
-uv run f1tenth-rl tune pure_pursuit --budget 64 --starts 3 --workers 6
-uv run f1tenth-rl tune follow_the_gap --budget 64 --starts 3 --workers 6
+uv run f1tenth-rl tune pure_pursuit --budget 128 --starts 3 --workers 6
+uv run f1tenth-rl tune follow_the_gap --budget 128 --starts 3 --workers 6
 ```
 
 ## Layout

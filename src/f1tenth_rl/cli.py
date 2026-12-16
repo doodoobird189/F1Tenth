@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,24 +17,11 @@ import yaml
 
 from f1tenth_rl.baselines import BASELINE_NAMES, TUNED_DIR, BaselineName
 from f1tenth_rl.evaluation.runner import EvalProtocol
+from f1tenth_rl.provenance import git_revision, library_versions
 from f1tenth_rl.splits import TRACK_SPLIT
 from f1tenth_rl.tuning import SEARCH_SPACES, Trial, TuningConfig, tune
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
-
-
-def _git_revision() -> str:
-    """Current commit, suffixed with ``-dirty`` if there are uncommitted changes."""
-    try:
-        sha = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True
-        ).stdout.strip()
-        dirty = subprocess.run(
-            ["git", "status", "--porcelain"], capture_output=True, text=True, check=True
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-    return f"{sha}-dirty" if dirty else sha
 
 
 def _summary(trial: Trial) -> dict[str, Any]:
@@ -56,6 +42,7 @@ def cmd_tune(args: argparse.Namespace) -> None:
         seed=args.seed,
         protocol=EvalProtocol(starts_per_track=args.starts, seed=args.seed),
     )
+    revision = git_revision()  # at the start: the run's own outputs make the tree dirty later
     print(f"Tuning {name}: {config.budget} configs x {len(tracks) * args.starts} laps on {tracks}")
     trials = tune(name, tracks, config, workers=args.workers)
     best = trials[0]
@@ -85,7 +72,8 @@ def cmd_tune(args: argparse.Namespace) -> None:
             "seed": config.seed,
             "space": {k: r.model_dump() for k, r in SEARCH_SPACES[name].items()},
         },
-        "git_revision": _git_revision(),
+        "git_revision": revision,
+        "versions": library_versions(),
         "created_utc": stamp,
     }
     TUNED_DIR.mkdir(parents=True, exist_ok=True)
@@ -106,7 +94,7 @@ def main(argv: list[str] | None = None) -> None:
 
     p_tune = sub.add_parser("tune", help="tune a classical baseline on the validation tracks")
     p_tune.add_argument("baseline", choices=BASELINE_NAMES)
-    p_tune.add_argument("--budget", type=int, default=64, help="configurations, incl. defaults")
+    p_tune.add_argument("--budget", type=int, default=128, help="configurations, incl. defaults")
     p_tune.add_argument("--starts", type=int, default=3, help="start poses per validation track")
     p_tune.add_argument("--seed", type=int, default=0)
     p_tune.add_argument("--workers", type=int, default=1, help="parallel processes")
