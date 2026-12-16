@@ -12,13 +12,20 @@ from importlib import metadata
 
 
 def git_revision() -> str:
-    """Current commit, suffixed with ``-dirty`` if there are uncommitted or untracked changes."""
+    """Current commit, suffixed with ``-dirty`` if tracked files have uncommitted changes.
+
+    Untracked files are ignored, as ``git describe --dirty`` does: a run's own outputs (e.g.
+    tuned YAML files) are untracked and must not mark the next run as dirty.
+    """
     try:
         sha = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()
         dirty = subprocess.run(
-            ["git", "status", "--porcelain"], capture_output=True, text=True, check=True
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"

@@ -230,6 +230,26 @@ def test_window_is_local_in_arc_length_despite_uneven_segments() -> None:
     assert seg in window
 
 
+def test_driving_far_off_the_centre_line_is_not_a_teleport() -> None:
+    """Regression: the tracker used to raise once the car was more than the window (2 m) from
+    the centre line, but maps have drivable space beyond the nominal track width."""
+    cl = circle(radius=20.0)
+    tracker = ProgressTracker(cl)
+    angle = 0.5
+    tracker.reset(20.0 * math.cos(angle), 20.0 * math.sin(angle))
+
+    # Drift outwards to 3 m off-centre in small steps, then continue along the track.
+    for r in np.linspace(20.0, 23.0, 16)[1:]:
+        tracker.update(r * math.cos(angle), r * math.sin(angle))
+    step = None
+    for a in np.linspace(angle, angle + 0.2, 11)[1:]:
+        step = tracker.update(23.0 * math.cos(a), 23.0 * math.sin(a))
+
+    assert step is not None
+    assert step.projection.lateral_offset == pytest.approx(-3.0, abs=0.05)
+    assert step.progress > 3.5  # ~0.2 rad of arc on the 20 m centre line, plus the drift offset
+
+
 def test_update_before_reset_raises() -> None:
     with pytest.raises(RuntimeError, match="before reset"):
         ProgressTracker(circle()).update(10.0, 0.0)

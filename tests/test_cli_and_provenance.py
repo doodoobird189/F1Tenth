@@ -70,3 +70,25 @@ def test_tune_command_captures_revision_before_tuning(
 
     assert calls == ["revision", "tune"]
     assert "git_revision: abc1234" in (tmp_path / "configs" / "pure_pursuit.yaml").read_text()
+
+
+def test_untracked_files_do_not_mark_the_revision_dirty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: a run's own (untracked) output files made the next run look dirty."""
+    import subprocess
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q",
+        "--allow-empty", "-m", "init")  # fmt: skip
+    monkeypatch.chdir(tmp_path)
+
+    (tmp_path / "output.yaml").write_text("result: 1\n")
+    assert not git_revision().endswith("-dirty")
+
+    (tmp_path / "tracked.txt").write_text("a\n")
+    git("add", "tracked.txt")
+    assert git_revision().endswith("-dirty")

@@ -246,6 +246,7 @@ class ProgressTracker:
         self._centerline = centerline
         self._window_m = window_m
         self._last: Projection | None = None
+        self._last_xy: tuple[float, float] | None = None
         self._progress = 0.0
 
     @property
@@ -264,6 +265,7 @@ class ProgressTracker:
         cl = self._centerline
         candidates = None if s_hint is None else cl.window(cl.segment_at(s_hint), self._window_m)
         self._last = cl.project(x, y, candidates)
+        self._last_xy = (x, y)
         self._progress = 0.0
         return self._last
 
@@ -271,23 +273,27 @@ class ProgressTracker:
         """Advance to the new position and return the progress made.
 
         Raises:
-            RuntimeError: if called before :meth:`reset`, or if the position is further than
-                ``window_m`` from every segment in the search window. That means the car
-                teleported (a missing reset or a broken caller), since a car on the track is
-                always within about a track half-width of the centre line.
+            RuntimeError: if called before :meth:`reset`, or if the car moved further than
+                ``window_m`` since the previous update. That is a teleport (a missing reset or a
+                broken caller): the local search window would no longer contain the car.
+
+        Being far from the centre line is *not* an error: the occupancy maps have drivable
+        space beyond the nominal track width, so a car can be 2 m off-centre without crashing.
         """
-        if self._last is None:
+        if self._last is None or self._last_xy is None:
             raise RuntimeError("ProgressTracker.update called before reset")
+        moved = math.hypot(x - self._last_xy[0], y - self._last_xy[1])
+        if moved > self._window_m:
+            raise RuntimeError(
+                f"Moved {moved:.2f} m in one update (window {self._window_m} m); "
+                "call reset() after teleporting the car."
+            )
         candidates = self._centerline.window(self._last.segment, self._window_m)
         proj = self._centerline.project(x, y, candidates)
-        if proj.distance > self._window_m:
-            raise RuntimeError(
-                f"Position is {proj.distance:.2f} m from the centre line near the previous "
-                f"position (window {self._window_m} m); call reset() after teleporting the car."
-            )
         delta = self._centerline.signed_ds(self._last.s, proj.s)
         self._progress += delta
         self._last = proj
+        self._last_xy = (x, y)
         laps = max(0, math.floor(self._progress / self._centerline.length))
         return ProgressStep(
             delta_s=delta, progress=self._progress, laps_completed=laps, projection=proj
