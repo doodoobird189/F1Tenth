@@ -47,7 +47,9 @@ class AgentConfig(BaseModel):
 
     # --- periodic validation for checkpoint selection
     eval_every_steps: int = Field(default=25_000, ge=1)
-    eval_starts_per_track: int = Field(default=2, ge=1)
+    eval_starts_per_track: int = Field(default=3, ge=1)
+    """Starts per validation track. 3 x 2 tracks = 6 laps: with 4 laps (the pilot) one crash
+    moved the completion rate by 25 points, making checkpoint selection noisy."""
     eval_time_limit_s: float = Field(default=200.0, gt=0)
 
     # --- resumability
