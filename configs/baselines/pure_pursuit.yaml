@@ -1,0 +1,55 @@
+controller: pure_pursuit
+params:
+  lookahead_min: 0.9919734346469038
+  lookahead_gain: 0.08770487499254054
+  max_lateral_accel: 7.048791899803673
+  max_brake_decel: 5.1769317051776165
+  raceline_blend: 0.32989583249393584
+validation:
+  tracks:
+  - Austin
+  - Sepang
+  protocol:
+    starts_per_track: 3
+    lateral_noise_m: 0.1
+    yaw_noise_rad: 0.05
+    time_limit_s: 200.0
+    seed: 0
+  completion_rate: 1.0
+  mean_lap_time_s: 66.358
+  episodes: 6
+  default_params_rank: 12
+search:
+  method: random search, defaults as candidate 0
+  budget: 128
+  seed: 0
+  space:
+    lookahead_min:
+      low: 0.5
+      high: 2.0
+      log: false
+    lookahead_gain:
+      low: 0.0
+      high: 0.5
+      log: false
+    max_lateral_accel:
+      low: 3.0
+      high: 9.0
+      log: false
+    max_brake_decel:
+      low: 3.0
+      high: 9.0
+      log: false
+    raceline_blend:
+      low: 0.0
+      high: 1.0
+      log: false
+git_revision: cb01900
+versions:
+  python: 3.12.14
+  numpy: 2.5.5
+  numba: 0.68.1
+  torch: 2.11.0+cu128
+  stable-baselines3: 2.9.2
+  gymnasium: 1.4.0
+created_utc: 20261216T121759Z

@@ -73,7 +73,9 @@ SEARCH_SPACES: dict[BaselineName, dict[str, Range]] = {
         "centre_weight": Range(low=0.0, high=1.0),
         # Lower bound 0.2: with 0.5 the first search's winner sat on the boundary (0.53).
         "steer_gain": Range(low=0.2, high=2.0, log=True),
-        "ahead_half_angle": Range(low=math.radians(5), high=math.radians(20)),
+        # Lower bound = about one LiDAR block (blocks are 2.5 deg wide, centred at +/-1.25 deg):
+        # the narrowest meaningful "straight ahead" sector. With 5 deg the winner hit the bound.
+        "ahead_half_angle": Range(low=math.radians(1.5), high=math.radians(20)),
         "speed_per_metre": Range(low=0.6, high=2.0, log=True),
         "steer_slowdown": Range(low=0.0, high=0.8),
     },
