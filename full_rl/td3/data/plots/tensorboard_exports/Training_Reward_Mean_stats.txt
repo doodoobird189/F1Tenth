@@ -1,9 +1,0 @@
-Statistics for Training/Reward_Mean
-==================================================
-Total data points: 2975
-Min value: 0.142497
-Max value: 0.733824
-Mean value: 0.685907
-Std deviation: 0.061253
-Final value: 0.705131
-Final 10 mean: 0.718927

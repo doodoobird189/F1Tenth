@@ -1,9 +1,0 @@
-Statistics for SAC/Alpha
-==================================================
-Total data points: 5950
-Min value: 1.000000
-Max value: 1.000000
-Mean value: 1.000000
-Std deviation: 0.000000
-Final value: 1.000000
-Final 10 mean: 1.000000

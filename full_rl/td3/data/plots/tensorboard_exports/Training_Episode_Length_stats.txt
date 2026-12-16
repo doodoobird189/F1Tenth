@@ -1,9 +1,0 @@
-Statistics for Training/Episode_Length
-==================================================
-Total data points: 1213
-Min value: 45.000000
-Max value: 4000.000000
-Mean value: 2473.532564
-Std deviation: 1792.334019
-Final value: 4000.000000
-Final 10 mean: 3607.600000

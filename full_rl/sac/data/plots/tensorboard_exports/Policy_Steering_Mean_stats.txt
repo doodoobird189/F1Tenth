@@ -1,9 +1,0 @@
-Statistics for Policy/Steering_Mean
-==================================================
-Total data points: 5950
-Min value: -0.090696
-Max value: 0.776956
-Mean value: 0.002335
-Std deviation: 0.023833
-Final value: 0.000082
-Final 10 mean: -0.003259

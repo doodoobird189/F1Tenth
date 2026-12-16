@@ -1,9 +1,0 @@
-Statistics for Training/Episode_Reward
-==================================================
-Total data points: 1213
-Min value: -16.523249
-Max value: 2982.683350
-Mean value: 1745.892307
-Std deviation: 1305.758153
-Final value: 2943.169922
-Final 10 mean: 2609.374566

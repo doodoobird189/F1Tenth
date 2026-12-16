@@ -4,6 +4,7 @@ Commands:
     tune <baseline>   Random-search a baseline on the validation tracks and save the winner.
     train <algo>      Train TD3 or SAC on the training tracks (checkpoints chosen on validation).
     evaluate <exp>    Final evaluation of all controllers on the held-out test tracks (once).
+    publish <exp>     Copy the final report into docs/results/ and update the README.
 """
 
 from __future__ import annotations
@@ -125,6 +126,13 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
     print((out_dir / "report.md").read_text())
 
 
+def cmd_publish(args: argparse.Namespace) -> None:
+    from f1tenth_rl.publish import publish
+
+    dest = publish(args.experiment, RESULTS_DIR.parent)
+    print(f"Published {args.experiment}: {dest} and README.md updated")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="f1tenth-rl", description="F1TENTH RL experiments")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -153,6 +161,10 @@ def main(argv: list[str] | None = None) -> None:
     p_eval.add_argument("experiment", help="experiment name under runs/")
     p_eval.add_argument("--workers", type=int, default=1, help="parallel processes")
     p_eval.set_defaults(func=cmd_evaluate)
+
+    p_pub = sub.add_parser("publish", help="publish final results into docs/ and the README")
+    p_pub.add_argument("experiment")
+    p_pub.set_defaults(func=cmd_publish)
 
     args = parser.parse_args(argv)
     args.func(args)
