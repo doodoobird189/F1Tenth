@@ -4,8 +4,9 @@
 #   scripts/run_experiment.sh <name> <steps> <parallel> <algo:seed> [<algo:seed> ...]
 #   scripts/run_experiment.sh pilot 300000 2 td3:0 sac:0
 #
-# - Runs from a git worktree pinned to the current commit, so editing the main checkout cannot
-#   affect running jobs (docs/decisions/0007). Refuses to start if tracked files are modified.
+# - A new experiment is pinned to the current commit (refused if tracked files are modified);
+#   it runs from a git worktree of that commit, so editing the main checkout cannot affect it.
+#   Resuming always uses the experiment's recorded commit, whatever HEAD is now.
 # - Detaches with setsid + nohup: the jobs survive the terminal or agent session ending.
 # - Idempotent: re-running the same command after a crash or reboot resumes unfinished runs from
 #   their checkpoints and skips finished ones. All runs of one experiment share one commit.
@@ -25,8 +26,8 @@ OUT=$REPO/runs/$NAME
 LOGS=$OUT/logs
 
 if [ "${F1TENTH_DETACHED:-0}" != 1 ]; then
-    if [ -n "$(git -C "$REPO" status --porcelain --untracked-files=no)" ]; then
-        echo "Refusing to start: tracked files have uncommitted changes" >&2
+    if [ ! -f "$OUT/commit" ] && [ -n "$(git -C "$REPO" status --porcelain --untracked-files=no)" ]; then
+        echo "Refusing to start a new experiment: tracked files have uncommitted changes" >&2
         exit 1
     fi
     mkdir -p "$LOGS"
@@ -36,12 +37,12 @@ if [ "${F1TENTH_DETACHED:-0}" != 1 ]; then
     exit 0
 fi
 
-SHA=$(git -C "$REPO" rev-parse --short HEAD)
-if [ -f "$OUT/commit" ] && [ "$(cat "$OUT/commit")" != "$SHA" ]; then
-    echo "$OUT was started at $(cat "$OUT/commit"), HEAD is $SHA; check out that commit" >&2
-    exit 1
+if [ -f "$OUT/commit" ]; then
+    SHA=$(cat "$OUT/commit")  # resuming: the experiment's own commit, not HEAD
+else
+    SHA=$(git -C "$REPO" rev-parse --short HEAD)
+    echo "$SHA" > "$OUT/commit"
 fi
-echo "$SHA" > "$OUT/commit"
 
 WT=$(dirname "$REPO")/F1Tenth-worktrees/$SHA
 [ -d "$WT" ] || git -C "$REPO" worktree add --detach "$WT" "$SHA"

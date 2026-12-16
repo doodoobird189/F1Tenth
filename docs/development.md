@@ -37,7 +37,8 @@ Training runs are long, so launch them detached and pinned to a commit:
 scripts/run_experiment.sh pilot 300000 2 td3:0 sac:0
 tail -f runs/pilot/logs/scheduler.log
 # After a crash or reboot, run the same command again: unfinished runs resume from their last
-# checkpoint (every 50k steps) and finished runs are skipped.
+# checkpoint (every 25k steps), using the experiment's
+# original commit and finished runs are skipped.
 ```
 
 A single run can also be started in the foreground with `uv run f1tenth-rl train sac --seed 0`.
