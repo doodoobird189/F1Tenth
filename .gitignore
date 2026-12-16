@@ -195,3 +195,6 @@ f1tenth_drl/
 # ====================================
 # Downloaded track files (GPL-3.0, fetched by `python -m f1tenth_rl.track_files`)
 /data/
+
+# Generated results (trial logs, evaluation outputs); curated summaries are committed elsewhere
+/results/

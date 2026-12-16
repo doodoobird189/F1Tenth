@@ -21,6 +21,15 @@ uv run pyright             # type check: strict for src/, standard for tests/
 uv run pytest              # tests; any unexpected warning fails the run
 ```
 
+## Experiments
+
+```bash
+# Tune a baseline on the validation tracks (Sepang, Austin); writes configs/baselines/<name>.yaml
+# and a full trial log under results/tuning/ (gitignored).
+uv run f1tenth-rl tune pure_pursuit --budget 64 --starts 3 --workers 6
+uv run f1tenth-rl tune follow_the_gap --budget 64 --starts 3 --workers 6
+```
+
 ## Layout
 
 | Path | What |
@@ -33,6 +42,9 @@ uv run pytest              # tests; any unexpected warning fails the run
 | `src/f1tenth_rl/raceline.py` | Race lines, blending towards the centre line, curvature speed profiles |
 | `src/f1tenth_rl/controllers/` | `Controller` protocol, Pure Pursuit, Follow-the-Gap |
 | `src/f1tenth_rl/evaluation/` | Reproducible evaluation runner (paired start poses, measured metrics) |
+| `src/f1tenth_rl/baselines.py`, `tuning.py` | Build baselines by name; random-search tuning |
+| `src/f1tenth_rl/cli.py` | `f1tenth-rl` command-line entry point |
+| `configs/baselines/` | Tuned baseline parameters (committed, with provenance) |
 | `tests/` | Unit tests and simulator smoke tests |
 | `third_party/f110_gym/` | Vendored simulator core, unmodified (see `VENDORED.md`) |
 | `data/tracks/` | Downloaded track files (gitignored, GPL-3.0) |
