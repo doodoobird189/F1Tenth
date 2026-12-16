@@ -17,10 +17,8 @@ from f110_gym.envs.base_classes import Integrator, Simulator  # pyright: ignore[
 from numpy.typing import NDArray
 
 from f1tenth_rl.env.config import VehicleParams
+from f1tenth_rl.env.observation import LIDAR_BEAMS, LIDAR_FOV_RAD
 from f1tenth_rl.track_files import TrackFiles
-
-LIDAR_BEAMS = 1080
-"""Beams per scan in the simulator (its default ``num_beams``), over a 4.7 rad field of view."""
 
 
 @dataclass(frozen=True)
@@ -52,6 +50,12 @@ class SimulatorAdapter:
                 seed=seed,
                 time_step=sim_dt,
                 integrator=Integrator.RK4,
+            )
+        scanner = self._sim.agents[0].scan_simulator
+        if (int(scanner.num_beams), float(scanner.fov)) != (LIDAR_BEAMS, LIDAR_FOV_RAD):
+            raise RuntimeError(
+                f"Simulator LiDAR ({scanner.num_beams} beams, {scanner.fov} rad) does not match "
+                f"the observation's assumption ({LIDAR_BEAMS} beams, {LIDAR_FOV_RAD} rad)"
             )
         self._map: Path | None = None
 

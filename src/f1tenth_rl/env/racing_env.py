@@ -98,6 +98,17 @@ class RacingEnv(gym.Env[Obs, Action]):
         return self._scaler
 
     @property
+    def observation_spec(self) -> ObservationSpec:
+        """Layout and scaling of observations (sensor-only controllers decode LiDAR with it)."""
+        return self._obs_spec
+
+    def track_length(self, track: str) -> float:
+        """Centre-line length of a track in this env's pool, metres."""
+        if track not in self._tracks:
+            raise ValueError(f"Track {track!r} is not in this env's pool {list(self._tracks)}")
+        return self._tracks[track][1].length
+
+    @property
     def centerline(self) -> Centerline:
         """Centre line of the current episode's track."""
         return self._require_tracker().centerline

@@ -13,7 +13,7 @@ from gymnasium.utils.env_checker import check_env
 from f1tenth_rl.env import EnvConfig, RacingEnv
 from f1tenth_rl.track_files import TrackDataError, get_track
 
-TRACK = "Spielberg"
+TRACK = "Catalunya"  # a training track: development never touches test tracks
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -178,16 +178,16 @@ def test_full_lap_truncates_with_lap_time() -> None:
 
 
 def test_multi_track_pool_samples_both_tracks() -> None:
-    env = make_env(tracks=("Spielberg", "BrandsHatch"))
+    env = make_env(tracks=("Catalunya", "Monza"))
     seen = {env.reset(seed=seed)[1]["track"] for seed in range(12)}
-    assert seen == {"Spielberg", "BrandsHatch"}
+    assert seen == {"Catalunya", "Monza"}
 
 
 def test_invalid_reset_options_are_rejected(env: RacingEnv) -> None:
     with pytest.raises(ValueError, match="Unknown reset options"):
         env.reset(options={"start": 3.0})
     with pytest.raises(ValueError, match="not in this env's pool"):
-        env.reset(options={"track": "Monza"})
+        env.reset(options={"track": "Spa"})
     with pytest.raises(ValueError, match="leaves the track"):
         env.reset(options={"s": 10.0, "lateral_offset": 1.5})
 

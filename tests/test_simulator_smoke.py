@@ -21,21 +21,21 @@ VEHICLE_PARAMS = {
 
 
 @pytest.fixture(scope="module")
-def spielberg() -> TrackFiles:
+def catalunya() -> TrackFiles:
     try:
-        return get_track("Spielberg")
+        return get_track("Catalunya")
     except TrackDataError as exc:
         pytest.fail(f"{exc}\nDownload the tracks with: python -m f1tenth_rl.track_files")
 
 
-def test_drive_straight_from_centerline_start(spielberg: TrackFiles) -> None:
-    centerline = np.loadtxt(spielberg.centerline, delimiter=",", comments="#")
+def test_drive_straight_from_centerline_start(catalunya: TrackFiles) -> None:
+    centerline = np.loadtxt(catalunya.centerline, delimiter=",", comments="#")
     start, ahead = centerline[0, :2], centerline[5, :2]
     yaw = np.arctan2(*(ahead - start)[::-1])
 
     sim = Simulator(VEHICLE_PARAMS, num_agents=1, seed=0, time_step=0.01,
                     integrator=Integrator.RK4)  # fmt: skip
-    sim.set_map(str(spielberg.map_yaml), ".png")
+    sim.set_map(str(catalunya.map_yaml), ".png")
     sim.reset(np.array([[start[0], start[1], yaw]]))
 
     obs = None

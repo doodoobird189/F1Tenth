@@ -29,6 +29,10 @@ uv run pytest              # tests; any unexpected warning fails the run
 | `src/f1tenth_rl/track.py` | Centre-line geometry, net progress, lap counting |
 | `src/f1tenth_rl/env/` | `RacingEnv` (Gymnasium) and its config, actions, observation, reward |
 | `src/f1tenth_rl/env/simulator.py` | The only module that touches the untyped simulator |
+| `src/f1tenth_rl/splits.py` | The fixed train / validation / test track split (test access guarded) |
+| `src/f1tenth_rl/raceline.py` | Race lines, blending towards the centre line, curvature speed profiles |
+| `src/f1tenth_rl/controllers/` | `Controller` protocol, Pure Pursuit, Follow-the-Gap |
+| `src/f1tenth_rl/evaluation/` | Reproducible evaluation runner (paired start poses, measured metrics) |
 | `tests/` | Unit tests and simulator smoke tests |
 | `third_party/f110_gym/` | Vendored simulator core, unmodified (see `VENDORED.md`) |
 | `data/tracks/` | Downloaded track files (gitignored, GPL-3.0) |

@@ -21,8 +21,21 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+LIDAR_BEAMS = 1080
+"""Beams per scan, ordered right to left."""
+LIDAR_FOV_RAD = 4.7
+"""Field of view; beam ``i`` points at ``-FOV/2 + i * FOV / (BEAMS - 1)`` (0 = straight ahead)."""
+
 NUM_DYNAMICS = 2
 NUM_ACTION_HISTORY = 4
+
+
+def lidar_block_angles(blocks: int) -> NDArray[np.float64]:
+    """Mean beam angle of each min-pooled block, in radians (negative = right)."""
+    if LIDAR_BEAMS % blocks != 0:
+        raise ValueError(f"blocks must divide {LIDAR_BEAMS}")
+    beams = -LIDAR_FOV_RAD / 2 + np.arange(LIDAR_BEAMS) * LIDAR_FOV_RAD / (LIDAR_BEAMS - 1)
+    return beams.reshape(blocks, -1).mean(axis=1)
 
 
 @dataclass(frozen=True)

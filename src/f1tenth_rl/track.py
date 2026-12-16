@@ -32,6 +32,17 @@ _MIN_POINTS = 3
 _DUPLICATE_TOL_M = 1e-9
 
 
+def distinct_vertex_mask(points: FloatArray) -> NDArray[np.bool_]:
+    """True for vertices to keep on a closed loop: drops any vertex that duplicates its successor,
+    including a closing vertex that repeats the first one.
+
+    Use it to filter per-vertex data (e.g. race-line speeds) consistently with the geometry.
+    """
+    pts = np.asarray(points, dtype=np.float64)
+    nxt = np.roll(pts, -1, axis=0)
+    return np.linalg.norm(nxt - pts, axis=1) > _DUPLICATE_TOL_M
+
+
 @dataclass(frozen=True)
 class Projection:
     """Where a position lies relative to the centre line."""
@@ -101,9 +112,7 @@ class Centerline:
         if np.any(w_r < 0) or np.any(w_l < 0):
             raise ValueError("track widths must be non-negative")
 
-        # Drop vertices that duplicate their successor (including a repeated closing vertex).
-        nxt = np.roll(pts, -1, axis=0)
-        keep = np.linalg.norm(nxt - pts, axis=1) > _DUPLICATE_TOL_M
+        keep = distinct_vertex_mask(pts)
         pts, w_r, w_l = pts[keep], w_r[keep], w_l[keep]
         if pts.shape[0] < _MIN_POINTS:
             raise ValueError(f"need at least {_MIN_POINTS} distinct vertices, got {pts.shape[0]}")

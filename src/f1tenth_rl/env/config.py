@@ -11,7 +11,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-_SIM_LIDAR_BEAMS = 1080  # mirrors simulator.LIDAR_BEAMS; kept here to avoid an import cycle
+from f1tenth_rl.env.observation import LIDAR_BEAMS
 
 
 class VehicleParams(BaseModel):
@@ -101,8 +101,8 @@ class EnvConfig(BaseModel):
             raise ValueError("speed_min must be below speed_max")
         if self.speed_max > self.vehicle.v_max:
             raise ValueError("speed_max exceeds the vehicle's v_max")
-        if _SIM_LIDAR_BEAMS % self.lidar_blocks != 0:
-            raise ValueError(f"lidar_blocks must divide {_SIM_LIDAR_BEAMS}")
+        if LIDAR_BEAMS % self.lidar_blocks != 0:
+            raise ValueError(f"lidar_blocks must divide {LIDAR_BEAMS}")
         if len(set(self.tracks)) != len(self.tracks):
             raise ValueError("tracks contains duplicates")
         return self

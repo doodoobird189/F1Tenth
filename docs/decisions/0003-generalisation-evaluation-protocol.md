@@ -1,6 +1,6 @@
 # 0003. Evaluate generalisation to held-out tracks across seeds
 
-- **Status:** accepted
+- **Status:** accepted; amended by 0006 (concrete split, 4 test tracks)
 - **Date:** 2026-12-16
 
 ## Context
