@@ -1,0 +1,84 @@
+experiment: /home/doodoobird189/projects/F1Tenth/runs/main
+tracks:
+- BrandsHatch
+- Nuerburgring
+- Spielberg
+- YasMarina
+protocol:
+  starts_per_track: 10
+  lateral_noise_m: 0.1
+  yaw_noise_rad: 0.05
+  time_limit_s: 200.0
+  seed: 1
+controllers:
+- family: sac
+  seed: 0
+- family: sac
+  seed: 1
+- family: sac
+  seed: 2
+- family: sac
+  seed: 3
+- family: sac
+  seed: 4
+- family: td3
+  seed: 0
+- family: td3
+  seed: 1
+- family: td3
+  seed: 2
+- family: td3
+  seed: 3
+- family: td3
+  seed: 4
+- family: pure_pursuit
+  seed: null
+- family: follow_the_gap
+  seed: null
+env:
+  tracks:
+  - BrandsHatch
+  - Nuerburgring
+  - Spielberg
+  - YasMarina
+  sim_dt: 0.01
+  action_repeat: 5
+  speed_min: 1.0
+  speed_max: 8.0
+  lidar_blocks: 108
+  lidar_max_range: 10.0
+  yaw_rate_scale: 4.0
+  max_episode_steps: 4000
+  max_laps: 1
+  spawn_lateral_noise_m: 0.3
+  spawn_yaw_noise_rad: 0.1
+  progress_window_m: 2.0
+  crash_penalty: 10.0
+  steer_rate_weight: 0.1
+  vehicle:
+    mu: 1.0489
+    C_Sf: 4.718
+    C_Sr: 5.4562
+    lf: 0.15875
+    lr: 0.17145
+    h: 0.074
+    m: 3.74
+    I: 0.04712
+    s_min: -0.4189
+    s_max: 0.4189
+    sv_min: -3.2
+    sv_max: 3.2
+    v_switch: 7.319
+    a_max: 9.51
+    v_min: -5.0
+    v_max: 20.0
+    width: 0.31
+    length: 0.58
+git_revision: 408e05b
+versions:
+  python: 3.12.14
+  numpy: 2.5.5
+  numba: 0.68.1
+  torch: 2.11.0+cu128
+  stable-baselines3: 2.9.2
+  gymnasium: 1.4.0
