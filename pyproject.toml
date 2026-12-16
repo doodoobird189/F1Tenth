@@ -54,8 +54,8 @@ explicit = true
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
-# full_rl/ is the archived v1 code (removed once v2 reproduces a lap); third_party/ is vendored.
-extend-exclude = ["full_rl", "third_party"]
+# third_party/ is vendored upstream code, kept byte-for-byte.
+extend-exclude = ["third_party"]
 
 [tool.ruff.lint]
 select = [
@@ -72,7 +72,7 @@ select = [
 
 [tool.pyright]
 include = ["src", "tests"]
-exclude = ["full_rl", "third_party", "**/__pycache__", ".venv"]
+exclude = ["third_party", "**/__pycache__", ".venv"]
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"

@@ -1,7 +1,6 @@
 # Development (v2)
 
-The v2 code lives in `src/f1tenth_rl/`. `full_rl/` is the archived v1 code and is excluded from
-linting, type checks and tests.
+The code lives in `src/f1tenth_rl/`. The original v1 code is archived at the git tag `v1-thesis`.
 
 ## Setup
 
@@ -57,6 +56,8 @@ A single run can also be started in the foreground with `uv run f1tenth-rl train
 | `src/f1tenth_rl/evaluation/` | Reproducible evaluation runner (paired start poses, measured metrics) |
 | `src/f1tenth_rl/baselines.py`, `tuning.py` | Build baselines by name; random-search tuning |
 | `src/f1tenth_rl/cli.py` | `f1tenth-rl` command-line entry point |
+| `src/f1tenth_rl/final_eval.py`, `publish.py` | Final held-out evaluation; publishing results into the README |
+| `docs/results/` | Published final reports (generated, committed) |
 | `configs/baselines/` | Tuned baseline parameters (committed, with provenance) |
 | `src/f1tenth_rl/agents/` | SB3 TD3/SAC: config, resumable training, policy as a Controller |
 | `scripts/run_experiment.sh` | Detached, resumable, commit-pinned launcher for training runs |
