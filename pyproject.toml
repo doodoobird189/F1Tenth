@@ -8,7 +8,9 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "f110-gym",
+    "gymnasium>=1.0,<2",
     "numpy>=2.0",
+    "pydantic>=2.7,<3",
 ]
 
 [dependency-groups]

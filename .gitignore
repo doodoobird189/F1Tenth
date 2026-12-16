@@ -28,12 +28,13 @@ MANIFEST
 # ====================================
 # Virtual Environments
 # ====================================
-venv/
-env/
-ENV/
-env.bak/
-venv.bak/
-.venv/
+# Anchored to the repo root: an unanchored `env/` also matched src/f1tenth_rl/env/.
+/venv/
+/env/
+/ENV/
+/env.bak/
+/venv.bak/
+/.venv/
 
 # ====================================
 # PyTorch & Deep Learning

@@ -25,7 +25,10 @@ uv run pytest              # tests; any unexpected warning fails the run
 
 | Path | What |
 |---|---|
-| `src/f1tenth_rl/` | The package |
+| `src/f1tenth_rl/track_files.py` | Download and locate track files |
+| `src/f1tenth_rl/track.py` | Centre-line geometry, net progress, lap counting |
+| `src/f1tenth_rl/env/` | `RacingEnv` (Gymnasium) and its config, actions, observation, reward |
+| `src/f1tenth_rl/env/simulator.py` | The only module that touches the untyped simulator |
 | `tests/` | Unit tests and simulator smoke tests |
 | `third_party/f110_gym/` | Vendored simulator core, unmodified (see `VENDORED.md`) |
 | `data/tracks/` | Downloaded track files (gitignored, GPL-3.0) |
