@@ -90,3 +90,19 @@ def test_runs_with_different_env_configs_are_not_comparable(
     cfg_path.write_text(yaml.safe_dump(record))
     with pytest.raises(RuntimeError, match="different env configs"):
         discover_jobs(exp)
+
+
+def test_report_can_be_rebuilt_from_saved_episodes(experiment: Path, tmp_path: Path) -> None:
+    from f1tenth_rl.final_eval import regenerate_report
+
+    out = tmp_path / "final"
+    run_final_evaluation(experiment, out, [TRACK], protocol=PROTOCOL, n_boot=100)
+    original = (out / "report.md").read_text()
+    episodes_before = (out / "episodes.jsonl").read_text()
+
+    regenerate_report(out, n_boot=100)
+    regenerate_report(out, n_boot=100)  # idempotent: the first report is preserved only once
+
+    assert (out / "report-pooled-iqm.md").read_text() == original
+    assert (out / "episodes.jsonl").read_text() == episodes_before  # no new simulation
+    assert "Worst track" in (out / "report.md").read_text()

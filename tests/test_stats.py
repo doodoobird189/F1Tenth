@@ -74,3 +74,17 @@ def test_probability_of_improvement_averages_over_shared_tracks_only() -> None:
     a = {"t1": np.array([2.0]), "t2": np.array([0.0]), "only_a": np.array([9.0])}
     b = {"t1": np.array([1.0]), "t2": np.array([1.0])}
     assert probability_of_improvement(a, b) == pytest.approx(0.5)
+
+
+def test_aggregate_does_not_trim_away_a_failing_track() -> None:
+    """Regression: pooled IQM dropped the worst 25% of runs, which with 1 hard track out of 4
+    was the whole hard track (the first final report showed 98% completion for agents that
+    crash on most YasMarina laps)."""
+    from f1tenth_rl.evaluation.stats import mean_of_track_means
+
+    completion = {t: np.ones(5) for t in ("a", "b", "c")} | {"hard": np.zeros(5)}
+
+    assert pooled_iqm(completion) == 1.0  # the old headline: the failing track vanishes
+    assert mean_of_track_means(completion) == pytest.approx(0.75)
+    ci = stratified_bootstrap_ci(completion, n_boot=200)
+    assert ci.point == pytest.approx(0.75) and ci.high <= 0.75 + 1e-12

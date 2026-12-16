@@ -173,12 +173,42 @@ def run_final_evaluation(
     }
     # The types-pyyaml stub leaves one parameter (`width`) partially Unknown; the call is fine.
     (out_dir / "meta.yaml").write_text(yaml.safe_dump(meta, sort_keys=False))  # pyright: ignore[reportUnknownMemberType]
+    (out_dir / "report.md").write_text(
+        _report(rows, meta, analysis_revision=revision, n_boot=n_boot)
+    )
+    return out_dir
+
+
+def regenerate_report(out_dir: Path, n_boot: int = 5000) -> Path:
+    """Rebuild ``report.md`` from the saved episodes, without running any simulation.
+
+    The first report is kept once as ``report-pooled-iqm.md``: it used pooled IQM, which trimmed
+    away a failing track, and the change of statistic was made after seeing it
+    (docs/decisions/0009), so both stay visible.
+    """
+    episodes = out_dir / "episodes.jsonl"
+    if not episodes.is_file():
+        raise FileNotFoundError(f"No saved episodes at {episodes}")
+    rows = [json.loads(line) for line in episodes.read_text().splitlines()]
+    meta: Any = yaml.safe_load((out_dir / "meta.yaml").read_text())
+    first = out_dir / "report-pooled-iqm.md"
+    if not first.exists():
+        (out_dir / "report.md").rename(first)
+    report = _report(rows, meta, analysis_revision=git_revision(), n_boot=n_boot)
+    (out_dir / "report.md").write_text(report)
+    return out_dir / "report.md"
+
+
+def _report(
+    rows: Sequence[dict[str, Any]], meta: dict[str, Any], analysis_revision: str, n_boot: int
+) -> str:
+    tracks = meta["tracks"]
+    starts = meta["protocol"]["starts_per_track"]
     header = (
         f"## Final evaluation on held-out tracks: {', '.join(tracks)}\n\n"
-        f"{protocol.starts_per_track} start poses per track, identical for every controller. "
+        f"{starts} start poses per track, identical for every controller. "
         f"Effective lap speed = track length / lap time, with a crash or timeout counted as 0. "
-        f"Code revision `{revision}`."
+        f"Evaluated at revision `{meta['git_revision']}`; report generated at "
+        f"`{analysis_revision}`."
     )
-    report = markdown_report(run_scores(rows), FAMILIES, LABELS, header=header, n_boot=n_boot)
-    (out_dir / "report.md").write_text(report)
-    return out_dir
+    return markdown_report(run_scores(rows), FAMILIES, LABELS, header=header, n_boot=n_boot)

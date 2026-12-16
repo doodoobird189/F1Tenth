@@ -68,6 +68,7 @@ def test_markdown_report_contains_all_sections_and_labels() -> None:
 
     assert report.startswith("## Results")
     assert "| TD3 | 4 |" in report
+    assert "(B) |" in report  # worst-track column names follow-the-gap's weakest track
     assert "| Follow-the-Gap | 2 |" in report
     assert "SAC" not in report  # families without runs are omitted
     assert "Probability of improvement" in report

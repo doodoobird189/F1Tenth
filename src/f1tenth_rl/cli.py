@@ -4,6 +4,7 @@ Commands:
     tune <baseline>   Random-search a baseline on the validation tracks and save the winner.
     train <algo>      Train TD3 or SAC on the training tracks (checkpoints chosen on validation).
     evaluate <exp>    Final evaluation of all controllers on the held-out test tracks (once).
+    report <exp>      Rebuild the final report from saved episodes (no simulation).
     publish <exp>     Copy the final report into docs/results/ and update the README.
 """
 
@@ -126,6 +127,13 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
     print((out_dir / "report.md").read_text())
 
 
+def cmd_report(args: argparse.Namespace) -> None:
+    from f1tenth_rl.final_eval import regenerate_report
+
+    path = regenerate_report(RESULTS_DIR / "final" / args.experiment)
+    print(path.read_text())
+
+
 def cmd_publish(args: argparse.Namespace) -> None:
     from f1tenth_rl.publish import publish
 
@@ -161,6 +169,10 @@ def main(argv: list[str] | None = None) -> None:
     p_eval.add_argument("experiment", help="experiment name under runs/")
     p_eval.add_argument("--workers", type=int, default=1, help="parallel processes")
     p_eval.set_defaults(func=cmd_evaluate)
+
+    p_rep = sub.add_parser("report", help="rebuild the final report from saved episodes")
+    p_rep.add_argument("experiment")
+    p_rep.set_defaults(func=cmd_report)
 
     p_pub = sub.add_parser("publish", help="publish final results into docs/ and the README")
     p_pub.add_argument("experiment")

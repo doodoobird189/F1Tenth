@@ -3,6 +3,8 @@
 Follows Agarwal et al. (2021), "Deep RL at the Edge of the Statistical Precipice", implemented
 directly in numpy:
 
+- **Mean of per-track means** (headline aggregate): each track weighs equally, so a track where
+  a controller fails cannot be trimmed away. Pooled IQM did exactly that (docs/decisions/0009).
 - **IQM** (interquartile mean): the mean of the middle 50% of runs (scipy's ``trim_mean``
   convention, implemented here to avoid depending directly on scipy). Robust to a single freak seed
   (unlike the mean) while using more data than the median.
@@ -43,6 +45,17 @@ def pooled_iqm(scores: Scores) -> float:
     return iqm(np.concatenate([np.asarray(v, dtype=np.float64) for v in scores.values()]))
 
 
+def mean_of_track_means(scores: Scores) -> float:
+    """Mean over tracks of the mean over runs on each track: every track weighs the same.
+
+    Use this, not :func:`pooled_iqm`, to aggregate across tracks of different difficulty. Pooled
+    IQM trims the worst 25% of runs, and with one hard track out of four that is the entire hard
+    track: the first final report showed 98% completion for agents that crash on most laps of
+    YasMarina (docs/decisions/0009).
+    """
+    return float(np.mean([np.mean(np.asarray(v, dtype=np.float64)) for v in scores.values()]))
+
+
 @dataclass(frozen=True)
 class Interval:
     point: float
@@ -52,7 +65,7 @@ class Interval:
 
 def stratified_bootstrap_ci(
     scores: Scores,
-    statistic: Callable[[Scores], float] = pooled_iqm,
+    statistic: Callable[[Scores], float] = mean_of_track_means,
     *,
     n_boot: int = 5000,
     confidence: float = 0.95,

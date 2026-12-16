@@ -11,8 +11,10 @@ Per-run scores:
 - **completion rate:** fraction of start poses with a completed lap.
 - **lap time:** mean over completed laps only (NaN if none).
 
-Aggregates use :mod:`f1tenth_rl.evaluation.stats`: IQM with stratified bootstrap CIs over runs,
-and probability of improvement between controllers.
+Aggregates use :mod:`f1tenth_rl.evaluation.stats`: the mean over tracks of per-track means (every
+track weighs equally) with stratified bootstrap CIs over runs, the worst track's completion rate,
+and probability of improvement between controllers. Pooled IQM is not used for the headline: it
+trimmed away a whole failing track (docs/decisions/0009).
 """
 
 from __future__ import annotations
@@ -86,6 +88,8 @@ class FamilySummary:
     runs: int
     effective_speed: Interval
     completion_rate: Interval
+    worst_track: str
+    worst_track_completion: float
 
 
 def summarise_families(
@@ -97,12 +101,16 @@ def summarise_families(
         if not speed:
             continue
         completion = by_track(scores, family, "completion_rate")
+        per_track = {t: float(np.mean(v)) for t, v in completion.items()}
+        worst = min(per_track, key=lambda t: per_track[t])
         out.append(
             FamilySummary(
                 family=family,
                 runs=sum(len(v) for v in speed.values()),
                 effective_speed=stratified_bootstrap_ci(speed, n_boot=n_boot, seed=seed),
                 completion_rate=stratified_bootstrap_ci(completion, n_boot=n_boot, seed=seed),
+                worst_track=worst,
+                worst_track_completion=per_track[worst],
             )
         )
     return out
@@ -120,17 +128,22 @@ def markdown_report(
     summaries = summarise_families(scores, families, n_boot=n_boot)
     lines = [header, ""]
     lines += [
-        "### Aggregate over test tracks (IQM over runs, 95% stratified bootstrap CI)",
+        "### Aggregate over test tracks",
         "",
-        "| Controller | Runs | Effective lap speed (m/s) | Completion rate |",
-        "|---|---:|---|---|",
+        "Mean over tracks (each track weighted equally) of the per-track mean over runs; 95%",
+        "stratified bootstrap confidence intervals over runs. *Worst track* is the track with the",
+        "lowest completion rate.",
+        "",
+        "| Controller | Runs | Effective lap speed (m/s) | Completion rate | Worst track |",
+        "|---|---:|---|---|---|",
     ]
     for s in summaries:
         e, c = s.effective_speed, s.completion_rate
         lines.append(
             f"| {labels.get(s.family, s.family)} | {s.runs} "
             f"| {e.point:.2f} [{e.low:.2f}, {e.high:.2f}] "
-            f"| {c.point:.0%} [{c.low:.0%}, {c.high:.0%}] |"
+            f"| {c.point:.0%} [{c.low:.0%}, {c.high:.0%}] "
+            f"| {s.worst_track_completion:.0%} ({s.worst_track}) |"
         )
 
     present = [s.family for s in summaries]

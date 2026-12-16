@@ -1,6 +1,7 @@
 # 0003. Evaluate generalisation to held-out tracks across seeds
 
-- **Status:** accepted; amended by 0006 (concrete split, 4 test tracks)
+- **Status:** accepted; amended by 0006 (concrete split, 4 test tracks) and 0009 (headline
+  aggregate is the mean of per-track means, not pooled IQM)
 - **Date:** 2026-12-16
 
 ## Context

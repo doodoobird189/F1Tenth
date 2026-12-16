@@ -37,8 +37,9 @@ def publish(experiment: str, repo_root: Path) -> Path:
         raise FileNotFoundError(f"No final report at {report_path}; run `f1tenth-rl evaluate`")
     dest = repo_root / "docs" / "results" / experiment
     dest.mkdir(parents=True, exist_ok=True)
-    for name in ("report.md", "meta.yaml"):
-        shutil.copy2(source / name, dest / name)
+    for name in ("report.md", "meta.yaml", "report-pooled-iqm.md"):
+        if (source / name).is_file():  # the pooled-IQM report exists only if it was superseded
+            shutil.copy2(source / name, dest / name)
 
     readme_path = repo_root / "README.md"
     note = (
