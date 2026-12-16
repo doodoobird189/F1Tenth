@@ -3,6 +3,7 @@
 Commands:
     tune <baseline>   Random-search a baseline on the validation tracks and save the winner.
     train <algo>      Train TD3 or SAC on the training tracks (checkpoints chosen on validation).
+    evaluate <exp>    Final evaluation of all controllers on the held-out test tracks (once).
 """
 
 from __future__ import annotations
@@ -113,6 +114,17 @@ def cmd_train(args: argparse.Namespace) -> None:
     print(f"  {outcome.status}: {outcome.run_dir}")
 
 
+def cmd_evaluate(args: argparse.Namespace) -> None:
+    from f1tenth_rl.final_eval import run_final_evaluation
+
+    experiment_dir = RUNS_DIR / args.experiment
+    out_dir = RESULTS_DIR / "final" / args.experiment
+    tracks = TRACK_SPLIT.tracks("test", allow_test=True)  # the one place test tracks are used
+    print(f"Final evaluation of {experiment_dir} on {tracks} -> {out_dir}", flush=True)
+    run_final_evaluation(experiment_dir, out_dir, tracks, workers=args.workers)
+    print((out_dir / "report.md").read_text())
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="f1tenth-rl", description="F1TENTH RL experiments")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -131,11 +143,16 @@ def main(argv: list[str] | None = None) -> None:
     p_train.add_argument("--steps", type=int, default=500_000, help="decisions (20 Hz)")
     p_train.add_argument("--eval-every", type=int, default=25_000, help="steps between validations")
     p_train.add_argument(
-        "--checkpoint-every", type=int, default=50_000, help="steps between resumable checkpoints"
+        "--checkpoint-every", type=int, default=25_000, help="steps between resumable checkpoints"
     )
     p_train.add_argument("--device", default="auto", help="'auto', 'cuda' or 'cpu'")
     p_train.add_argument("--runs-dir", default=str(RUNS_DIR))
     p_train.set_defaults(func=cmd_train)
+
+    p_eval = sub.add_parser("evaluate", help="final evaluation on the held-out test tracks")
+    p_eval.add_argument("experiment", help="experiment name under runs/")
+    p_eval.add_argument("--workers", type=int, default=1, help="parallel processes")
+    p_eval.set_defaults(func=cmd_evaluate)
 
     args = parser.parse_args(argv)
     args.func(args)
