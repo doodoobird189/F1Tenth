@@ -5,6 +5,19 @@
 [![ROS2](https://img.shields.io/badge/ROS2-Humble-blue.svg)](https://docs.ros.org/en/humble/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-1.9+-orange.svg)](https://pytorch.org)
 
+> [!WARNING]
+> **Status: being rewritten. The results below are not reliable.**
+>
+> A review of this code found problems that undermine the headline results:
+>
+> - **The TD3 column can't be verified.** The committed evaluation config loads SAC checkpoint 1000 and labels it "TD3" (`full_rl/comprehensive_evaluation/config_eval.py`). The result tables were committed in that same change, so the repository can't show which model produced the TD3 numbers.
+> - **Each number is one run.** The simulator is deterministic and every evaluation lap starts from the same pose, so the repeated episodes are identical copies (hence `± 0.00` in the tables). Each algorithm was trained with one seed. Differences of 1–2% are not statistically established.
+> - **Agents were evaluated on the tracks they were trained on,** and checkpoints were selected on those same tracks. The results say nothing about generalisation.
+> - **The setup isn't like-for-like.** TD3 and SAC were trained with different reward functions and hyperparameters. The reward pays distance moved in any direction, not progress along the track.
+> - **The ROS2 code does not run as committed.** No model weights are in the repository, the packaged nodes expect an outdated observation, and the SAC driver publishes empty drive commands. There is no emergency stop.
+>
+> The original code and results are archived at the git tag [`v1-thesis`](../../tree/v1-thesis). A rewrite with a corrected environment, Stable-Baselines3 agents and a held-out-track evaluation over multiple seeds is in progress; see [`docs/decisions/`](docs/decisions/).
+
 ## Project Overview
 
 > **Complete Academic Documentation**: This project includes a comprehensive 106-page academic report with detailed theoretical analysis, experimental methodology, and statistical evaluation. **[Access the full report here: `full_rl/report/stellenbosch_ee_report.pdf`](full_rl/report/stellenbosch_ee_report.pdf)**
@@ -116,6 +129,8 @@ F1TENTH/
 
 ## Results Summary
 
+> **Unverified:** see the status note at the top. These figures are single deterministic laps on training tracks, and the TD3 column may come from a SAC checkpoint.
+
 ### Lap time comparison (report Table 4.1)
 
 One deterministic evaluation lap per controller and track, in simulation. Fastest lap per track in bold.
@@ -141,7 +156,9 @@ Raw output: [`full_rl/comprehensive_evaluation/tables/`](full_rl/comprehensive_e
 
 ## ROS2 Integration
 
-Complete real-world deployment capability with ROS2 nodes:
+> **Not working as committed:** see the status note at the top. The commands below describe what was intended. They have not been run end to end, and no model weights are included.
+
+Intended ROS2 nodes:
 
 ```bash
 # Launch TD3 driver for physical F1TENTH

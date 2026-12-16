@@ -1,5 +1,8 @@
 # F1TENTH Deep Reinforcement Learning Implementation
 
+> [!WARNING]
+> **Outdated. Do not rely on the numbers or claims on this page.** The benchmark table below (lap times around 24–28 s, success rates of 88–98%) matches neither the evaluation output nor the report. The descriptions of emergency braking, sim-to-real validation and a curriculum describe things the code does not do. See the status note in the [top-level README](../README.md). The original code is archived at the git tag `v1-thesis`.
+
 <p align="center">
   <img src="report/images/car2.png" alt="F1TENTH System Architecture" width="400"/>
 </p>
