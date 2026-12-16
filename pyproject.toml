@@ -1,0 +1,67 @@
+[project]
+name = "f1tenth-rl"
+version = "0.1.0"
+description = "Deep RL (TD3, SAC) vs classical controllers for F1TENTH racing, evaluated on held-out tracks"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "f110-gym",
+    "numpy>=2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.400",
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/f1tenth_rl"]
+
+[tool.uv.sources]
+f110-gym = { path = "third_party/f110_gym" }
+
+# ---------------------------------------------------------------- tooling
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+# full_rl/ is the archived v1 code (removed once v2 reproduces a lap); third_party/ is vendored.
+extend-exclude = ["full_rl", "third_party"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, pyflakes
+    "I",            # import sorting
+    "B",            # bugbear: likely bugs
+    "UP",           # modern syntax for the target Python
+    "SIM",          # simplifications
+    "RUF",          # ruff-specific checks
+    "NPY",          # numpy-specific checks (legacy random API, deprecated aliases)
+    "BLE",          # no blind `except Exception`
+    "PTH",          # pathlib over os.path
+]
+
+[tool.pyright]
+include = ["src", "tests"]
+exclude = ["full_rl", "third_party", "**/__pycache__", ".venv"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+# Library code is fully strict. Tests run in standard mode because they call the untyped
+# vendored simulator directly; src/ only touches it through a typed adapter.
+strict = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers"]
+# Unexpected warnings fail the suite. The RK4 notice is upstream announcing our chosen integrator.
+filterwarnings = ["error", "ignore:Chosen integrator is RK4:UserWarning"]

@@ -16,7 +16,7 @@
 > - **The setup isn't like-for-like.** TD3 and SAC were trained with different reward functions and hyperparameters. The reward pays distance moved in any direction, not progress along the track.
 > - **The ROS2 code does not run as committed.** No model weights are in the repository, the packaged nodes expect an outdated observation, and the SAC driver publishes empty drive commands. There is no emergency stop.
 >
-> The original code and results are archived at the git tag [`v1-thesis`](../../tree/v1-thesis). A rewrite with a corrected environment, Stable-Baselines3 agents and a held-out-track evaluation over multiple seeds is in progress; see [`docs/decisions/`](docs/decisions/).
+> The original code and results are archived at the git tag [`v1-thesis`](../../tree/v1-thesis). A rewrite with a corrected environment, Stable-Baselines3 agents and a held-out-track evaluation over multiple seeds is in progress; see [`docs/decisions/`](docs/decisions/) and [`docs/development.md`](docs/development.md).
 
 ## Project Overview
 
