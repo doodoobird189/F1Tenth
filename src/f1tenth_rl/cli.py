@@ -2,6 +2,7 @@
 
 Commands:
     tune <baseline>   Random-search a baseline on the validation tracks and save the winner.
+    train <algo>      Train TD3 or SAC on the training tracks (checkpoints chosen on validation).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from f1tenth_rl.splits import TRACK_SPLIT
 from f1tenth_rl.tuning import SEARCH_SPACES, Trial, TuningConfig, tune
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
+RUNS_DIR = Path(__file__).resolve().parents[2] / "runs"
 
 
 def _summary(trial: Trial) -> dict[str, Any]:
@@ -88,6 +90,26 @@ def cmd_tune(args: argparse.Namespace) -> None:
     print(f"\nSaved tuned params to {out}\nTrial log: {log_path}")
 
 
+def cmd_train(args: argparse.Namespace) -> None:
+    # Imported here so `tune` does not pay for loading torch and SB3.
+    from f1tenth_rl.agents.config import AgentConfig
+    from f1tenth_rl.agents.train import train
+
+    cfg = AgentConfig(
+        algo=args.algo,
+        seed=args.seed,
+        total_steps=args.steps,
+        eval_every_steps=args.eval_every,
+        device=args.device,
+    )
+    train_tracks = TRACK_SPLIT.tracks("train")
+    val_tracks = TRACK_SPLIT.tracks("validation")
+    print(f"Training {cfg.algo} (seed {cfg.seed}) for {cfg.total_steps} decisions")
+    print(f"  train: {len(train_tracks)} tracks; validation: {val_tracks}")
+    run_dir = train(cfg, train_tracks, val_tracks, runs_dir=Path(args.runs_dir))
+    print(f"Run directory: {run_dir}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="f1tenth-rl", description="F1TENTH RL experiments")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -99,6 +121,15 @@ def main(argv: list[str] | None = None) -> None:
     p_tune.add_argument("--seed", type=int, default=0)
     p_tune.add_argument("--workers", type=int, default=1, help="parallel processes")
     p_tune.set_defaults(func=cmd_tune)
+
+    p_train = sub.add_parser("train", help="train TD3 or SAC on the training tracks")
+    p_train.add_argument("algo", choices=["td3", "sac"])
+    p_train.add_argument("--seed", type=int, default=0)
+    p_train.add_argument("--steps", type=int, default=500_000, help="decisions (20 Hz)")
+    p_train.add_argument("--eval-every", type=int, default=25_000, help="steps between validations")
+    p_train.add_argument("--device", default="auto", help="'auto', 'cuda' or 'cpu'")
+    p_train.add_argument("--runs-dir", default=str(RUNS_DIR))
+    p_train.set_defaults(func=cmd_train)
 
     args = parser.parse_args(argv)
     args.func(args)
