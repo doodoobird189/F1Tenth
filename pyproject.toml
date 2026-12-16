@@ -12,6 +12,11 @@ dependencies = [
     "numpy>=2.0",
     "pydantic>=2.7,<3",
     "pyyaml>=6.0",
+    "stable-baselines3>=2.7,<3",
+    "tensorboard>=2.18",
+    # On Linux, torch comes from the CUDA 12.8 index (see [tool.uv.sources]); its wheels
+    # currently stop at 2.11. The same build runs on CPU-only machines such as CI.
+    "torch>=2.8,<2.12",
 ]
 
 [project.scripts]
@@ -34,6 +39,14 @@ packages = ["src/f1tenth_rl"]
 
 [tool.uv.sources]
 f110-gym = { path = "third_party/f110_gym" }
+# One build everywhere on Linux. Extras (cpu vs cu128) were tried and rejected: every
+# `uv run` without the extra silently re-synced the default PyPI build (docs/decisions/0007).
+torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
 
 # ---------------------------------------------------------------- tooling
 
