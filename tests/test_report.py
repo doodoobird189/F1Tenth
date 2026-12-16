@@ -73,3 +73,10 @@ def test_markdown_report_contains_all_sections_and_labels() -> None:
     assert "SAC" not in report  # families without runs are omitted
     assert "Probability of improvement" in report
     assert "| A | " in report and "| B | " in report
+
+
+def test_worst_track_is_not_named_when_all_tracks_tie() -> None:
+    rows = [ep("pure_pursuit", None, t, "completed", 60.0) for t in ("A", "B", "C")]
+    (summary,) = summarise_families(run_scores(rows), ["pure_pursuit"], n_boot=100)
+    assert summary.worst_track == "all tracks"
+    assert summary.worst_track_completion == 1.0

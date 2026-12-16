@@ -103,13 +103,14 @@ def summarise_families(
         completion = by_track(scores, family, "completion_rate")
         per_track = {t: float(np.mean(v)) for t, v in completion.items()}
         worst = min(per_track, key=lambda t: per_track[t])
+        tied = len(set(per_track.values())) == 1  # naming one track would imply a weak spot
         out.append(
             FamilySummary(
                 family=family,
                 runs=sum(len(v) for v in speed.values()),
                 effective_speed=stratified_bootstrap_ci(speed, n_boot=n_boot, seed=seed),
                 completion_rate=stratified_bootstrap_ci(completion, n_boot=n_boot, seed=seed),
-                worst_track=worst,
+                worst_track="all tracks" if tied else worst,
                 worst_track_completion=per_track[worst],
             )
         )
