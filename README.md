@@ -10,6 +10,28 @@ several training seeds, with confidence intervals.
 > final evaluation run once on the held-out tracks. The tables below are generated from the result
 > files.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/lap-spielberg-dark.gif">
+  <img alt="TD3 and SAC drive a full lap of Spielberg together from the same start, at 4x speed, and finish 0.09 s apart: TD3 44.23 s, SAC 44.32 s" src="docs/media/lap-spielberg-light.gif" width="100%">
+</picture>
+
+*A full lap of Spielberg, a held-out test track, at 4× speed: TD3 (44.23 s) and SAC (44.32 s)
+from the same start, never more than 2.3 m apart. Seed 1 of each, the seed whose mean lap time
+on this track is closest to its algorithm's mean.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/replay-yas-dark.gif">
+  <img alt="On Yas Marina, TD3 and Follow-the-Gap start together; Follow-the-Gap slows for the hairpin, TD3 arrives at 7.5 m/s and crashes at 12.3 s" src="docs/media/replay-yas-light.gif" width="100%">
+</picture>
+
+*Where it fails: Yas Marina at 2× speed. Before the hairpin, Follow-the-Gap has slowed to
+5.0 m/s while TD3 is still doing 7.5 m/s, and it crashes. Most seeds of both algorithms crash at
+the same three corners (see below).*
+
+Both animations replay episodes from the final evaluation:
+[`scripts/record_laps.py`](scripts/record_laps.py) rebuilds each episode's start pose and noise
+seed and refuses to save unless it reproduces the logged outcome, progress and lap time.
+
 ## Results
 
 **In short:**
