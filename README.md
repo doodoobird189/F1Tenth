@@ -1,236 +1,147 @@
-# F1TENTH Autonomous Racing with Deep Reinforcement Learning
+# F1TENTH racing: deep RL vs classical control, tested on unseen tracks
 
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.8+-green.svg)](https://python.org)
-[![ROS2](https://img.shields.io/badge/ROS2-Humble-blue.svg)](https://docs.ros.org/en/humble/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-1.9+-orange.svg)](https://pytorch.org)
+Can a reinforcement-learning agent that sees only its LiDAR race faster and more reliably than
+classical controllers on tracks it has never driven? This project trains **TD3** and **SAC**
+(Stable-Baselines3) in the F1TENTH simulator and compares them with a tuned **Follow-the-Gap**
+(also LiDAR-only) and a tuned **Pure Pursuit** (a map-based reference), on held-out tracks, over
+several training seeds, with confidence intervals.
 
-## Project Overview
+> **Status:** complete. 2 RL algorithms × 5 seeds were trained, the baselines tuned, and the
+> final evaluation run once on the held-out tracks. The tables below are generated from the result
+> files.
 
-> **Complete Academic Documentation**: This project includes a comprehensive 106-page academic report with detailed theoretical analysis, experimental methodology, and statistical evaluation. **[Access the full report here: `full_rl/report/stellenbosch_ee_report.pdf`](full_rl/report/stellenbosch_ee_report.pdf)**
+## Results
 
-This repository contains a comprehensive implementation of autonomous racing algorithms for the F1TENTH platform, developed as a final year engineering project at Stellenbosch University. The project compares state-of-the-art Deep Reinforcement Learning (DRL) algorithms against classical control methods for high-speed autonomous racing.
+**In short:**
+- **Where the test tracks resemble training** (BrandsHatch, Nürburgring, Spielberg), the RL agents
+  complete 94–100% of laps. TD3 posts the fastest lap times, 0.3–1.7% ahead of a tuned
+  Follow-the-Gap, and both RL agents are 6–11% faster than Pure Pursuit.
+- **On YasMarina, they fail:** most seeds of both algorithms crash at the same three corners,
+  which are as tight as or tighter than anything in the training set (TD3 completes 12% of laps,
+  SAC 28%). The tuned, sensor-only Follow-the-Gap completes every lap on every track, and has
+  the best overall score.
+- **Bottom line:** in this setup, deep RL learns fast racing behaviour but does not reliably
+  extrapolate to unseen corner geometry. The validation tracks lacked corners that tight, so
+  checkpoint selection could not catch it.
 
-### Key Features
+Details, caveats, and a disclosed post-hoc correction to the aggregate statistic are in
+[ADR 0009](docs/decisions/0009-final-results-and-aggregation-correction.md).
 
-- **Deep RL Algorithms**: TD3 and SAC implementations with advanced neural architectures
-- **Classical Baselines**: Pure Pursuit and Follow-the-Gap controllers for comparison
-- **ROS2 Integration**: Driver nodes targeting physical F1TENTH deployment (results so far are from simulation)
-- **Comprehensive Evaluation**: Performance analysis across multiple race tracks
-- **Academic Quality**: Detailed methodology and results documentation
-- **Complete Training Analysis**: Extensive TensorBoard metrics and statistical analysis
+<!-- results:start -->
+## Final evaluation on held-out tracks: BrandsHatch, Nuerburgring, Spielberg, YasMarina
 
-## Performance Highlights
+10 start poses per track, identical for every controller. Effective lap speed = track length / lap time, with a crash or timeout counted as 0. Evaluated at revision `408e05b`; report generated at `ca1a6bd`.
 
-- **Fastest lap on every track** went to a deep RL agent: SAC on Brands Hatch, TD3 on Spielberg and Nürburgring
-- **1–6% faster laps** than the classical baselines (0.9–2.1% vs Pure Pursuit, 4.4–5.6% vs Follow-the-Gap)
-- **100% lap completion with zero collisions** for every controller on all three tracks
-- **SAC** converged faster and more smoothly in training; **TD3** set the faster laps on two of three tracks
+### Aggregate over test tracks
 
-## Quick Start
+Mean over tracks (each track weighted equally) of the per-track mean over runs; 95%
+stratified bootstrap confidence intervals over runs. *Worst track* is the track with the
+lowest completion rate.
 
-### Prerequisites
-```bash
-# Python 3.8+ with PyTorch
-pip install torch torchvision gymnasium
+| Controller | Runs | Effective lap speed (m/s) | Completion rate | Worst track |
+|---|---:|---|---|---|
+| TD3 | 20 | 6.02 [5.77, 6.32] | 77% [74%, 81%] | 12% (YasMarina) |
+| SAC | 20 | 6.25 [5.76, 6.86] | 80% [74%, 88%] | 28% (YasMarina) |
+| Follow-the-Gap (tuned) | 4 | 7.66 [7.66, 7.66] | 100% [100%, 100%] | 100% (all tracks) |
+| Pure Pursuit (tuned, map-based) | 4 | 7.02 [7.02, 7.02] | 100% [100%, 100%] | 100% (all tracks) |
 
-# F1TENTH Gym Environment
-git clone https://github.com/f1tenth/f1tenth_gym.git
-cd f1tenth_gym && pip install -e .
+### Probability of improvement (effective lap speed, row beats column)
 
-# Project Dependencies
-cd full_rl && pip install -r requirements.txt
-```
-
-### Training Models
-
-Training uses internal configuration files - no command line arguments needed:
-
-```bash
-# Train TD3 agent
-cd full_rl/td3
-# Edit config.py to set MAP_NAME, MAX_EPISODES, etc.
-python main.py
-
-# Train SAC agent  
-cd full_rl/sac
-# Edit config.py to set MAP_NAME, MAX_EPISODES, etc.
-python main.py
-```
-
-### Running Evaluations
-```bash
-# Compare all algorithms
-cd full_rl/comprehensive_evaluation
-python run_all_tests.py
-
-# Run specific tests
-python run_all_tests.py --test 1  # Performance only
-python run_all_tests.py --test viz  # Visualization only
-```
-
-## Project Structure
-
-```
-F1TENTH/
-├── README.md                     # This file
-├── full_rl/                      # Main project directory
-│   ├── td3/                      # TD3 implementation
-│   ├── sac/                      # SAC implementation  
-│   ├── pure_pursuit/             # Pure Pursuit controller
-│   ├── follow_the_gap/           # Follow-the-Gap controller
-│   ├── f1tenth_gym/              # Racing environment
-│   ├── comprehensive_evaluation/ # Performance benchmarks
-│   ├── data/                     # Training logs and plots
-│   └── report/                   # Academic documentation
-└── ROS2 Integration/              # Real-world deployment
-```
-
-## Algorithms Implemented
-
-### Deep Reinforcement Learning
-
-#### TD3 (Twin Delayed Deep Deterministic Policy Gradient)
-- **Deterministic Policy**: Stable continuous control for racing
-- **Twin Critics**: Reduces overestimation bias  
-- **Delayed Updates**: Improves training stability
-- **Target Smoothing**: Robust to hyperparameter choices
-
-#### SAC (Soft Actor-Critic)  
-- **Stochastic Policy**: Entropy-regularized exploration
-- **Sample Efficiency**: Off-policy learning with experience replay
-- **Automatic Tuning**: Dynamic temperature adjustment
-- **Robust Performance**: Excellent generalization across tracks
-
-### Classical Baselines
-
-#### Pure Pursuit
-- **Geometric Control**: Path tracking with lookahead distance
-- **Speed Adaptation**: Dynamic velocity based on track curvature
-- **Proven Reliability**: Industry-standard racing controller
-
-#### Follow-the-Gap
-- **LiDAR-Based**: Reactive navigation using gap detection
-- **Real-Time**: Fast obstacle avoidance and path planning
-- **Robust**: Handles dynamic and partially observable environments
-
-## Results Summary
-
-### Lap time comparison (report Table 4.1)
-
-One deterministic evaluation lap per controller and track, in simulation. Fastest lap per track in bold.
-
-| Track | TD3 | SAC | Pure Pursuit | Follow-the-Gap |
+| | TD3 | SAC | Follow-the-Gap (tuned) | Pure Pursuit (tuned, map-based) |
 |---|---:|---:|---:|---:|
-| Brands Hatch (356 m) | 47.93 s | **47.84 s** | 48.39 s | 49.93 s |
-| Spielberg (345 m) | **46.12 s** | 46.32 s | 46.52 s | 48.48 s |
-| Nürburgring (446 m) | **59.98 s** | 60.44 s | 61.25 s | 63.36 s |
+| TD3 | - | 0.63 | 0.50 | 0.65 |
+| SAC | 0.37 | - | 0.40 | 0.70 |
+| Follow-the-Gap (tuned) | 0.50 | 0.60 | - | 1.00 |
+| Pure Pursuit (tuned, map-based) | 0.35 | 0.30 | 0.00 | - |
 
-| | TD3 | SAC | Pure Pursuit | Follow-the-Gap |
-|---|---:|---:|---:|---:|
-| Average speed | 7.64 m/s | 7.63–7.65 m/s | 7.48–7.57 m/s | 7.14–7.24 m/s |
-| Lap completion | 100% | 100% | 100% | 100% |
+### Per track: mean lap time over completed laps (s), and completion rate
 
-Raw output: [`full_rl/comprehensive_evaluation/tables/`](full_rl/comprehensive_evaluation/tables/).
+| Track | TD3 | SAC | Follow-the-Gap (tuned) | Pure Pursuit (tuned, map-based) |
+|---|---|---|---|---|
+| BrandsHatch | 45.14 (100%) | 45.58 (100%) | 45.40 (100%) | 48.84 (100%) |
+| Nuerburgring | 57.05 (100%) | 57.36 (100%) | 58.02 (100%) | 64.19 (100%) |
+| Spielberg | 44.18 (96%) | 44.37 (94%) | 44.30 (100%) | 47.32 (100%) |
+| YasMarina | 52.33 (12%) | 53.03 (28%) | 54.24 (100%) | 60.65 (100%) |
 
-### Key Findings
-- The deep RL agents set the fastest lap on every track, 1–6% quicker than the classical baselines
-- The margin over a well-tuned Pure Pursuit is small (0.9–2.1%); over Follow-the-Gap it is 4.4–5.6%
-- RL agents take more aggressive racing lines with later apexes and higher cornering speeds
-- RL agents oscillate on straights, where the classical controllers are smoother; an action-rate penalty or smoothing filter is a likely fix
+_Generated by `f1tenth-rl publish main` from [`docs/results/main/report.md`](docs/results/main/report.md); protocol and provenance in [`meta.yaml`](docs/results/main/meta.yaml)._
+<!-- results:end -->
 
-## ROS2 Integration
+## Method
 
-Complete real-world deployment capability with ROS2 nodes:
+**Task.** One car, one lap, standing start, on the F1TENTH simulator's dynamics.
+
+| | |
+|---|---|
+| Control | 20 Hz (physics at 100 Hz, action repeat 5) |
+| Actions | steering in [-0.419, 0.419] rad (the vehicle's real limit), target speed 1–8 m/s |
+| Observation | 1080-beam LiDAR min-pooled to 108 sectors, speed, yaw rate, last two actions. No map, no pose. |
+| Reward | signed progress along the centre line (normalised), a small steering-change penalty, −10 on a crash |
+| Episode end | *terminated* only on a crash; time limits and lap targets *truncate*, so the value estimate is not cut off |
+
+**Controllers.**
+- **TD3, SAC:** 2×256 MLPs; all shared hyperparameters are identical for both.
+- **Follow-the-Gap:** sees exactly the RL observation, so it's the like-for-like comparison.
+- **Pure Pursuit:** follows the race line, blended towards the centre line for a safety margin,
+  with curvature-based speed and the true pose. It's a reference for map-based control, not an
+  equal competitor.
+
+**Protocol.**
+
+| Split | Tracks | Used for |
+|---|---|---|
+| Train (15) | Budapest, Catalunya, Hockenheim, IMS, Melbourne, MexicoCity, Monza, MoscowRaceway, Oschersleben, Sakhir, SaoPaulo, Silverstone, Sochi, Spa, Zandvoort | RL training |
+| Validation (2) | Austin, Sepang | baseline tuning (equal 128-configuration budgets), RL checkpoint selection |
+| Test (4) | BrandsHatch, Nuerburgring, Spielberg, YasMarina | final evaluation, run once |
+
+- Every controller is evaluated from the same 10 stratified start poses per test track, with the
+  same simulator noise seeds, so comparisons are paired.
+- Metrics come from the simulator state.
+- **Effective lap speed** (track length / lap time, a crash counted as 0) is aggregated as an
+  interquartile mean over runs, with stratified bootstrap 95% confidence intervals and the
+  probability of improvement (Agarwal et al., 2021).
+
+Every design decision, with the alternatives rejected, is in [`docs/decisions/`](docs/decisions/).
+
+## Reproduce
+
+Requires [uv](https://docs.astral.sh/uv/) and, for training, an NVIDIA GPU (CPU works, slower).
 
 ```bash
-# Launch TD3 driver for physical F1TENTH
-ros2 launch f1tenth_td3 td3_driver.launch.py model_path:=models/best_td3.pth
+uv sync                                    # Python 3.12 + pinned dependencies
+uv run python -m f1tenth_rl.track_files    # download track files (pinned, checksummed)
+uv run pytest                              # ~150 tests
 
-# Launch complete system with visualization  
-ros2 launch f1tenth_td3 complete_system.launch.py
+uv run f1tenth-rl tune pure_pursuit --workers 6     # writes configs/baselines/*.yaml
+uv run f1tenth-rl tune follow_the_gap --workers 6
+
+scripts/run_experiment.sh main 300000 2 td3:0 td3:1 td3:2 td3:3 td3:4 sac:0 sac:1 sac:2 sac:3 sac:4
+uv run f1tenth-rl evaluate main --workers 6         # held-out test tracks, once
+uv run f1tenth-rl publish main                      # updates the Results section above
 ```
 
-### Supported Platforms
-- **Simulation**: F1TENTH Gym environment
-- **Gazebo**: 3D physics simulation
-- **Physical Car**: F1TENTH vehicle deployment (targeted; not yet tested on hardware)
+`run_experiment.sh` runs detached from a git worktree of the experiment's commit, and
+checkpoints every 25k steps. After a crash or reboot, run the same command again to resume. See
+[`docs/development.md`](docs/development.md) for the code layout and checks.
 
-## Training Performance Overview
+## History: what was wrong with v1
 
-All training plots below are exported directly from TensorBoard logs (`full_rl/td3/data/plots/tensorboard_exports/` and `full_rl/sac/data/plots/tensorboard_exports/`) and reflect real training runs, not illustrative examples.
+This repository began as a 2025 final-year project, archived at the tag
+[`v1-thesis`](../../tree/v1-thesis). A later review found that its headline results were not
+reliable:
 
-### TD3 Training Summary
+- The evaluation compared two SAC checkpoints, one of them labelled "TD3".
+- Each number was a single deterministic lap from one training seed.
+- Agents were tested on their training tracks.
+- The reward paid for distance moved in any direction.
+- Time limits were treated as terminal states.
+- The ROS2 deployment code could not run.
 
-<p align="center">
-  <img src="full_rl/td3/data/plots/tensorboard_exports/training_summary.png" alt="TD3 Training Summary" width="700"/>
-</p>
+v2 is a rewrite that fixes these structurally, and tests each fix. Hardware deployment is out of
+scope for now.
 
-TD3's twin critics converge to a stable Q-value estimate (final Q1/Q2 mean ≈ 67.4, up from a near-zero start), while the TD error drops from an early peak of ~0.99 down to a final 10-checkpoint mean of ~0.18. Average episode reward rises from a minimum of ~6 to a final 10-checkpoint mean of ~2,465, with episode length growing from 45 steps to the full 4,000-step cap as the policy learns to avoid crashes. Critic gradient norms shrink from a max of ~233 to ~11 by the end of training, indicating a stabilizing value function.
+## Licence and data
 
-### SAC Training Summary
-
-<p align="center">
-  <img src="full_rl/sac/data/plots/tensorboard_exports/training_summary.png" alt="SAC Training Summary" width="700"/>
-</p>
-
-SAC shows a similar convergence pattern: Q1/Q2 mean values settle around 68.1 and the TD error falls from a peak of ~0.84 to a final 10-checkpoint mean of ~0.18. Reward mean per step improves from as low as 0.15 to a final 10-checkpoint mean of ~0.72, and critic gradient norms fall from a max of ~354 to ~19. Speed policy std shrinks from ~0.94 on average to a final value of ~0.38, showing the stochastic policy becoming more confident as training progresses.
-
-*For the complete set of per-metric plots (critic losses, gradient norms, policy statistics, curriculum progression, etc.), see [`full_rl/td3/README.md`](full_rl/td3/README.md) and [`full_rl/sac/README.md`](full_rl/sac/README.md).*
-
-## Academic Documentation
-
-This project includes comprehensive academic documentation:
-
-- **Full Report**: Complete methodology, results, and analysis ([PDF](full_rl/report/stellenbosch_ee_report.pdf))
-- **Performance Analysis**: Statistical evaluation across multiple metrics
-- **Ablation Studies**: Component-wise algorithm analysis  
-- **Visualization**: TensorBoard training curves and statistical summaries
-
-## Technical Innovations
-
-### Advanced Features
-- **Curriculum Learning**: Progressive training across track difficulties  
-- **Prioritized Experience Replay**: Efficient learning from important experiences
-- **LiDAR Processing**: 1080-beam sensor (270° FOV), downsampled to 720 beams
-- **Real-Time Performance**: 100 Hz control (0.01 s timestep) in simulation
-- **Modular Architecture**: Easy extension and algorithm comparison
-
-### Neural Network Architecture
-- **State Space**: 728 dimensions (720 LiDAR beams + vehicle dynamics + previous actions)
-- **Action Space**: 2D continuous (steering angle, speed)
-- **Network Design**: Conv1D LiDAR encoder (512 features) + MLP for dynamics, fused with layer-normalised fully connected heads
-- **Optimization**: Adam optimizer with learning rate scheduling
-
-## Future Work
-
-- **Multi-Agent Racing**: Head-to-head competitions
-- **Sim-to-Real Transfer**: Domain adaptation techniques  
-- **Advanced Algorithms**: PPO, DDPG, and other state-of-the-art methods
-- **Human-AI Interaction**: Mixed human-AI racing scenarios
-
-## Contact & Collaboration
-
-**Author**: Ethan [Final Year Engineering Student, Stellenbosch University]
-
-This project demonstrates:
-- **Research Skills**: Literature review, methodology design, experimental validation
-- **Software Engineering**: Clean code, modular architecture, comprehensive testing
-- **AI/ML Expertise**: Deep reinforcement learning, neural networks, optimization
-- **Robotics Integration**: ROS2, sensor fusion, real-time control systems
-- **Data Analysis**: Statistical evaluation, visualization, performance metrics
-
----
-
-*Ready to race into the future of autonomous systems!*
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- F1TENTH Community for the racing platform
-- Stellenbosch University Engineering Faculty
-- PyTorch and OpenAI Gym communities
-- ROS2 development team
+Code: MIT ([`LICENSE`](LICENSE)). The simulator core in `third_party/f110_gym` is MIT (F1TENTH,
+unmodified, see its `VENDORED.md`). Track files come from
+[f1tenth_racetracks](https://github.com/f1tenth/f1tenth_racetracks) (GPL-3.0) and are downloaded
+at a pinned commit, not redistributed here.

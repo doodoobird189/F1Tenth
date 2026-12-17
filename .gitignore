@@ -1,190 +1,28 @@
-# F1TENTH Autonomous Racing Project - Git Ignore
-
-# ====================================
 # Python
-# ====================================
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
+/build/
+/dist/
+.pytest_cache/
+.ruff_cache/
 
-# ====================================
-# Virtual Environments
-# ====================================
-venv/
-env/
-ENV/
-env.bak/
-venv.bak/
-.venv/
+# Virtual environments. Anchored to the repo root: an unanchored `env/` once hid
+# src/f1tenth_rl/env/ from git and ruff.
+/.venv/
+/venv/
 
-# ====================================
-# PyTorch & Deep Learning
-# ====================================
-*.pth
-*.pt
-*.pkl
-*.pickle
-checkpoints/
-models/
-*.h5
-*.hdf5
+# Downloaded track files (GPL-3.0, fetched by `python -m f1tenth_rl.track_files`)
+/data/
 
-# ====================================
-# Training Data & Logs
-# ====================================
-logs/
-runs/
-tensorboard_logs/
-wandb/
-*.log
-*.out
+# Experiment outputs: runs/ (training) and results/ (tuning logs, final evaluation).
+# Curated outputs are committed elsewhere: configs/baselines/ and docs/results/.
+/runs/
+/results/
 
-# Large data files
-*.npy
-*.npz
-data/raw/
-data/processed/
-*.csv
-*.parquet
-
-# ====================================
-# ROS2 Specific
-# ====================================
-install/
-build/
-log/
-*.bag
-*.bag2/
-devel/
-
-# ====================================
-# Simulation & Environment
-# ====================================
-# F1TENTH Gym builds
-f1tenth_gym/build/
-f1tenth_gym/install/
-
-# Gazebo models
-.gazebo/
-
-# ====================================
-# LaTeX (Report)
-# ====================================
-*.aux
-*.bbl
-*.blg
-*.fdb_latexmk
-*.fls
-*.lof
-*.log
-*.lot
-*.synctex.gz
-*.toc
-*.out
-*.nav
-*.snm
-*.vrb
-*.dvi
-*.ps
-*.eps
-
-# ====================================
-# IDE & Editors
-# ====================================
+# Editors, OS, secrets
 .vscode/
 .idea/
 *.swp
-*.swo
-*~
 .DS_Store
-
-# ====================================
-# OS Generated
-# ====================================
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-
-# ====================================
-# Jupyter Notebooks
-# ====================================
-.ipynb_checkpoints/
-*.ipynb
-
-# ====================================
-# Temporary & Cache Files
-# ====================================
-*.tmp
-*.temp
-.cache/
-*.pid
-*.seed
-*.pid.lock
-*.tar.gz
-*.onnx
-
-# ====================================
-# Project Specific
-# ====================================
-# Large model files (use Git LFS if needed)
-best_*.pth
-checkpoint_*.pth
-
-# Generated plots (keep key results, ignore temporary)
-**/plots/temp_*
-**/plots/debug_*
-
-# Trajectory logs (large files)
-trajectory_logs/*.txt
-trajectory_logs/*.csv
-
-# Evaluation results (keep summaries, ignore raw data)
-**/results/raw/
-**/data/raw/
-full_rl/comprehensive_evaluation/results/*.json
-full_rl/comprehensive_evaluation/results/**/*.json
-*.json
-
-# Configuration overrides
-config_local.py
-config_override.py
-local_settings.py
-
-# Docker
-Dockerfile.local
-docker-compose.override.yml
-
-# Keep important files that might be ignored
-!README.md
-!requirements.txt
-!setup.py
-!*.launch.py
-!config.py
-
-# Keep key model checkpoints and results
-!**/models/best_*.pth
-!**/plots/final_*
-!**/plots/*comparison*
-!**/plots/*summary*
-*.npy
-*.npz
-*.log
-f1tenth_drl/
+.env

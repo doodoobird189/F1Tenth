@@ -1,0 +1,70 @@
+controller: follow_the_gap
+params:
+  sector_half_angle: 1.760731219077099
+  bubble_radius: 0.6021420991507107
+  gap_threshold: 2.4767849081864153
+  centre_weight: 0.6716937343607445
+  steer_gain: 0.4699295405580272
+  ahead_half_angle: 0.041044789685866376
+  speed_per_metre: 1.9156535851336887
+  steer_slowdown: 0.41814151952633277
+validation:
+  tracks:
+  - Austin
+  - Sepang
+  protocol:
+    starts_per_track: 3
+    lateral_noise_m: 0.1
+    yaw_noise_rad: 0.05
+    time_limit_s: 200.0
+    seed: 0
+  completion_rate: 1.0
+  mean_lap_time_s: 59.483
+  episodes: 6
+  default_params_rank: 25
+search:
+  method: random search, defaults as candidate 0
+  budget: 128
+  seed: 0
+  space:
+    sector_half_angle:
+      low: 1.0471975511965976
+      high: 2.0943951023931953
+      log: false
+    bubble_radius:
+      low: 0.2
+      high: 1.2
+      log: false
+    gap_threshold:
+      low: 1.0
+      high: 4.0
+      log: false
+    centre_weight:
+      low: 0.0
+      high: 1.0
+      log: false
+    steer_gain:
+      low: 0.2
+      high: 2.0
+      log: true
+    ahead_half_angle:
+      low: 0.026179938779914945
+      high: 0.3490658503988659
+      log: false
+    speed_per_metre:
+      low: 0.6
+      high: 2.0
+      log: true
+    steer_slowdown:
+      low: 0.0
+      high: 0.8
+      log: false
+git_revision: 6e2df51
+versions:
+  python: 3.12.14
+  numpy: 2.5.5
+  numba: 0.68.1
+  torch: 2.11.0+cu128
+  stable-baselines3: 2.9.2
+  gymnasium: 1.4.0
+created_utc: 20261216T124217Z
